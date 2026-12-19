@@ -1,0 +1,26 @@
+{
+  "fixture_id": "currency-mismatch-invoice-001",
+  "source_path": "samples/invoices/currency-mismatch-invoice-001.txt",
+  "document_id": "SYN-INVOICE-004",
+  "kind": "invoice",
+  "synthetic": true,
+  "related_contract_fixture_id": "valid-contract-001",
+  "fields": {
+    "invoice_id": "INV-2004",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-04",
+    "currency": "EUR",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "required_fields_present": true,
+  "matches_related_contract": {
+    "vendor_name": true,
+    "currency": false,
+    "amount": true,
+    "contract_reference": true
+  },
+  "expected_flags": ["currency_mismatch"],
+  "human_review_required": true,
+  "notes": "Independently specified expected values. Invoice currency EUR does not equal contract currency USD."
+}
