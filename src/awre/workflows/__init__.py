@@ -1,8 +1,10 @@
 """Workflow orchestration and exception routing (Day 002 Task 003).
 
 A deterministic orchestration layer over the existing foundation pipeline,
-business validation, and deduplication. In-memory only: no persistence, no web
-framework, no n8n, no autonomous agents. A review item is a recommendation and
+business validation, and deduplication. The in-memory registry and ledger are the
+default. Durable storage and the atomic finalization boundary live in
+``awre.persistence`` (Day 003 Task 001); this package contains no storage code. No
+web framework, no n8n, no autonomous agents. A review item is a recommendation and
 never an approval.
 """
 
@@ -15,6 +17,14 @@ from awre.workflows.decisions import (
     WorkflowPolicy,
     category_for_provider_failure,
     disposition_for,
+)
+from awre.workflows.finalization import (
+    CommitOutcomeUncertainError,
+    FinalizationBoundary,
+    FinalizationError,
+    FinalizationTransaction,
+    TransactionNotStartedError,
+    TransactionRolledBackError,
 )
 from awre.workflows.ledger import (
     CommitOutcome,
@@ -65,10 +75,14 @@ __all__ = [
     "WORKFLOW_POLICY_VERSION",
     "WORKFLOW_REQUEST_SCHEMA",
     "CommitOutcome",
+    "CommitOutcomeUncertainError",
     "DocumentFailure",
     "DocumentRef",
     "ExceptionCategory",
     "ExceptionInfo",
+    "FinalizationBoundary",
+    "FinalizationError",
+    "FinalizationTransaction",
     "InMemoryWorkflowLedger",
     "InvalidTransitionError",
     "LedgerEntry",
@@ -81,6 +95,8 @@ __all__ = [
     "StageResult",
     "StageStatus",
     "StateMachine",
+    "TransactionNotStartedError",
+    "TransactionRolledBackError",
     "WorkflowEvent",
     "WorkflowIdempotencyOutcome",
     "WorkflowLedger",

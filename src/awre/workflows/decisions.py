@@ -61,7 +61,18 @@ DISPOSITIONS: dict[ExceptionCategory, RetryDisposition] = {
 
 #: Reason codes that make a REGISTRY_OR_INTERNAL_FAILURE retryable (a store failed; nothing was
 #: decided). Every other internal failure, such as an unexpected component outcome, is not.
-RETRYABLE_INTERNAL_REASON_CODES = frozenset({"REGISTRY_FAILURE", "LEDGER_FAILURE"})
+#: ``TRANSACTION_NOT_STARTED``, ``TRANSACTION_ROLLED_BACK`` and ``COMMIT_OUTCOME_UNCERTAIN`` come
+#: from the atomic finalization transaction (ADR-018): a retry with the same key is safe in all
+#: three cases.
+RETRYABLE_INTERNAL_REASON_CODES = frozenset(
+    {
+        "REGISTRY_FAILURE",
+        "LEDGER_FAILURE",
+        "TRANSACTION_NOT_STARTED",
+        "TRANSACTION_ROLLED_BACK",
+        "COMMIT_OUTCOME_UNCERTAIN",
+    }
+)
 
 #: Provider error categories (``awre.extraction.errors``) mapped to exception categories.
 PROVIDER_CATEGORY_MAP: dict[str, ExceptionCategory] = {

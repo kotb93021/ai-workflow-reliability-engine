@@ -2,7 +2,7 @@
 
 Status: Day 002 Task 003.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). It does not claim human approval, persistence, an API, n8n, payment handling, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). None of this claims human approval, an API, n8n, a dashboard, payment handling, production readiness, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -31,6 +31,18 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-023.** a centralized, versioned routing policy shall map every combination of component outcomes to exactly one terminal routing outcome by a documented precedence, shall fail closed on any unexpected, missing, or unsupported component outcome, and shall classify every exception into a structured category with an explicit retry disposition.
 - **REQ-024.** the workflow shall be idempotent under a workflow idempotency key and a canonical workflow request fingerprint that covers both documents' content identities and the business, deduplication, and workflow policy versions; a replay shall create no second invoice record and no second review item, and key reuse with any different request component shall be an explicit conflict.
 - **REQ-025.** every workflow execution shall produce ordered, in-memory execution evidence of actual events only, linked to the existing extraction, verification, business, and deduplication evidence, and shall create a review item (a recommendation, never an approval) for the routing outcomes that need a person.
+- **REQ-026.** registered invoice identities shall be persisted in a SQLite database, survive closing and reopening the database and a separate-process restart, be immutable, preserve exact `Decimal` values, and have uniqueness of business identity and of content hash enforced by database constraints.
+- **REQ-027.** invoice-level deduplication results shall be persisted under the invoice-level idempotency key, validated when loaded, and replayed after a reopen with the semantics of the in-memory registry.
+- **REQ-028.** workflow idempotency shall be durable: a stored terminal result shall be replayed after a reopen without any provider call, a key reused with a different invoice, contract, or policy version shall be an explicit conflict, invoice-level and workflow-level keys shall remain separate namespaces, and keys shall be retained indefinitely (no automatic expiry).
+- **REQ-029.** terminal workflow executions and their ordered events shall be persisted with all policy versions, document identities, references, reason codes, retry eligibility, and approval and payment flags, and shall round-trip without loss.
+- **REQ-030.** review items shall be persisted with unique identity, exactly one per stored execution that needs a person, linked by foreign key to their execution, and never duplicated by a replay or a retry.
+- **REQ-031.** workflow finalization with the SQLite stores shall be atomic: invoice registration, the deduplication result, the workflow terminal result, its events, and the review item shall be committed in one SQLite transaction or all rolled back; the workflow idempotency key and the duplicate identity shall be rechecked inside that transaction; no provider or network call shall occur inside it.
+- **REQ-032.** failures at defined points inside the finalization transaction shall roll back all applicable changes and shall be reported as retryable failures; a failure after a successful commit shall be reported as an uncertain commit outcome and a retry shall discover the committed result without duplicating any record; rolled back, committed, and uncertain outcomes shall be distinguished.
+- **REQ-033.** after a restart (database reopened with newly constructed services, and a separate operating-system process), previously committed results shall be replayed or classified by the same policy, and rolled back work shall be absent.
+- **REQ-034.** database integrity shall be enforced and verified independently: foreign keys enabled on every connection, unique and check constraints, parameterized SQL only, `PRAGMA integrity_check` and `foreign_key_check` clean, and malformed or inconsistent stored data shall be rejected explicitly when loaded rather than coerced.
+- **REQ-035.** concurrent submissions through separate connections shall produce no duplicate invoice record, no second terminal result under one key, no duplicate review item, no partial state, and the documented conflict classifications; lock contention shall be bounded and explicit.
+- **REQ-036.** the database shall carry an explicit schema version in a migrations table with checksums; initialization shall be deterministic and repeatable, shall reject an unsupported newer schema and a tampered migration record, and shall never delete or recreate existing data on failure.
+- **REQ-037.** database failures shall map to explicit domain or operational failure results and never to a success; the in-memory implementations and their behavior shall remain available and unchanged; the database shall not store source documents or raw provider responses; no approval or payment action shall exist; database files shall not be tracked by Git.
 
 ## Layer separation
 
@@ -310,6 +322,23 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - No full documents, secrets, or invented confidence scores are recorded. Evidence stays in memory.
 - Test identifiers: WF-020, WF-025, WF-031, WF-032, WF-035, WF-040.
 
+### Persistence acceptance criteria (REQ-026 to REQ-037)
+
+- **Engine.** Python standard `sqlite3` only. No new dependency. Connections use `isolation_level=None` (explicit transaction control), `PRAGMA foreign_keys=ON` on every connection, a bounded `busy_timeout`, and WAL journaling for file databases. Writes use `BEGIN IMMEDIATE`. There is no unbounded retry loop: lock contention beyond the busy timeout is an explicit `DatabaseBusyError`.
+- **Tables.** `schema_migrations`, `invoice_records`, `deduplication_executions`, `workflow_executions`, `workflow_events`, `review_items`. Constraints: `invoice_records.identity_digest` unique, `invoice_records.content_sha256` unique, `deduplication_executions.idempotency_key` unique, `workflow_executions.idempotency_key` unique, `review_items.review_item_id` primary key, `review_items.workflow_execution_id` unique, `workflow_events (workflow_execution_id, sequence)` primary key. Foreign keys: `workflow_events` and `review_items` reference `workflow_executions`; `workflow_executions` references `deduplication_executions`; `deduplication_executions` references `invoice_records` (registered and existing record); `invoice_records.registered_by_execution_id` references `deduplication_executions` as a deferred foreign key checked at commit.
+- **Money.** `total_amount` is stored as exact decimal text. Binary floating point is never used. JSON columns carry `Decimal` as a string. Only canonical plain-digit text (`1250.00`) is written or accepted: exponent notation, `NaN` and non-canonical forms are refused on write and rejected on load, not coerced. A `CHECK (typeof(total_amount) = 'text')` also exists, but SQLite's TEXT affinity converts a bound float to text before the check runs, so the check guards only against `NULL` and `BLOB`. The real protection against floats is that the serializer binds only `str(Decimal)` (PER-008).
+- **Serialization.** Pydantic JSON of the existing strict frozen models; loading re-validates with the same models and cross-checks every denormalized column against the JSON. A mismatch, a malformed JSON value, or an event sequence with a gap is `StoredDataError`.
+- **Not stored.** Full source documents and raw provider responses. Evidence quotes referenced by review items are stored under the synthetic-data policy. This is not a privacy-safe production document store.
+- **Stored workflow results.** Only the five stored terminal outcomes of REQ-024 are persisted. Failures, conflicts and replays are returned and not stored, exactly as in memory.
+- **Atomic finalization.** A storage-neutral `FinalizationBoundary` is optional on `WorkflowService`. With it, after provider calls and business validation, one write transaction wraps the in-transaction recheck of the workflow key, duplicate classification with registration, routing, and the ledger commit. A result that is not stored rolls the whole transaction back, including any registration made in it.
+- **Fault points.** `before_invoice_registration` (A), `after_invoice_registration` (B), `after_dedup_result` (C), `after_workflow_result` (D), `after_review_item` (E), `before_commit` (F), `after_commit` (G). A to F roll back everything and return `RETRYABLE_FAILURE` with reason `TRANSACTION_ROLLED_BACK` or `REGISTRY_FAILURE`. G returns `RETRYABLE_FAILURE` with reason `COMMIT_OUTCOME_UNCERTAIN`, and a retry returns `IDEMPOTENT_REPLAY` of the committed result. If the write transaction cannot be opened (the write lock stays busy past the busy timeout), nothing has been written and the result is `RETRYABLE_FAILURE` with reason `TRANSACTION_NOT_STARTED`. The three reason codes `TRANSACTION_NOT_STARTED`, `TRANSACTION_ROLLED_BACK` and `COMMIT_OUTCOME_UNCERTAIN` are retryable.
+- **Opening the database.** Opening an up-to-date database verifies its schema in a read transaction and takes no write lock, so opening never contends with writers. A write transaction is taken only when a migration must be applied.
+- **Business exception policy.** A verified, business-invalid new invoice is registered as seen in the same transaction. Registration is never acceptance.
+- **Retention.** Idempotency records are kept indefinitely. There is no expiry or deletion.
+- **Concurrency scope.** Threads with separate connections to one database file on one machine. Concurrent identical submissions may repeat provider calls, because there is no reservation mechanism. No multi-machine, distributed, or production-scale claim.
+- **Out of scope.** FastAPI, n8n, webhooks, dashboard, extraction caching, automatic key expiry, financial approval, payment.
+- Test identifiers: PER-001 to PER-041.
+
 ## Verification status semantics
 
 Field statuses:
@@ -401,7 +430,19 @@ Pipeline outcomes:
 | REQ-022 | Deterministic state machine over existing components; stage statuses; provider independence | WF-001, WF-028, WF-029, WF-034, WF-035 | Implemented in process memory; no persistence, no web framework, no n8n |
 | REQ-023 | `workflow-policy-v1` routing precedence, fail-closed handling, exception categories, retry disposition | WF-001–WF-020, WF-026, WF-030, WF-033 | Implemented as a demonstration policy; no automatic retry |
 | REQ-024 | Workflow request fingerprint, replay, key conflicts, recovery after registration | WF-021–WF-025, WF-027, WF-036, WF-038, WF-039 | Implemented in process memory only; ledger and registry are separate stores; not distributed, not exactly-once |
-| REQ-025 | Ordered execution evidence, result invariants, review items without approval | WF-020, WF-025, WF-031, WF-032, WF-035, WF-040 | Implemented in memory; no persistent review queue, no human approval interface |
+| REQ-025 | Ordered execution evidence, result invariants, review items without approval | WF-020, WF-025, WF-031, WF-032, WF-035, WF-040 | Implemented in memory and persisted by the SQLite ledger (Day 003); no human approval interface |
+| REQ-026 | Persistent invoice identity, uniqueness by constraint, exact Decimal | PER-004, PER-008, PER-010, PER-011, PER-012, PER-013, PER-014, PER-033 | Implemented for SQLite, single file, local machine |
+| REQ-027 | Persistent deduplication results and replay | PER-012 to PER-014, PER-028, PER-037 | Implemented for SQLite; in-memory registry unchanged |
+| REQ-028 | Durable workflow idempotency, conflicts, no provider call on replay, indefinite retention | PER-015 to PER-018, PER-029, PER-033 | Implemented for SQLite; no expiry by design |
+| REQ-029 | Persistent executions and ordered events, lossless round trip | PER-005, PER-007, PER-028, PER-031 | Implemented for SQLite |
+| REQ-030 | Persistent review items, unique, linked, not duplicated | PER-006, PER-009, PER-015, PER-024 | Implemented for SQLite; no approval interface or queue |
+| REQ-031 | Atomic finalization in one SQLite transaction, recheck inside it, no network inside | PER-019 to PER-022, PER-032, PER-035 | Implemented for the SQLite stores sharing one connection; not distributed |
+| REQ-032 | Rollback A to F, uncertain commit G, three outcomes distinguished | PER-019 to PER-023, PER-035 | Implemented and tested at seven injected fault points; not complete crash recovery |
+| REQ-033 | Restart recovery by reopen and by separate process | PER-004, PER-015, PER-033 | Tested with reopened connections and one separate-process restart on Windows |
+| REQ-034 | Integrity: foreign keys, constraints, independent SQL checks, malformed data rejected | PER-009 to PER-011, PER-027, PER-028, PER-036, PER-038 | Implemented and verified by independent SQL |
+| REQ-035 | Concurrent submissions with separate connections | PER-024 to PER-026, PER-034 | Tested with threads and separate connections on one machine; provider calls may repeat; no production-scale claim |
+| REQ-036 | Schema versioning, migrations, newer schema rejected | PER-001 to PER-003 | Implemented; one migration (version 1) exists |
+| REQ-037 | Safe failure mapping, in-memory preserved, no documents stored, no approval, no tracked database files | PER-027, PER-030, PER-031, PER-037, PER-039, PER-040 | Implemented; not a privacy-safe production store |
 
 ## Configuration test identifiers
 
@@ -537,6 +578,54 @@ Expected routing outcomes are written in the test source and in `tests/fixtures/
 | WF-038 | Non-terminal results are not stored and do not consume the key |
 | WF-039 | A replay and a key conflict make no provider call (observed with a counting provider) |
 | WF-040 | The offline workflow demo is reproducible, labels its output simulated, and reports registry size and review item count per step |
+
+## Persistence test identifiers
+
+Expected rows, counts, and outcomes are written as literals in the tests or come from the JSON fixtures. Persistence is verified with independent SQL through a separate, fresh read-only connection that does not use the stores under test. Transaction tests use real SQLite files in temporary directories; only the provider and the named fault points are replaced. Every restart test closes the connections and constructs new service instances.
+
+| ID | Check |
+| --- | --- |
+| PER-001 | A new database is created with the six tables, the expected indexes, and schema version 1 |
+| PER-002 | Repeated initialization is safe and changes nothing |
+| PER-003 | A newer schema, a tampered migration record, and a foreign non-AWRE database are rejected without being modified |
+| PER-004 | A registered invoice survives closing and reopening, with the same values |
+| PER-005 | A workflow terminal result persists and reloads equal |
+| PER-006 | A review item persists, is linked to its execution, and reloads equal |
+| PER-007 | Events persist in order with consecutive sequence numbers and reload in order |
+| PER-008 | Decimal values round-trip exactly, including trailing zeros and more than two decimal places |
+| PER-009 | Foreign keys are enforced on every connection, including a deferred one checked at commit |
+| PER-010 | A second record with the same business identity is rejected by the database itself |
+| PER-011 | A second record with the same content hash is rejected by the database itself |
+| PER-012 | An exact-file duplicate is classified after a reopen and registers nothing |
+| PER-013 | A business duplicate is classified after a reopen and registers nothing |
+| PER-014 | A conflicting duplicate is classified after a reopen, names the conflict, and leaves the original record unchanged |
+| PER-015 | The same key and request replay the stored result after a reopen, with no second review item |
+| PER-016 | The same key with a different invoice is an idempotency conflict after a reopen |
+| PER-017 | The same key with a different contract is an idempotency conflict after a reopen |
+| PER-018 | The same key under a different policy version is an idempotency conflict after a reopen |
+| PER-019 | A failure at fault points A and B leaves no persisted row |
+| PER-020 | A failure at fault points C and D leaves no persisted row |
+| PER-021 | A failure at fault point E leaves no persisted row |
+| PER-022 | A failure at fault point F leaves no persisted row and is reported as rolled back |
+| PER-023 | A failure at fault point G is reported as uncertain, the rows are committed, and a retry replays them without duplicates |
+| PER-024 | Concurrent identical requests with one key store one execution, one invoice, and one review item |
+| PER-025 | Concurrent different requests with one key store one execution and report the others as conflicts |
+| PER-026 | Concurrent different keys with one invoice identity register one invoice and block the others |
+| PER-027 | Database failures map to explicit failure results and never to success |
+| PER-028 | Malformed or inconsistent stored data is rejected when loaded |
+| PER-029 | A replay after a reopen makes no provider call |
+| PER-030 | In-memory behavior is preserved when no finalization boundary is configured |
+| PER-031 | No stored row, result, or review item carries an approval or payment action |
+| PER-032 | No provider or network call happens while a write transaction is open |
+| PER-033 | A separate operating-system process restart replays a result committed by another process |
+| PER-034 | Lock contention beyond the busy timeout is an explicit, bounded failure |
+| PER-035 | Each fault point A to G yields the documented outcome class and the documented persisted state |
+| PER-036 | `integrity_check` and `foreign_key_check` are clean after the workloads |
+| PER-037 | The in-memory and SQLite backends give the same routing outcomes for the same scenarios |
+| PER-038 | Hostile text in stored values is handled by parameterized SQL and round-trips |
+| PER-039 | Database files, journals, and WAL files are ignored by Git |
+| PER-040 | Domain, routing, and workflow modules do not import `sqlite3` |
+| PER-041 | The offline persistence demo runs on a temporary database with simulated extraction, matches the expected table written as literals, is reproducible, and leaves nothing behind |
 
 ## Verification test identifiers
 

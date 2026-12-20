@@ -28,6 +28,7 @@ Order of work:
 
 from __future__ import annotations
 
+import copy
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -56,6 +57,12 @@ from awre.workflows.decisions import (
     ExceptionCategory,
     WorkflowPolicy,
     category_for_provider_failure,
+)
+from awre.workflows.finalization import (
+    CommitOutcomeUncertainError,
+    FinalizationBoundary,
+    TransactionNotStartedError,
+    TransactionRolledBackError,
 )
 from awre.workflows.ledger import LedgerEntry, LedgerError, WorkflowLedger
 from awre.workflows.models import (
@@ -182,11 +189,17 @@ class WorkflowService:
         deduplication: Deduplicator,
         ledger: WorkflowLedger,
         policy: WorkflowPolicy | None = None,
+        finalization: FinalizationBoundary | None = None,
     ) -> None:
+        """``finalization`` is optional. Without it the registry write and the ledger commit are
+        independent (ADR-016). With it, the deduplication registry and the ledger **must** be
+        stores that share the boundary's transaction (ADR-018); the service cannot check that."""
+
         self._pipeline = pipeline
         self._business = business
         self._deduplication = deduplication
         self._ledger = ledger
+        self._finalization = finalization
         self._policy = DEFAULT_WORKFLOW_POLICY if policy is None else policy
 
     # ------------------------------------------------------------------ public
@@ -264,6 +277,15 @@ class WorkflowService:
             run.business_report = report
             self._record_business_stage(run, report)
 
+        # 4b and 5. Duplicate classification, routing, and the ledger commit. With a
+        # finalization boundary they share one transaction; without one they do not.
+        if self._finalization is None:
+            return self._classify_and_route(run, results)
+        return self._finalize_atomically(run, results)
+
+    def _classify_and_route(
+        self, run: _Run, results: dict[DocumentRole, PipelineResult]
+    ) -> WorkflowResult:
         # 4b. Duplicate classification, only when the business gate passed both documents.
         if (
             run.machine.state is WorkflowState.BUSINESS_VALIDATION_COMPLETED
@@ -282,6 +304,117 @@ class WorkflowService:
                 )
             ),
         )
+
+    # ------------------------------------------------------ atomic finalization
+
+    def _finalize_atomically(
+        self, run: _Run, results: dict[DocumentRole, PipelineResult]
+    ) -> WorkflowResult:
+        """Run duplicate classification, routing and the ledger commit in one transaction.
+
+        Everything slow or external (ingestion, provider calls, business validation) already
+        happened. Inside the transaction the workflow key is read again, because another
+        execution may have committed it after the first read, and the duplicate
+        classification reads the registry in the same transaction. A result that is not
+        stored rolls the whole transaction back, including any registration made in it.
+        """
+
+        boundary = self._finalization
+        assert boundary is not None
+        snapshot = (list(run.events), dict(run.stages), copy.copy(run.machine))
+        try:
+            with boundary.transaction() as tx:
+                try:
+                    stored = self._ledger.get(run.key)
+                except LedgerError:
+                    tx.rollback()
+                    return self._finish(run, self._failure_decision("LEDGER_FAILURE", WorkflowStage.ROUTING))
+                if stored is not None:
+                    tx.rollback()
+                    return self._replay_or_conflict(run, stored)
+
+                result = self._classify_and_route(run, results)
+                if result.routing_outcome not in STORED_TERMINAL_OUTCOMES:
+                    tx.rollback()
+                    if self._registered_by_run(run):
+                        return self._rolled_back_result(run, snapshot, result, "TRANSACTION_ROLLED_BACK")
+                return result
+        except TransactionNotStartedError:
+            return self._rolled_back_result(run, snapshot, None, "TRANSACTION_NOT_STARTED")
+        except TransactionRolledBackError:
+            return self._rolled_back_result(run, snapshot, None, "TRANSACTION_ROLLED_BACK")
+        except CommitOutcomeUncertainError:
+            return self._rolled_back_result(run, snapshot, None, "COMMIT_OUTCOME_UNCERTAIN")
+        except Exception:
+            self._restore(run, snapshot)
+            raise
+
+    @staticmethod
+    def _registered_by_run(run: _Run) -> bool:
+        report = run.deduplication_report
+        return (
+            isinstance(report, DeduplicationReport)
+            and report.registered
+            and report.idempotency_outcome is not IdempotencyOutcome.REPLAYED
+        )
+
+    @staticmethod
+    def _restore(
+        run: _Run,
+        snapshot: tuple[list[WorkflowEvent], dict[tuple[WorkflowStage, DocumentRole | None], StageResult], StateMachine],
+    ) -> bool:
+        """Undo the in-memory effects of the rolled back transaction. True if deduplication had run."""
+
+        events, stages, machine = snapshot
+        dedup_ran = run.deduplication_report is not None
+        run.events[:] = events
+        run.stages.clear()
+        run.stages.update(stages)
+        run.machine = copy.copy(machine)
+        run.deduplication_report = None
+        return dedup_ran
+
+    def _rolled_back_result(
+        self,
+        run: _Run,
+        snapshot: tuple[list[WorkflowEvent], dict[tuple[WorkflowStage, DocumentRole | None], StageResult], StateMachine],
+        original: WorkflowResult | None,
+        code: str,
+    ) -> WorkflowResult:
+        """The result when the finalization transaction did not (certainly) commit.
+
+        The evidence says what happened: the deduplication stage is ``FAILED`` with the code,
+        no deduplication report is attached (its registration was rolled back or is not known
+        to have committed), and nothing claims an invoice was registered.
+        """
+
+        dedup_ran = self._restore(run, snapshot)
+        if dedup_ran and run.machine.state is WorkflowState.BUSINESS_VALIDATION_COMPLETED:
+            self._record_stage(
+                run,
+                WorkflowStage.DEDUPLICATION,
+                [StageResult(stage=WorkflowStage.DEDUPLICATION, status=StageStatus.FAILED, reason_codes=(code,))],
+            )
+        if original is not None and original.routing_outcome is not RoutingOutcome.RETRYABLE_FAILURE:
+            decision = RoutingDecision(
+                original.routing_outcome,
+                (*original.reason_codes, code),
+                original.exception,
+                WorkflowStage.ROUTING,
+            )
+        else:
+            carried = tuple(
+                item
+                for item in (() if original is None else original.reason_codes)
+                if item not in {"FAILED_AFTER_REGISTRATION", code}
+            )
+            decision = RoutingDecision(
+                RoutingOutcome.RETRYABLE_FAILURE,
+                (code, *carried),
+                make_exception(ExceptionCategory.REGISTRY_OR_INTERNAL_FAILURE, WorkflowStage.ROUTING, code),
+                WorkflowStage.ROUTING,
+            )
+        return self._assemble(run, decision)[0]
 
     # ------------------------------------------------------------ identification
 

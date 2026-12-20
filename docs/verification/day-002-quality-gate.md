@@ -28,7 +28,7 @@ Status values: **PASS**, **FAIL**, **PENDING**, **NOT RUN**, **NOT IMPLEMENTED**
 | D2-018 | `.env` ignored and untracked | PASS | `git check-ignore -v .env` matches `.gitignore:2`; `git ls-files .env` empty; `git log --all -- .env` empty. |
 | D2-019 | Documentation updated and honest | PASS | README, architecture overview (with Mermaid workflow diagram), requirements and traceability, learning notes, ADR-015, ADR-016, case study and the Task 003 verification record. Day 003 and later are marked **NOT IMPLEMENTED**. |
 | D2-020 | Static analysis (`ruff`, `mypy`) | NOT RUN | Neither tool is installed in this environment. No lint or type-check result is claimed. |
-| D2-021 | Git commit and publication | PENDING at the time of writing | The commit and push happen after this file is written. Their result and hashes are reported in the final report of this task. |
+| D2-021 | Git commit and publication | PASS (closed in Day 003 Task 001; was PENDING at the time of writing) | Original entry, kept: "The commit and push happen after this file is written. Their result and hashes are reported in the final report of this task." Closure, observed at the start of Day 003 Task 001 after `git fetch origin`: `git rev-parse HEAD` and `git rev-parse origin/main` both print `848d1c16a99edb97d707865465b7f1cc77d77cb0` (`Add Day 002 Task 003: workflow orchestration and exception routing`). The commit's author and committer are the GitHub noreply identity `kotb93021 <291901485+kotb93021@users.noreply.github.com>`. The working tree was clean and the baseline suite reported `719 passed` before any Day 003 code. |
 
 ## Live and out-of-scope gates
 
@@ -39,6 +39,10 @@ Status values: **PASS**, **FAIL**, **PENDING**, **NOT RUN**, **NOT IMPLEMENTED**
 | D2-L03 | Distributed or exactly-once idempotency | NOT IMPLEMENTED | Single process, separate locks per store, no cross-store atomicity. |
 | D2-L04 | API, n8n, dashboard, approval interface, notifications | NOT IMPLEMENTED | Day 003 and later. |
 | D2-L05 | Payment handling or financial approval | NOT IMPLEMENTED | Prohibited by the types; no subsystem exists. |
+
+## Addendum written in Day 003 Task 001
+
+The rows above are kept as they were written, apart from D2-021, whose original text is preserved inside the updated row. Two statements in this file describe the Day 002 scope and are now partly superseded for an **optional** mode, without being changed: D2-L02 (persistence across restarts) and the "no cross-store atomicity" part of D2-L03. Day 003 Task 001 adds a durable SQLite mode and an atomic finalization transaction for one file on one machine; see `day-003-task-001.md`. The in-memory implementation, which is what this gate verified, is unchanged and remains the default. D2-020 (`ruff` and `mypy`) is still **NOT RUN**, and D2-L01 (a workflow run against live Gemini) is still **NOT RUN**.
 
 ## Reading this gate
 

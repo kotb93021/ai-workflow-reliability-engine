@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Persistent storage, an API, n8n, a dashboard, an approval interface and persistent audit storage are **NOT IMPLEMENTED**, and the registry and the workflow ledger do not survive a process restart. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. An API, n8n, webhooks, a dashboard, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -25,9 +25,13 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Business validation (`business-policy-v1`, RULE-001 to RULE-005, verified input gate) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory; no duplicates, taxes, installments, partial payments, or amendments) |
 | Duplicate detection and idempotency (`dedup-policy-v1`: exact file hash, verified vendor + invoice ID identity, conflicts, idempotency keys, replay) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in-memory registry only; not persistent, not distributed, no fuzzy vendor matching) |
 | Workflow orchestration and exception routing (`workflow-policy-v1`: state machine, 14-row routing precedence, 15 exception categories with retry disposition, workflow-level idempotency ledger, in-memory review items, execution evidence) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory only; no automatic retry; not distributed; not exactly-once; provider calls may recur on retry) |
-| Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`) |
-| Approval interface, persistent review queue, notifications | NOT IMPLEMENTED |
-| n8n, API, dashboard, persistent storage | NOT IMPLEMENTED (Day 003 and later) |
+| Durable SQLite persistence (`awre.persistence`: schema v1 with checksummed migrations, persistent registry and ledger, persisted review items and ordered events, exact `Decimal` text, validated on load) | IMPLEMENTED, OFFLINE VERIFIED (standard-library `sqlite3`, one file on one machine, synthetic data; optional, in-memory remains the default) |
+| Atomic workflow finalization (registration, dedup result, workflow result, events and review item in one transaction; in-transaction idempotency recheck; fault points A to G; rolled-back and uncertain outcome classes) | IMPLEMENTED, OFFLINE VERIFIED (threads with separate connections and sequential separate processes; not distributed, not exactly-once, concurrent provider calls are not prevented) |
+| Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`; the database enforces both as 0) |
+| Approval interface, review queue interface, notifications | NOT IMPLEMENTED (review items are stored but nothing reads or resolves them) |
+| FastAPI, n8n, webhooks, dashboard | NOT IMPLEMENTED |
+| Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
+| Static analysis (`ruff`, `mypy`) | NOT RUN (not installed in this environment) |
 
 ## Requirements
 
@@ -134,6 +138,30 @@ Runs eight steps (new invoice, identical file, renamed file, PDF re-export, conf
 
 Runs ten requests end to end (valid new invoice, incorrect AI extraction, genuine business discrepancy, exact duplicate, business duplicate, conflicting duplicate, provider timeout, idempotent replay, idempotency conflict, changed contract under an existing key). For each step it prints the stage results, routing outcome, reason codes, retry eligibility, provider calls, registry size, review item count and replay references. Extraction is simulated and is not Gemini output; no API key is used. The registry and the ledger are discarded when the process exits.
 
+### Durable persistence demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offline_persistence_demo.py
+```
+
+Runs ten steps against a real SQLite database in a temporary directory: a valid invoice, a simulated restart, an exact duplicate, a replay, an idempotency conflict, an injected failure before commit (rolled back, row counts unchanged), its retry, an injected failure after commit (uncertain, rows committed), its retry (replay), and four concurrent submissions of one invoice. Row counts are read by a separate read-only SQL connection, SQLite's `integrity_check` is run at the end, and the temporary database is deleted before the script exits. Extraction is simulated and is not Gemini output; no API key is used and no network request is made.
+
+### Using the durable mode
+
+```python
+from awre.persistence import open_stores
+
+stores = open_stores("path/to/awre.db")          # creates and migrates the file on first use
+service = WorkflowService(
+    pipeline, business, DeduplicationService(stores.registry), stores.ledger,
+    finalization=stores.boundary,                 # omit this argument for non-atomic stores
+)
+...
+stores.close()
+```
+
+Build one `stores` per thread (one connection per thread). The registry, the ledger and the boundary from one `open_stores()` call share a connection, which is what makes the finalization transaction atomic. Database files (`*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`) are ignored by Git and must never be committed.
+
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -164,14 +192,17 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Duplicate detection verification: `docs/verification/day-002-task-002.md`
 - Workflow orchestration verification: `docs/verification/day-002-task-003.md`
 - Day 002 quality gate: `docs/verification/day-002-quality-gate.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`
-- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`
+- Persistence and atomic finalization verification: `docs/verification/day-003-task-001.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`
+- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
 - Business identity and deduplication: `docs/decisions/ADR-013-business-identity-and-deduplication.md`
 - Idempotency and replay: `docs/decisions/ADR-014-idempotency-and-replay-policy.md`
 - Workflow state and routing policy: `docs/decisions/ADR-015-workflow-state-and-routing-policy.md`
 - Workflow idempotency and recovery: `docs/decisions/ADR-016-workflow-idempotency-and-recovery.md`
+- SQLite persistence: `docs/decisions/ADR-017-sqlite-persistence.md`
+- Atomic workflow finalization: `docs/decisions/ADR-018-atomic-workflow-finalization.md`
 
 ## Safety
 

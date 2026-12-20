@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 002 Task 003.
+Status: Day 003 Task 001.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 002 Task 003 status |
+| Stage | Intended responsibility | Day 003 Task 001 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
 | LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
@@ -30,11 +30,12 @@ flowchart LR
 | Independent Evidence Verification | Check claimed fields against source evidence | **IMPLEMENTED, OFFLINE VERIFIED** for documented labeled synthetic layouts. |
 | Foundation orchestration | Connect ingestion through verification and return a foundation outcome | **IMPLEMENTED, OFFLINE VERIFIED.** |
 | Business Rules | Flag duplicates, inconsistencies, and policy violations | **PARTIALLY IMPLEMENTED, OFFLINE VERIFIED.** `awre.business` implements a verified input gate and demonstration policy `business-policy-v1` (RULE-001 to RULE-005: contract reference, vendor, currency, exact amount, required information) for one contract and one invoice. Taxes, installments, partial payments, and amendments are **NOT IMPLEMENTED.** See ADR-012. |
-| Duplicate Detection and Idempotency | Detect repeated files and repeated business invoices, and make repeated requests safe | **IMPLEMENTED, OFFLINE VERIFIED, IN MEMORY ONLY.** `awre.deduplication` implements policy `dedup-policy-v1`: exact-file duplicates by content SHA-256, business identity from independently verified vendor and invoice ID, conflicting-duplicate detection, idempotency keys, replay, and key conflicts, over an injectable registry with an in-memory implementation. Persistence across restarts, distributed idempotency, fuzzy vendor matching, and corrected-invoice supersession are **NOT IMPLEMENTED.** See ADR-013 and ADR-014. |
-| Workflow Orchestration | Sequence the stages for one contract and one invoice, route outcomes, make requests idempotent | **IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED, IN MEMORY ONLY.** `awre.workflows` implements an explicit state machine, routing policy `workflow-policy-v1`, 15 exception categories with a retry disposition, a workflow-level idempotency ledger, and structured results with execution evidence. No automatic retry, no persistence, no distributed idempotency, no n8n, no web framework. See ADR-015 and ADR-016. |
-| Human Review | Require a person to resolve uncertain or failed results | **Review items only.** The workflow creates in-memory review items (a recommendation, never an approval). An approval interface, a persistent queue, and notification are **NOT IMPLEMENTED.** |
-| Audit Trail | Persist execution evidence | **Partial.** In-memory ordered execution events exist per workflow result. Persistent storage is **NOT IMPLEMENTED.** |
-| Day 003 and later (persistence, API, n8n, dashboard, payment) | Not yet scoped | **NOT IMPLEMENTED.** |
+| Duplicate Detection and Idempotency | Detect repeated files and repeated business invoices, and make repeated requests safe | **IMPLEMENTED, OFFLINE VERIFIED.** `awre.deduplication` implements policy `dedup-policy-v1`: exact-file duplicates by content SHA-256, business identity from independently verified vendor and invoice ID, conflicting-duplicate detection, idempotency keys, replay, and key conflicts, over an injectable registry. The in-memory registry is the default; `awre.persistence` provides a durable SQLite registry with the same behavior (Day 003 Task 001). Distributed idempotency, fuzzy vendor matching, and corrected-invoice supersession are **NOT IMPLEMENTED.** See ADR-013, ADR-014 and ADR-017. |
+| Workflow Orchestration | Sequence the stages for one contract and one invoice, route outcomes, make requests idempotent | **IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED.** `awre.workflows` implements an explicit state machine, routing policy `workflow-policy-v1`, 15 exception categories with a retry disposition, a workflow-level idempotency ledger, and structured results with execution evidence. In memory by default; with an optional storage-neutral finalization boundary and the SQLite stores, the registration, results, events and review item commit in one transaction (ADR-018). No automatic retry, no distributed idempotency, no n8n, no web framework. See ADR-015, ADR-016 and ADR-018. |
+| Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v1, checksummed migrations, one file on one machine). Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
+| Human Review | Require a person to resolve uncertain or failed results | **Review items only.** The workflow creates review items (a recommendation, never an approval), durable when the SQLite stores are used. An approval interface, a review queue interface, and notification are **NOT IMPLEMENTED.** |
+| Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
+| FastAPI, n8n, webhooks, dashboard, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
 
@@ -145,6 +146,44 @@ The state machine (`RECEIVED`, `INGESTION_COMPLETED`, `EXTRACTION_COMPLETED`, `S
 
 `READY_FOR_HUMAN_REVIEW` is a recommendation to a person, not an approval. The workflow retries nothing by itself: `retry_eligible` states whether a caller may retry safely. The result carries execution evidence (ordered events with stage, states, outcome, reason codes and elapsed time) and never carries document text or confidence scores.
 
+## Persistence and atomic finalization
+
+Durable storage is optional and isolated. `awre.persistence` depends on the domain packages; the domain, routing and workflow packages do not depend on it and do not import `sqlite3` (checked by test PER-040).
+
+```mermaid
+flowchart LR
+    WS[WorkflowService] -->|optional| FB[FinalizationBoundary interface]
+    WS --> DS[DeduplicationService]
+    DS --> RI[DeduplicationRegistry interface]
+    WS --> LI[WorkflowLedger interface]
+    RI -.-> MR[InMemoryRegistry]
+    LI -.-> ML[InMemoryWorkflowLedger]
+    RI -.-> SR[SqliteRegistry]
+    LI -.-> SL[SqliteWorkflowLedger]
+    FB -.-> SB[SqliteFinalizationBoundary]
+    SR --> SS[SqliteSession: one connection]
+    SL --> SS
+    SB --> SS
+    SS --> DB[(SQLite file, WAL)]
+```
+
+Dotted arrows are implementations of an interface. The three SQLite classes built by `open_stores()` share one `SqliteSession`, which is what lets one transaction cover all of the workflow's writes. The entity-relationship diagram, constraints, connection settings and migration policy are in ADR-017; the transaction sequence diagram, the seven fault points and the outcome classes are in ADR-018.
+
+### In-memory and persistent modes
+
+| | In-memory (default) | SQLite without a boundary | SQLite with the finalization boundary |
+| --- | --- | --- | --- |
+| Survives a restart | no | yes | yes |
+| Registry and ledger commit together | no (separate locks) | no (separate commits) | **yes, one transaction** |
+| A failure between registry and ledger | invoice registered, no result; recovered by retry (ADR-016) | same | nothing persisted (fault points A to F); retry runs as a first execution |
+| Lost response after commit | not applicable | not applicable | `COMMIT_OUTCOME_UNCERTAIN`; retry replays the committed result |
+| Workflow key rechecked under the write lock | no | no | **yes** |
+| Tested concurrency | 12 threads | not separately tested | 4 threads with separate connections, 4 scenarios |
+| Provider calls can recur on a retry | yes | yes | yes |
+| Concurrent identical requests may each call the provider | yes | yes | **yes** (not prevented) |
+
+No mode is exactly-once or distributed.
+
 ## Trust boundaries
 
 - Documents and model output are untrusted data.
@@ -154,5 +193,7 @@ The state machine (`RECEIVED`, `INGESTION_COMPLETED`, `EXTRACTION_COMPLETED`, `S
 - Business rules run only on evidence-verified fields. An extraction error is never reported as a vendor discrepancy.
 - Only independently verified vendor and invoice ID form a business identity; an AI claim alone never registers one.
 - The workflow fails closed: an unrecognized or missing component outcome is `PROCESSING_FAILED`, never `READY_FOR_HUMAN_REVIEW`.
-- Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002.
+- Stored rows cannot claim an approval or a payment: `financial_approval` and `payment_action` are `CHECK = 0` in the database as well as `Literal[False]` in the types.
+- Stored data is validated when loaded. A malformed or inconsistent row is an error, never a replay.
+- Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002 or Day 003.
 - Secrets stay out of version control.
