@@ -20,6 +20,7 @@ These requirements govern later implementation. A requirement listed here is not
 - **REQ-012.** secrets and sensitive document contents shall not be committed.
 - **REQ-013.** documents shall be treated as untrusted data, not as executable instructions.
 - **REQ-014.** the system shall not initiate payments or autonomously approve financial transactions.
+- **REQ-015.** local configuration shall be loaded deterministically from the process environment and an ignored local `.env` file, without leaking secrets and without silently accepting malformed configuration.
 
 ## Layer separation
 
@@ -143,6 +144,19 @@ Verification in this task checks evidence existence and, where deterministic ver
 - A successful verification outcome is not financial approval.
 - Test identifiers: EXT-017, VER-026, repository inspection.
 
+### REQ-015
+
+- The application (`awre.config.load_settings`, therefore `build_provider` and ingestion) and `scripts/gemini_smoke_test.py` read the same local `.env` file through one shared loader. No second parser exists.
+- The `.env` location is `AWRE_ENV_FILE` if set in the process environment, otherwise `.env` in the project root. A missing `.env` file is not an error and yields offline defaults.
+- Precedence: a non-blank process environment value overrides the `.env` value. A blank or unset process value falls back to `.env`, then to the documented default.
+- Supported `.env` syntax: `KEY=VALUE`, optional `export ` prefix, blank lines, `#` comment lines, matching single or double quotes around a value, trailing ` #` comments on unquoted values, LF or CRLF line endings, and an optional UTF-8 BOM (written by Windows PowerShell 5 `Out-File`).
+- Malformed lines (no `=`, invalid key name, unterminated quote) and duplicate keys raise an explicit error naming the line number and key only. Error messages never contain a value.
+- Loading does not mutate `os.environ`, does not contact external services, and does not log or repr secret values.
+- Loading `.env` can never enable live execution by itself: the offline test suite ignores the local `.env` and clears configuration variables so it stays offline even when a real key is present.
+- Tracked fixtures are byte-stable on Windows. `.gitattributes` pins LF so `core.autocrlf=true` cannot change content hashes or PDF byte offsets.
+- The local `.env` is permitted to exist in the working tree. It must be ignored by Git, must not be tracked, and must not appear in history.
+- Test identifiers: CFG-001–CFG-017, `tests/unit/test_repository_safety.py`.
+
 ## Verification status semantics
 
 Field statuses:
@@ -224,6 +238,29 @@ Pipeline outcomes:
 | REQ-012 | Placeholders, ignore rules, redacted errors | EXT-022, `tests/unit/test_repository_safety.py` | Implemented for repository hygiene |
 | REQ-013 | Untrusted instructions remain inert | EXT-017, VER-021, E2E-011 | Implemented for documented fixtures; not a complete prompt-injection defense |
 | REQ-014 | No payment path; verification is not approval | VER-026, E2E-014 | Partial: prohibition recorded; no payment subsystem exists |
+| REQ-015 | Shared `.env` loading, precedence, malformed-input errors, secret redaction, offline test isolation, LF fixtures | CFG-001–CFG-017, `tests/unit/test_repository_safety.py` | Implemented for local configuration; live execution not exercised by tests |
+
+## Configuration test identifiers
+
+| ID | Expectation |
+| --- | --- |
+| CFG-001 | The documented five-line offline `.env` loads to mock provider, live disabled, no key |
+| CFG-002 | Comments, blank lines, `export`, quotes, trailing comments, `=` inside values |
+| CFG-003 | UTF-8 BOM and CRLF line endings are accepted |
+| CFG-004 | Malformed line raises an error with its line number and without the value |
+| CFG-005 | Unterminated quote raises an error without the value |
+| CFG-006 | Duplicate key raises an error naming the key |
+| CFG-007 | Missing `.env` yields offline defaults |
+| CFG-008 | Non-blank process environment overrides `.env` |
+| CFG-009 | Blank process environment falls back to `.env` |
+| CFG-010 | Loading does not mutate `os.environ` |
+| CFG-011 | `AWRE_ENV_FILE` selects the file |
+| CFG-012 | Key loaded from `.env` is redacted in `repr` |
+| CFG-013 | `build_provider()` honours `.env` and defaults to mock |
+| CFG-014 | The smoke test refuses without `--live`, without live opt-in in `.env`, and without a key |
+| CFG-015 | The smoke test passes `.env` key, model, and timeout to the provider without network access |
+| CFG-016 | An invalid `.env` value for a typed setting raises an explicit error |
+| CFG-017 | The smoke test prints all six invoice values, including `invoice_date`, offline with a stand-in provider |
 
 ## Verification test identifiers
 

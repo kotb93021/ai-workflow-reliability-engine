@@ -23,7 +23,7 @@ The offline foundation gate is separate from the live integration gate.
 
 | ID | Check | Status | Evidence |
 | --- | --- | --- | --- |
-| GATE-009 | Real Gemini smoke test passes | PENDING | Live request not executed. Status: LIVE SMOKE TEST PREPARED / LIVE EXECUTION PENDING |
-| GATE-010 | Windows verification passes | PENDING | Host is Linux. PowerShell absent. Windows commands are documented and unverified |
+| GATE-009 | Real Gemini smoke test passes | PASS | Executed 2026-12-20 on Windows with `gemini-3.8-flash`: exit 0, outcome `VERIFIED_WITHIN_SUPPORTED_SCOPE`, all six fields `VERIFIED`. See `day-001-windows-setup.md` |
+| GATE-010 | Windows verification passes | PASS | Windows 10.0.26300, PowerShell, CPython 3.12.10: 180 offline tests passed, offline demo ran, smoke-test guards refused without opt-in. See `day-001-windows-setup.md` |
 
-GATE-009 and GATE-010 are not PASS because they were not executed.
+Scope of GATE-009: one synthetic invoice, one live run. Five of six extracted values were directly observed and matched the independent fixture; the `invoice_date` value was not printed in that run and is supported only by its `VERIFIED_AGAINST_SOURCE` status. It is not evidence of production readiness, general model accuracy, or cost.

@@ -1,0 +1,6 @@
+# Fixtures are hashed and parsed byte-for-byte (content-based document identity,
+# PDF xref offsets). They must not be rewritten by core.autocrlf on Windows.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary

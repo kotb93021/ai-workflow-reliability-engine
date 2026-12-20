@@ -11,7 +11,6 @@ A successful API response alone does not pass if semantic verification fails.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -23,19 +22,6 @@ from awre.schemas.document import DocumentKind
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SMOKE_FIXTURE = REPO_ROOT / "samples/invoices/matching-invoice-001.txt"
-
-
-def _load_ignored_dotenv(path: Path) -> None:
-    if not path.is_file():
-        return
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if line == "" or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if key and key not in os.environ:
-            os.environ[key] = value.strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,8 +36,12 @@ def main(argv: list[str] | None = None) -> int:
         print("refusing to run: pass --live to opt in", file=sys.stderr)
         return 2
 
-    _load_ignored_dotenv(REPO_ROOT / ".env")
-    settings = load_settings()
+    # Shared loader (REQ-015): process environment first, then the ignored .env.
+    try:
+        settings = load_settings()
+    except ValueError as exc:
+        print(f"refusing to run: invalid configuration: {exc}", file=sys.stderr)
+        return 2
     if not settings.enable_live_llm:
         print("refusing to run: AWRE_ENABLE_LIVE_LLM is not true", file=sys.stderr)
         return 2
@@ -95,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         if invoice is not None:
             print("invoice_id:", invoice.invoice_id.value)
             print("vendor_name:", invoice.vendor_name.value)
+            print("invoice_date:", invoice.invoice_date.value)
             print("currency:", invoice.currency.value)
             print("total_amount:", invoice.total_amount.value)
             print("contract_reference:", invoice.contract_reference.value)
