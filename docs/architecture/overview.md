@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 003 Task 002.
+Status: Day 003 Task 003.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 003 Task 002 status |
+| Stage | Intended responsibility | Day 003 Task 003 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
 | LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
@@ -36,7 +36,8 @@ flowchart LR
 | Human Review | Require a person to resolve uncertain or failed results | **IMPLEMENTED AS CASE MANAGEMENT, OFFLINE VERIFIED.** The workflow creates review items (a recommendation, never an approval). Through the local API a person can list the queue and record `ACKNOWLEDGE`, `REQUEST_CORRECTION` or `CLOSE_CASE` decisions with optimistic version checking and an append-only history (`awre.reviews`, schema v2; ADR-020). A decision is **not** a financial approval. A review UI, assignment, notification and reviewer identity are **NOT IMPLEMENTED.** |
 | Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
 | HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, OFFLINE VERIFIED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode is the offline simulated provider for five bundled synthetic documents; live Gemini by server configuration only and never exercised through the API. See ADR-019. |
-| n8n, webhooks, dashboard, production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
+| External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. It does not re-check the documents, create review items, approve, pay or notify. The webhook is unauthenticated. See ADR-021 and ADR-022. |
+| Dashboard, production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
 
@@ -214,6 +215,22 @@ Layering rules, each checked by a test (API-047):
 Review item lifecycle (ADR-020): `OPEN` (version 1) can become `ACKNOWLEDGED`, `CORRECTION_REQUESTED` or `CLOSED`; `ACKNOWLEDGED` and `CORRECTION_REQUESTED` can move to each other or to `CLOSED`; `CLOSED` is terminal. Each decision is appended to `review_decisions`, which the database refuses to update or delete.
 
 Known limits: no authentication, no TLS, no rate limiting; a decision records the fixed actor `UNAUTHENTICATED_LOCAL_REQUEST`; persisted `source_filename` is the generated name; metrics are counts only.
+
+## External automation
+
+```mermaid
+flowchart LR
+    Caller[Local caller] --> Hook[n8n webhook 127.0.0.1:5678]
+    Hook --> Gate[Request structure check]
+    Gate -->|invalid| Reply[Automation response]
+    Gate -->|valid| API[AWRE POST /api/v1/workflows]
+    API --> Check[Reply structure check]
+    Check --> Branch[Named outcome branch]
+    Branch --> Reply
+```
+
+The exported workflow is `integrations/n8n/workflows/awre-document-processing.json`. The destination URL is a literal. The workflow fails closed on an unknown outcome or a success whose approval flags are not exactly false. A retry, when one is safe, is the caller's job and must reuse the same key and the same bytes. Details are in `integrations/n8n/README.md`.
+
 ## Trust boundaries
 
 - Documents and model output are untrusted data.
@@ -229,4 +246,5 @@ Known limits: no authentication, no TLS, no rate limiting; a decision records th
 - The HTTP status never carries the business decision: a 200 can hold a business exception; an unknown outcome is a 500.
 - File names and review notes from a client are untrusted display text. They never become paths and are never interpreted.
 - A review decision is a recorded case event. It cannot approve or pay, and the database enforces both flags as 0.
+- The n8n workflow is not a second decision engine. An unknown backend outcome fails closed and is not reported as ready for human review.
 - Secrets stay out of version control.

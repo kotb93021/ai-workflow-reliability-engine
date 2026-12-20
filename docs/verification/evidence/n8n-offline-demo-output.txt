@@ -1,0 +1,210 @@
+SIMULATED OFFLINE DEMO - no live API, no .env, no key, no payment, no approval, no notification
+Node.js v24.24.0, npm 11.21.3, n8n 2.50.16 (isolated under runtime/n8n)
+AWRE started (offline, SIMULATED): http://127.0.0.1:8000   temporary database, deleted at the end
+n8n started: webhook http://127.0.0.1:5678/webhook/awre-submit
+listening sockets: n8n ['127.0.0.1:5678', '127.0.0.1:5679'], AWRE ['127.0.0.1:8000']
+      ok    n8n listens on loopback only: True
+      ok    AWRE listens on loopback only: True
+
+[1/10] Valid contract and invoice   [SIMULATED]
+      request id         : 1 (n8n execution)
+      Idempotency-Key    : demo-001
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : READY_FOR_HUMAN_REVIEW
+      n8n branch         : HUMAN_REVIEW -> HUMAN_REVIEW_REQUIRED
+      result origin      : FRESH_EXECUTION
+      review reference   : 62bff13635a44501b8fc7580d89905c6
+      registry/workflows/reviews: 1 / 1 / 1   (change +1 / +1 / +1)
+      retry guidance     : none
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'READY_FOR_HUMAN_REVIEW'
+      ok    n8n branch: 'HUMAN_REVIEW'
+      ok    database change (registry, workflows, reviews): (1, 1, 1)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[2/10] Business exception (invoice total above the contract)   [SIMULATED]
+      request id         : 2 (n8n execution)
+      Idempotency-Key    : demo-002
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : BUSINESS_EXCEPTION
+      n8n branch         : BUSINESS_EXCEPTION -> BUSINESS_EXCEPTION_REVIEW_REQUIRED
+      result origin      : FRESH_EXECUTION
+      review reference   : 478feb8a77f94d739adc2771e7764956
+      registry/workflows/reviews: 2 / 2 / 2   (change +1 / +1 / +1)
+      retry guidance     : none
+      note               : HTTP 200 from AWRE, but n8n must NOT take the normal branch.
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'BUSINESS_EXCEPTION'
+      ok    n8n branch: 'BUSINESS_EXCEPTION'
+      ok    database change (registry, workflows, reviews): (1, 1, 1)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[3/10] Incorrect simulated extraction (misread total)   [SIMULATED]
+      request id         : 3 (n8n execution)
+      Idempotency-Key    : demo-003
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : SOURCE_VERIFICATION_REQUIRED
+      n8n branch         : SOURCE_VERIFICATION -> SOURCE_VERIFICATION_REQUIRED
+      result origin      : FRESH_EXECUTION
+      review reference   : c7b557bb1ef546deabf604b40206a357
+      registry/workflows/reviews: 2 / 3 / 3   (change +0 / +1 / +1)
+      retry guidance     : none
+      note               : The simulated extractor misread the total; AWRE could not verify it against the source text, so nothing is registered.
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'SOURCE_VERIFICATION_REQUIRED'
+      ok    n8n branch: 'SOURCE_VERIFICATION'
+      ok    database change (registry, workflows, reviews): (0, 1, 1)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[4/10] Exact duplicate under a new key   [SIMULATED]
+      request id         : 4 (n8n execution)
+      Idempotency-Key    : demo-004
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : DUPLICATE_BLOCKED
+      n8n branch         : DUPLICATE_STOP -> DUPLICATE_PROCESSING_STOPPED
+      result origin      : FRESH_EXECUTION
+      review reference   : None
+      registry/workflows/reviews: 2 / 4 / 3   (change +0 / +1 / +0)
+      retry guidance     : none
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'DUPLICATE_BLOCKED'
+      ok    n8n branch: 'DUPLICATE_STOP'
+      ok    database change (registry, workflows, reviews): (0, 1, 0)
+      ok    review reference present: False
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[5/10] Conflicting duplicate (same invoice number, different total)   [SIMULATED]
+      request id         : 5 (n8n execution)
+      Idempotency-Key    : demo-005
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : DUPLICATE_CONFLICT
+      n8n branch         : DUPLICATE_CONFLICT -> DUPLICATE_CONFLICT_REVIEW_REQUIRED
+      result origin      : FRESH_EXECUTION
+      review reference   : 66c3e7b4782040328809446e902f08e7
+      registry/workflows/reviews: 2 / 5 / 4   (change +0 / +1 / +1)
+      retry guidance     : none
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'DUPLICATE_CONFLICT'
+      ok    n8n branch: 'DUPLICATE_CONFLICT'
+      ok    database change (registry, workflows, reviews): (0, 1, 1)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[6/10] Idempotent replay (key demo-001 again, same bytes)   [SIMULATED]
+      request id         : 6 (n8n execution)
+      Idempotency-Key    : demo-001
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : IDEMPOTENT_REPLAY
+      n8n branch         : REPLAY -> REPLAY_OF_STORED_RESULT
+      result origin      : STORED_RESULT_REPLAY
+      review reference   : 62bff13635a44501b8fc7580d89905c6
+      registry/workflows/reviews: 2 / 5 / 4   (change +0 / +0 / +0)
+      retry guidance     : none
+      note               : A stored result, not new output; it references the original execution and review item.
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'IDEMPOTENT_REPLAY'
+      ok    n8n branch: 'REPLAY'
+      ok    database change (registry, workflows, reviews): (0, 0, 0)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[7/10] Changed request under the same key (key demo-001, different invoice)   [SIMULATED]
+      request id         : 7 (n8n execution)
+      Idempotency-Key    : demo-001
+      n8n response HTTP  : 409
+      backend HTTP       : 409
+      AWRE outcome       : IDEMPOTENCY_CONFLICT
+      n8n branch         : REQUEST_CONFLICT -> REQUEST_CONFLICT
+      result origin      : NOT_APPLICABLE
+      review reference   : None
+      registry/workflows/reviews: 2 / 5 / 4   (change +0 / +0 / +0)
+      retry guidance     : none
+      ok    n8n HTTP status: 409
+      ok    AWRE outcome: 'IDEMPOTENCY_CONFLICT'
+      ok    n8n branch: 'REQUEST_CONFLICT'
+      ok    database change (registry, workflows, reviews): (0, 0, 0)
+      ok    review reference present: False
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+
+[8/10] Backend unavailable (AWRE stopped on purpose)   [SIMULATED]
+      request id         : 8 (n8n execution)
+      Idempotency-Key    : demo-008
+      n8n response HTTP  : 503
+      backend HTTP       : None
+      AWRE outcome       : BACKEND_UNAVAILABLE
+      n8n branch         : SAFE_RETRY -> RETRY_SAFELY_WITH_SAME_KEY
+      result origin      : NOT_APPLICABLE
+      review reference   : None
+      registry/workflows/reviews: 2 / 5 / 4   (change +0 / +0 / +0)
+      retry guidance     : Repeat the identical request: same Idempotency-Key, same contract bytes and same invoice bytes. Never generate a new key.
+      note               : Nothing may be reported as a result. The caller is told to repeat the identical request.
+      ok    n8n HTTP status: 503
+      ok    AWRE outcome: None
+      ok    n8n branch: 'SAFE_RETRY'
+      ok    database change (registry, workflows, reviews): (0, 0, 0)
+      ok    review reference present: False
+      ok    retry guidance present: True
+      ok    approval and payment flags: (False, False)
+      ok    backend error code: 'BACKEND_UNAVAILABLE'
+      ok    no new key is allowed: False
+
+[9/10] Safe retry (same key, same bytes) after AWRE is back   [SIMULATED]
+      request id         : 9 (n8n execution)
+      Idempotency-Key    : demo-008
+      n8n response HTTP  : 200
+      backend HTTP       : 200
+      AWRE outcome       : SOURCE_VERIFICATION_REQUIRED
+      n8n branch         : SOURCE_VERIFICATION -> SOURCE_VERIFICATION_REQUIRED
+      result origin      : FRESH_EXECUTION
+      review reference   : 7c03fde4e5e54a2ba2c7e7332e23c030
+      registry/workflows/reviews: 2 / 6 / 5   (change +0 / +1 / +1)
+      retry guidance     : none
+      note               : Exactly one workflow row is stored for this key.
+      ok    n8n HTTP status: 200
+      ok    AWRE outcome: 'SOURCE_VERIFICATION_REQUIRED'
+      ok    n8n branch: 'SOURCE_VERIFICATION'
+      ok    database change (registry, workflows, reviews): (0, 1, 1)
+      ok    review reference present: True
+      ok    retry guidance present: False
+      ok    approval and payment flags: (False, False)
+      ok    rows stored under the retried key: [(1,)]
+
+[10/10] Persistent history and review items   [SIMULATED]
+      registry/workflows/reviews (SQL)   : 2 / 6 / 5
+      workflows listed by the API        : 6   outcomes ['BUSINESS_EXCEPTION', 'DUPLICATE_BLOCKED', 'DUPLICATE_CONFLICT', 'READY_FOR_HUMAN_REVIEW', 'SOURCE_VERIFICATION_REQUIRED', 'SOURCE_VERIFICATION_REQUIRED']
+      review items listed by the API     : 5   states ['OPEN']
+      review decisions (nothing closed)  : 0
+      ok    registry, workflows, reviews after restart (SQL): (2, 6, 5)
+      ok    workflows listed by the API after restart: 6
+      ok    review items listed by the API after restart: 5
+      ok    stored outcomes: ['BUSINESS_EXCEPTION', 'DUPLICATE_BLOCKED', 'DUPLICATE_CONFLICT', 'READY_FOR_HUMAN_REVIEW', 'SOURCE_VERIFICATION_REQUIRED', 'SOURCE_VERIFICATION_REQUIRED']
+      ok    every review item is still OPEN: ['OPEN']
+      ok    no review decision was made by the automation: 0
+      ok    replay referenced the first review item: '62bff13635a44501b8fc7580d89905c6'
+      ok    replay referenced the original execution: '99a15d65dedc40dabe376eecfcd9cef5'
+
+n8n execution records (read from n8n's own database): 9   statuses ['success']
+      ok    n8n executions that finished successfully: 9
+      ok    n8n executions in error: 0
+
+Stopped every process this demo started; temporary database removed.
+Sanitized evidence written to docs\verification\evidence\n8n-demo-run.json
+
+Checks passed: 78   failed: 0
+RESULT: all checks passed (SIMULATED data, loopback only, nothing approved or paid)

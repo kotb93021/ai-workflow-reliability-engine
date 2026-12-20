@@ -2,7 +2,7 @@
 
 Status: Day 003 Task 002.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). None of this claims financial approval, n8n, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -55,6 +55,16 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-047.** the OpenAPI document served at `/openapi.json` and the interactive documentation at `/docs` shall describe the multipart fields, the idempotency header, response and error schemas, domain outcomes, HTTP mappings, review transitions, pagination, runtime modes and security limitations, with synthetic examples only and no credentials.
 - **REQ-048.** the API shall run locally on `127.0.0.1` by default. It is a local demonstration API with no authentication, authorization or TLS and shall not be described as publicly deployable. A reproducible offline demonstration (`scripts/offline_api_demo.py`) shall run against an isolated temporary database, label simulated provider results, require no API key, perform a real loopback HTTP smoke test, and stop every server it started.
 - **REQ-049.** the API shall not implement n8n, external webhooks, a dashboard, production authentication, financial approval, payment execution, extraction caching or automatic idempotency-key expiry.
+- **REQ-050.** (Day 003 Task 003) AWRE remains the only decision engine. An n8n workflow shall receive documents and call the AWRE REST API but shall not re-implement semantic verification, financial comparison, duplicate detection, idempotency or review-state logic. Native n8n nodes shall be used wherever practical; the only Code nodes are request validation, response normalization and response assembly.
+- **REQ-051.** the integration shall run in an isolated, git-ignored local n8n runtime (pinned Node.js and n8n versions, dedicated user folder, no change to any personal n8n instance), with AWRE and n8n bound to `127.0.0.1` only, telemetry and non-essential external integrations disabled, and a clean child-process environment that carries no Gemini key or other unrelated credential. No public tunnel, paid service, live provider request or administrator action shall be used.
+- **REQ-052.** the production webhook `POST /webhook/awre-submit` shall accept multipart `contract` and `invoice` parts and a required `Idempotency-Key` header, shall forward both documents as binary data (byte sequences preserved) and the key (unchanged) to the fixed trusted URL `POST http://127.0.0.1:8000/api/v1/workflows`, and shall refuse extra parts, destination URLs, paths, provider overrides, credentials, payment instructions and approval instructions. Behavior with respect to limits shall be documented and shall rely only on bounds that were observed to be enforced; AWRE's upload limits remain authoritative.
+- **REQ-053.** the workflow shall validate the structure of every AWRE response before routing and shall fail closed on an unknown outcome, a missing field, an invalid format, invalid JSON, a non-`v1` envelope or a success whose `financial_approval` or `payment_action` is not exactly `false`. It shall route the nine documented AWRE outcomes to distinct branches, and an HTTP 200 `BUSINESS_EXCEPTION` or `SOURCE_VERIFICATION_REQUIRED` shall never be routed as a normal success.
+- **REQ-054.** the workflow shall return a sanitized, versioned automation response that preserves the HTTP status, AWRE outcome, execution identifier, original execution identifier for a replay, review item reference, idempotency outcome, reason codes, retry eligibility and provider mode. A replay shall be labeled as a stored result and never as fresh output. The backend does not persist provider mode with historical records; the response shall distinguish the current server mode from historical provenance and shall not invent historical metadata. No raw exception text, stack trace, path or credential shall appear in it.
+- **REQ-055.** automatic submission retries in n8n shall be disabled and timeouts shall be bounded. Every retryable condition (backend unavailable, timeout, provider timeout or rate limit, database busy, uncertain commit) shall return explicit guidance to repeat the same request with the same key, the same contract bytes and the same invoice bytes. A new key shall never be generated automatically. Authentication, configuration and other non-retryable failures shall not be marked retryable. No request shall produce a fabricated `READY_FOR_HUMAN_REVIEW` response.
+- **REQ-056.** the workflow shall use existing review item references only. It shall not create a review item, overwrite an invoice record, approve or close a case, approve or pay anything, or send e-mail, chat or other notifications, and the automation response shall state `financial_approval = false` and `payment_action = false`.
+- **REQ-057.** the exported workflow `integrations/n8n/workflows/awre-document-processing.json` shall be exported from a real n8n instance, sanitized of credentials, instance and account identifiers, execution data and private paths without breaking execution, re-imported into the pinned n8n and executed. n8n runtime data and logs shall not be tracked.
+- **REQ-058.** `scripts/start_local_stack.ps1` shall verify dependencies, start AWRE (offline) and the isolated n8n from documented runtime directories, check readiness, print the actual URLs, refuse an occupied port explicitly, stop only processes it started, and never load or display secrets.
+- **REQ-059.** verification shall distinguish static, offline-application and actual-n8n-runtime tests. The default Python suite shall run without n8n; the n8n runtime suite shall be a separate explicit command. Controlled mutation experiments and an offline end-to-end demo (`scripts/offline_n8n_demo.py`, labeled SIMULATED) shall be run against actual n8n executions, and a workflow that was not executed shall not be called verified. The unauthenticated prototype shall not be described as production-ready.
 
 ## Layer separation
 
@@ -467,6 +477,16 @@ Pipeline outcomes:
 | REQ-047 | OpenAPI document and Swagger UI | API-041 | Implemented; offline verified (Day 003 Task 002) |
 | REQ-048 | Loopback default, offline API demo, real loopback smoke test | API-050, API-051, `scripts/offline_api_demo.py` | Implemented; offline verified (Day 003 Task 002) |
 | REQ-049 | Out-of-scope features absent | API-052 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-050 | AWRE stays the decision engine; no duplicated logic in n8n | N8N-002, N8N-007, N8N-023, N8N-027 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
+| REQ-051 | Isolated runtime, loopback only, clean environment, no telemetry | N8N-003, N8N-025, N8N-028 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
+| REQ-052 | Webhook contract, binary and key forwarding, fixed target, rejected inputs, limits | N8N-004 to N8N-006, N8N-015 to N8N-017, N8N-027 | Implemented; n8n-runtime verified, with the observed oversized-body limitation (Day 003 Task 003) |
+| REQ-053 | Structure validation, fail closed, nine-way routing | N8N-007 to N8N-012, N8N-021, N8N-022 | Implemented; n8n-runtime verified (Day 003 Task 003) |
+| REQ-054 | Sanitized versioned response; replay and provenance labeling | N8N-007, N8N-012, N8N-024 | Implemented; n8n-runtime verified (Day 003 Task 003) |
+| REQ-055 | No automatic retry; same-key guidance; no fabricated success | N8N-013, N8N-014, N8N-018 to N8N-020 | Implemented; n8n-runtime verified (Day 003 Task 003) |
+| REQ-056 | No review creation, approval, payment or notification | N8N-023, N8N-026 | Implemented; n8n-runtime verified (Day 003 Task 003) |
+| REQ-057 | Exported, sanitized, re-imported and executed workflow | N8N-001, N8N-003, N8N-028 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
+| REQ-058 | Local stack launcher | N8N-025, N8N-028, `scripts/start_local_stack.ps1` | Implemented; launcher checked statically, stack module exercised by the runtime suite and the demo (Day 003 Task 003) |
+| REQ-059 | Separated test classes, mutation experiments, SIMULATED demo | all N8N tests, `scripts/offline_n8n_demo.py` | Implemented; default suite, n8n-runtime suite, four mutation experiments and the demo were run (Day 003 Task 003) |
 
 ## Configuration test identifiers
 
@@ -787,6 +807,41 @@ Expected values are literals written in the tests. Persisted side effects are ve
 | REV-009 | The version 1 migration checksum is unchanged |
 | REV-010 | A database created by the version 1 migration alone upgrades to version 2 with data preserved |
 | REV-011 | A review item inserted after the upgrade starts OPEN at version 1 by the same transaction |
+
+## n8n integration test identifiers (Day 003 Task 003, REQ-050 to REQ-059)
+
+Class: **S** = static inspection of the exported JSON (not runtime verification); **R** = actual n8n runtime execution against real FastAPI and SQLite with only the extraction boundary replaced. The default suite runs S tests; R tests run only with `pytest -m n8n_runtime`.
+
+| ID | Class | Check |
+| --- | --- | --- |
+| N8N-001 | S | The exported workflow is valid JSON with the expected top-level shape |
+| N8N-002 | S | The nodes and connections form the documented graph; every branch reaches the responder |
+| N8N-003 | S | No credentials, instance or account identifiers, execution data, private paths or secrets are exported |
+| N8N-004 | R | Multipart documents reach AWRE as the stored contract and invoice |
+| N8N-005 | R | The SHA-256 of both byte sequences seen by AWRE equals the sent bytes (including non-ASCII bytes and CRLF) |
+| N8N-006 | R | The Idempotency-Key received by AWRE equals the key sent, unchanged |
+| N8N-007 | R | A valid pair is routed to the human-review branch with the existing review item reference |
+| N8N-008 | R | An HTTP 200 BUSINESS_EXCEPTION is routed to the business-exception branch, never the normal one |
+| N8N-009 | R | An HTTP 200 SOURCE_VERIFICATION_REQUIRED is routed to the source-verification branch |
+| N8N-010 | R | An exact duplicate under a new key is DUPLICATE_BLOCKED and routed to the stop branch |
+| N8N-011 | R | A conflicting duplicate is DUPLICATE_CONFLICT and routed to the conflict branch |
+| N8N-012 | R | An idempotent replay is labeled a stored result and references the original execution |
+| N8N-013 | R | A reused key with different documents is IDEMPOTENCY_CONFLICT (HTTP 409, not retryable) |
+| N8N-014 | R | A changed contract under the same key is detected by AWRE and nothing is changed |
+| N8N-015 | R | A missing document or extra part is rejected without a backend call that stores anything |
+| N8N-016 | R | A missing or invalid key is rejected and AWRE stores nothing |
+| N8N-017 | R | Oversized uploads are refused (AWRE limit effective) and what n8n itself does is observed and recorded |
+| N8N-018 | R | An unavailable backend returns retryable guidance with the same-key instruction and no fabricated success |
+| N8N-019 | R | An injected retryable failure is routed to the retry branch; the same-key retry then succeeds |
+| N8N-020 | R | An uncertain commit is routed as retryable-uncertain and repeating the same request returns the stored result |
+| N8N-021 | R | An unknown outcome from the backend is rejected (fail closed) |
+| N8N-022 | R | Invalid JSON, a wrong envelope version, missing fields and non-false approval flags are rejected |
+| N8N-023 | R | The workflow creates no review item and registers no extra invoice (row counts verified in SQLite) |
+| N8N-024 | R | A replay makes no extra provider call |
+| N8N-025 | R | AWRE and n8n listen on loopback only (verified from the listening sockets) |
+| N8N-026 | R | No approval, payment or notification is produced; every response says both flags are false |
+| N8N-027 | S+R | The only outbound target is the fixed AWRE URL; caller-supplied URLs, paths and overrides are not honored |
+| N8N-028 | R | The sanitized artifact imports into the pinned n8n, activates and executes end to end |
 
 ## Verification test identifiers
 

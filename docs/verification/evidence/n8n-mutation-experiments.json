@@ -1,0 +1,197 @@
+{
+  "control": {
+    "exit_code": 0,
+    "tests": 99,
+    "passed": 99,
+    "failed": []
+  },
+  "mutations": [
+    {
+      "id": "A",
+      "mutation": "route every HTTP 200 to the READY_FOR_HUMAN_REVIEW branch",
+      "pytest_exit_code": 1,
+      "tests_run": 99,
+      "failed_tests": [
+        "test_n8n_008_an_http_200_business_exception_never_enters_the_normal_branch",
+        "test_n8n_009_source_verification_required_routes_to_source_correction",
+        "test_n8n_010_an_exact_duplicate_is_blocked_and_processing_stops",
+        "test_n8n_011_a_conflicting_duplicate_is_routed_to_conflict_review",
+        "test_n8n_012_a_replay_is_a_stored_result_that_references_the_original",
+        "test_n8n_019_a_busy_database_is_retryable_with_the_same_key",
+        "test_n8n_028_the_sanitized_artifact_is_imported_published_and_executed"
+      ],
+      "expected_failures": [
+        "test_n8n_008_an_http_200_business_exception_never_enters_the_normal_branch",
+        "test_n8n_009_source_verification_required_routes_to_source_correction",
+        "test_n8n_010_an_exact_duplicate_is_blocked_and_processing_stops",
+        "test_n8n_011_a_conflicting_duplicate_is_routed_to_conflict_review",
+        "test_n8n_012_a_replay_is_a_stored_result_that_references_the_original"
+      ],
+      "expected_but_passed": [],
+      "other_failures": [
+        "test_n8n_019_a_busy_database_is_retryable_with_the_same_key",
+        "test_n8n_028_the_sanitized_artifact_is_imported_published_and_executed"
+      ],
+      "observed_behavior": {
+        "business_exception_request": {
+          "http": 200,
+          "branch": "HUMAN_REVIEW",
+          "outcome": "BUSINESS_EXCEPTION",
+          "invalid_reason": null
+        },
+        "misread_request": {
+          "http": 200,
+          "branch": "HUMAN_REVIEW",
+          "outcome": "SOURCE_VERIFICATION_REQUIRED",
+          "invalid_reason": null
+        },
+        "workflow_rows": [
+          [
+            "BUSINESS_EXCEPTION"
+          ],
+          [
+            "SOURCE_VERIFICATION_REQUIRED"
+          ]
+        ]
+      },
+      "safeguard": "Not applicable: AWRE stored the correct outcome for every request (see workflow_rows); only the automation's routing was wrong, so a caller would have been told 'human review' for a business exception.",
+      "detected": true
+    },
+    {
+      "id": "B",
+      "mutation": "replace the incoming Idempotency-Key with a newly generated key on every submission",
+      "pytest_exit_code": 1,
+      "tests_run": 99,
+      "failed_tests": [
+        "test_n8n_004_multipart_documents_reach_awre_and_are_stored",
+        "test_n8n_005_both_document_hashes_seen_by_awre_equal_the_bytes_that_were_sent",
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged[n8n-006]",
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged[A.b_c:d-9]",
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged[key2]",
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged[0]",
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged[Mixed.Case:Key_123-x]",
+        "test_n8n_006_the_key_stored_by_awre_is_the_key_that_was_sent",
+        "test_n8n_012_a_replay_is_a_stored_result_that_references_the_original",
+        "test_n8n_013_reusing_a_key_for_different_documents_is_a_request_conflict",
+        "test_n8n_014_a_changed_contract_under_the_same_key_is_detected_and_changes_nothing",
+        "test_n8n_019_a_retryable_provider_failure_is_routed_to_retry_and_the_same_key_then_succeeds[provider_timeout]",
+        "test_n8n_019_a_retryable_provider_failure_is_routed_to_retry_and_the_same_key_then_succeeds[provider_rate_limit]",
+        "test_n8n_020_an_uncertain_commit_is_retried_with_the_same_key_and_replays_the_stored_result",
+        "test_n8n_023_the_workflow_creates_nothing_that_a_direct_awre_call_would_not",
+        "test_n8n_024_a_replay_and_a_key_conflict_cause_no_extra_provider_call"
+      ],
+      "expected_failures": [
+        "test_n8n_006_the_idempotency_key_is_forwarded_unchanged",
+        "test_n8n_006_the_key_stored_by_awre_is_the_key_that_was_sent",
+        "test_n8n_012_a_replay_is_a_stored_result_that_references_the_original",
+        "test_n8n_013_reusing_a_key_for_different_documents_is_a_request_conflict",
+        "test_n8n_014_a_changed_contract_under_the_same_key_is_detected_and_changes_nothing",
+        "test_n8n_020_an_uncertain_commit_is_retried_with_the_same_key_and_replays_the_stored_result",
+        "test_n8n_024_a_replay_and_a_key_conflict_cause_no_extra_provider_call"
+      ],
+      "expected_but_passed": [],
+      "other_failures": [
+        "test_n8n_004_multipart_documents_reach_awre_and_are_stored",
+        "test_n8n_005_both_document_hashes_seen_by_awre_equal_the_bytes_that_were_sent",
+        "test_n8n_019_a_retryable_provider_failure_is_routed_to_retry_and_the_same_key_then_succeeds[provider_timeout]",
+        "test_n8n_019_a_retryable_provider_failure_is_routed_to_retry_and_the_same_key_then_succeeds[provider_rate_limit]",
+        "test_n8n_023_the_workflow_creates_nothing_that_a_direct_awre_call_would_not"
+      ],
+      "observed_behavior": {
+        "first_submission": {
+          "http": 200,
+          "branch": "HUMAN_REVIEW",
+          "outcome": "READY_FOR_HUMAN_REVIEW",
+          "invalid_reason": null
+        },
+        "second_submission_same_key": {
+          "http": 200,
+          "branch": "DUPLICATE_STOP",
+          "outcome": "DUPLICATE_BLOCKED",
+          "invalid_reason": null
+        },
+        "stored_idempotency_keys": [
+          "obs-b-1797779226683",
+          "obs-b-1797779227956"
+        ],
+        "stored_outcomes": [
+          "READY_FOR_HUMAN_REVIEW",
+          "DUPLICATE_BLOCKED"
+        ],
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "safeguard": "AWRE's own duplicate detection: the invoice registry (content hash and business identity) classified the resubmitted invoice as an exact duplicate, so exactly one invoice record and one review item exist. AWRE's idempotency replay did NOT protect, because each submission carried a different key.",
+      "detected": true
+    },
+    {
+      "id": "C",
+      "mutation": "treat an unknown AWRE outcome as success",
+      "pytest_exit_code": 1,
+      "tests_run": 99,
+      "failed_tests": [
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[APPROVED]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[PAID]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[ready_for_human_review]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[READY_FOR_HUMAN_REVIEW ]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[PROCESSING_FAILED]",
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected[RETRYABLE_FAILURE]",
+        "test_n8n_021_a_missing_outcome_is_rejected"
+      ],
+      "expected_failures": [
+        "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected",
+        "test_n8n_021_a_missing_outcome_is_rejected"
+      ],
+      "expected_but_passed": [],
+      "other_failures": [],
+      "observed_behavior": {
+        "backend_says_outcome_APPROVED": {
+          "http": 200,
+          "branch": "HUMAN_REVIEW",
+          "outcome": "APPROVED",
+          "invalid_reason": null
+        }
+      },
+      "safeguard": "No AWRE safeguard is involved: the stub backend is the only source of the unknown outcome. The workflow's fail-closed check is the only protection, and the mutated workflow reported a success for an outcome nobody defined.",
+      "detected": true
+    },
+    {
+      "id": "D",
+      "mutation": "stop checking that financial_approval and payment_action are false",
+      "pytest_exit_code": 1,
+      "tests_run": 99,
+      "failed_tests": [
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_true]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[payment_true]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_missing]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[payment_missing]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_string]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_zero]"
+      ],
+      "expected_failures": [
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_true]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[payment_true]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_missing]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[payment_missing]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_string]",
+        "test_n8n_022_a_malformed_backend_reply_is_rejected_and_never_routed[approval_zero]"
+      ],
+      "expected_but_passed": [],
+      "other_failures": [],
+      "observed_behavior": {
+        "backend_says_financial_approval_true": {
+          "http": 200,
+          "branch": "HUMAN_REVIEW",
+          "outcome": "READY_FOR_HUMAN_REVIEW",
+          "invalid_reason": null
+        }
+      },
+      "safeguard": "No AWRE safeguard is involved: AWRE never sends a true approval flag (the database CHECK constraints force both flags to 0). The workflow check is a second line of defence against a faulty or substituted backend.",
+      "detected": true
+    }
+  ],
+  "workflow_sha256_before": "751b5b931040aebb9c7c3736ed6e1ec6dbc71d157a6ceea0e22625cbf7056b8e",
+  "workflow_sha256_after": "751b5b931040aebb9c7c3736ed6e1ec6dbc71d157a6ceea0e22625cbf7056b8e",
+  "workflow_unchanged": true
+}

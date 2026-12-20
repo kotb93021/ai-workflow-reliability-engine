@@ -1,0 +1,1409 @@
+{
+  "id": "7eedcf4464b55a",
+  "name": "AWRE Document Processing",
+  "active": false,
+  "nodes": [
+    {
+      "id": "d4d2ef5f-1450-5a5f-bfd9-7ee29c63c1e5",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "awre-submit",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "c5539e39-8675-5d1f-8d22-884028150bfd"
+    },
+    {
+      "id": "10bfd48f-0ff0-54bd-a015-a71ee759458c",
+      "name": "Validate Incoming Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Request gate. Structural checks only: no business, verification or duplicate logic lives here.\nconst KEY_PATTERN = /^[A-Za-z0-9._:\\-]{1,128}$/;\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst binary = item.binary || {};\nconst textFields = item.json.body && typeof item.json.body === 'object' ? item.json.body : {};\nconst requestId = String($execution.id);\n\nconst reject = (status, code, message) => [{\n  json: { valid: false, requestId, idempotencyKey: null, rejection: { status, code, message } },\n}];\n\nconst key = headers['idempotency-key'];\nif (key === undefined || key === '') {\n  return reject(422, 'IDEMPOTENCY_KEY_REQUIRED', 'The Idempotency-Key header is required.');\n}\nif (typeof key !== 'string' || !KEY_PATTERN.test(key)) {\n  return reject(422, 'IDEMPOTENCY_KEY_INVALID',\n    'The Idempotency-Key must be 1 to 128 characters from A-Z a-z 0-9 . _ : - with no surrounding spaces.');\n}\n\nconst allowed = ['contract', 'invoice'];\nconst unexpected = Object.keys(binary).concat(Object.keys(textFields)).filter((name) => !allowed.includes(name));\nif (unexpected.length > 0) {\n  return reject(400, 'UNEXPECTED_INPUT', 'Only the contract and invoice file parts are accepted.');\n}\nif (!binary.contract || !binary.invoice) {\n  return reject(422, 'MISSING_DOCUMENT', 'Both a contract file and an invoice file are required.');\n}\n\nreturn [{\n  json: { valid: true, requestId, idempotencyKey: key },\n  binary: { contract: binary.contract, invoice: binary.invoice },\n}];\n"
+      }
+    },
+    {
+      "id": "87d1e670-3b7b-5afc-bb04-7647fb1c0a73",
+      "name": "Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d3145d88-7f94-5521-895f-15fa285ef915",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "53d82b1d-7915-5124-ae35-538b5a54f8d8",
+      "name": "Forward Documents to AWRE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/v1/workflows",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "contract",
+              "inputDataFieldName": "contract"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "invoice",
+              "inputDataFieldName": "invoice"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    },
+    {
+      "id": "e9b78be3-13c1-50ae-a2d8-99f34c6a0231",
+      "name": "Normalize AWRE Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Response normalizer. Validates the STRUCTURE of the AWRE reply and names the route.\n// It decides nothing about the documents: AWRE is the only decision engine.\nconst gate = $('Validate Incoming Request').first().json;\nconst reply = $input.first().json;\n\nconst SUCCESS_OUTCOMES = ['READY_FOR_HUMAN_REVIEW', 'SOURCE_VERIFICATION_REQUIRED', 'BUSINESS_EXCEPTION',\n  'DUPLICATE_BLOCKED', 'DUPLICATE_CONFLICT', 'IDEMPOTENT_REPLAY'];\nconst REVIEWED = ['READY_FOR_HUMAN_REVIEW', 'SOURCE_VERIFICATION_REQUIRED', 'BUSINESS_EXCEPTION', 'DUPLICATE_CONFLICT'];\nconst REJECTION_STATUSES = [400, 413, 415, 422];\nconst IDEMPOTENCY_OUTCOMES = ['FIRST_EXECUTION', 'REPLAYED'];\n\nconst make = (route, backendStatus, fields) => [{\n  json: {\n    requestId: gate.requestId,\n    idempotencyKey: gate.idempotencyKey,\n    route,\n    outcomeUncertain: false,\n    awre: Object.assign({\n      http_status: backendStatus, outcome: null, error_code: null, retryable: null,\n      workflow_execution_id: null, original_workflow_execution_id: null, original_outcome: null,\n      idempotency_outcome: null, review_item_id: null, review_state: null, reason_codes: [],\n      retry_eligible: null, provider_mode: null, simulated: null, invalid_reason: null,\n    }, fields || {}),\n  },\n}];\nconst invalid = (backendStatus, reason) => make('INVALID_BACKEND_RESPONSE', backendStatus, { invalid_reason: reason });\nconst isString = (v) => typeof v === 'string' && v.length > 0;\n\n// 1. No HTTP response at all: connection refused, reset, DNS failure or timeout.\nif (reply.statusCode === undefined || reply.statusCode === null) {\n  const raw = reply.error && typeof reply.error === 'object' ? (reply.error.message || reply.error.code) : reply.error;\n  const text = String(raw === undefined ? '' : raw);\n  if (/timeout|timed out|ETIMEDOUT|ECONNABORTED|ESOCKETTIMEDOUT/i.test(text)) {\n    return make('RETRYABLE_FAILURE', null, { error_code: 'BACKEND_TIMEOUT', retryable: true });\n  }\n  if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|socket hang up|connect/i.test(text)) {\n    return make('RETRYABLE_FAILURE', null, { error_code: 'BACKEND_UNAVAILABLE', retryable: true });\n  }\n  return invalid(null, 'NO_HTTP_RESPONSE');\n}\n\nconst status = Number(reply.statusCode);\nlet parsed;\ntry {\n  parsed = JSON.parse(typeof reply.data === 'string' ? reply.data : '');\n} catch (e) {\n  return invalid(status, 'BODY_NOT_JSON');\n}\nif (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return invalid(status, 'BODY_NOT_AN_OBJECT');\nif (parsed.api_version !== 'v1') return invalid(status, 'UNSUPPORTED_API_VERSION');\n\n// 2. HTTP 200: only the six documented outcomes, with every required field, are accepted.\nif (status === 200) {\n  const d = parsed.data;\n  if (d === null || typeof d !== 'object' || Array.isArray(d)) return invalid(status, 'DATA_MISSING');\n  if (!SUCCESS_OUTCOMES.includes(d.outcome)) return invalid(status, 'UNKNOWN_OUTCOME');\n  if (d.financial_approval !== false || d.payment_action !== false) return invalid(status, 'APPROVAL_FLAG_NOT_FALSE');\n  if (!isString(d.workflow_execution_id)) return invalid(status, 'EXECUTION_ID_MISSING');\n  if (!Array.isArray(d.reason_codes) || !d.reason_codes.every((c) => typeof c === 'string')) return invalid(status, 'REASON_CODES_INVALID');\n  if (!IDEMPOTENCY_OUTCOMES.includes(d.idempotency_outcome)) return invalid(status, 'IDEMPOTENCY_OUTCOME_INVALID');\n  if (typeof d.retry_eligible !== 'boolean') return invalid(status, 'RETRY_FLAG_INVALID');\n  if (!['offline', 'gemini'].includes(d.provider_mode) || typeof d.simulated !== 'boolean') return invalid(status, 'PROVIDER_MODE_INVALID');\n  const replay = d.outcome === 'IDEMPOTENT_REPLAY';\n  if (replay !== (d.idempotency_outcome === 'REPLAYED')) return invalid(status, 'REPLAY_FIELDS_INCONSISTENT');\n  if (replay && (!isString(d.original_workflow_execution_id) || !isString(d.original_outcome))) return invalid(status, 'REPLAY_ORIGINAL_MISSING');\n  if (REVIEWED.includes(d.outcome) && !(d.review && isString(d.review.review_item_id))) return invalid(status, 'REVIEW_REFERENCE_MISSING');\n  const review = d.review && typeof d.review === 'object' ? d.review : null;\n  return make(d.outcome, status, {\n    outcome: d.outcome,\n    workflow_execution_id: d.workflow_execution_id,\n    original_workflow_execution_id: isString(d.original_workflow_execution_id) ? d.original_workflow_execution_id : null,\n    original_outcome: isString(d.original_outcome) ? d.original_outcome : null,\n    idempotency_outcome: d.idempotency_outcome,\n    review_item_id: review && isString(review.review_item_id) ? review.review_item_id : null,\n    review_state: review && isString(review.state) ? review.state : null,\n    reason_codes: d.reason_codes,\n    retry_eligible: d.retry_eligible,\n    provider_mode: d.provider_mode,\n    simulated: d.simulated,\n  });\n}\n\n// 3. Anything else must be a well-formed error envelope.\nconst e = parsed.error;\nif (e === null || typeof e !== 'object' || !isString(e.code) || !isString(e.message) || typeof e.retryable !== 'boolean') {\n  return invalid(status, 'ERROR_ENVELOPE_INVALID');\n}\nconst wf = parsed.workflow && typeof parsed.workflow === 'object' ? parsed.workflow : {};\nconst carried = {\n  error_code: e.code,\n  retryable: e.retryable,\n  workflow_execution_id: isString(wf.workflow_execution_id) ? wf.workflow_execution_id : null,\n  original_workflow_execution_id: isString(wf.original_workflow_execution_id) ? wf.original_workflow_execution_id : null,\n  outcome: isString(wf.outcome) ? wf.outcome : null,\n  reason_codes: Array.isArray(wf.reason_codes) ? wf.reason_codes.filter((c) => typeof c === 'string') : [],\n};\n\nif (status === 409 && e.code === 'IDEMPOTENCY_KEY_CONFLICT' && e.retryable === false) {\n  return make('IDEMPOTENCY_CONFLICT', status, carried);\n}\nif (e.retryable === true) {\n  if (status !== 503) return invalid(status, 'RETRYABLE_WITH_UNEXPECTED_STATUS');\n  const out = make('RETRYABLE_FAILURE', status, carried);\n  out[0].json.outcomeUncertain = e.code === 'COMMIT_OUTCOME_UNCERTAIN';\n  return out;\n}\nif (REJECTION_STATUSES.includes(status)) return make('REQUEST_REJECTED', status, carried);\nif (status >= 500 || status === 409 || status === 404 || status === 405) return make('PROCESSING_FAILED', status, carried);\nreturn invalid(status, 'UNEXPECTED_STATUS');\n"
+      }
+    },
+    {
+      "id": "84c7c87f-d900-53ff-9c65-b5985c42096a",
+      "name": "Route by AWRE Outcome",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0b901b97-dfe9-5589-a935-fa613ad5a5cc",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "READY_FOR_HUMAN_REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "READY_FOR_HUMAN_REVIEW"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "572ab980-3121-54eb-be9c-93ac6ebf4b42",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "SOURCE_VERIFICATION_REQUIRED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SOURCE_VERIFICATION_REQUIRED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4e294f1d-a0d1-597b-8ea5-350abd22f8f4",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "BUSINESS_EXCEPTION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BUSINESS_EXCEPTION"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a18a832d-119e-554e-8034-04241b50b208",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "DUPLICATE_BLOCKED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "DUPLICATE_BLOCKED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "96759987-7f26-569d-af74-ab1fd9503c4a",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "DUPLICATE_CONFLICT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "DUPLICATE_CONFLICT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d3526998-7fd3-5323-97e4-d50d978adf47",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "IDEMPOTENT_REPLAY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "IDEMPOTENT_REPLAY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "97b33eb5-ba2c-5c0e-9523-002d45ce3d93",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "IDEMPOTENCY_CONFLICT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "IDEMPOTENCY_CONFLICT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "04d633e8-b16b-5271-9e6d-aa578cf4e286",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "RETRYABLE_FAILURE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "RETRYABLE_FAILURE"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1c6eb269-c5db-5208-8444-cb801e63e3c3",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "PROCESSING_FAILED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PROCESSING_FAILED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bf1a53b8-b447-524e-877e-279a3788bc7c",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "REQUEST_REJECTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REQUEST_REJECTED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5fb8b831-ddbf-5087-af8e-3f3e18b4a248",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "INVALID_BACKEND_RESPONSE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "INVALID_BACKEND_RESPONSE"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "UNRECOGNIZED"
+        }
+      }
+    },
+    {
+      "id": "0d600546-61ed-5056-bd09-39af950625e2",
+      "name": "Human Review Required",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        -200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8eb17440-adf7-53a5-94a1-511051df06db",
+              "name": "branch",
+              "value": "HUMAN_REVIEW",
+              "type": "string"
+            },
+            {
+              "id": "80853dfc-18a4-559b-81c0-e96a442b0798",
+              "name": "automation_status",
+              "value": "HUMAN_REVIEW_REQUIRED",
+              "type": "string"
+            },
+            {
+              "id": "4c053d91-9fd8-5d02-a399-530d9485be8b",
+              "name": "next_action",
+              "value": "OPEN_EXISTING_REVIEW_ITEM",
+              "type": "string"
+            },
+            {
+              "id": "f541a3d5-3409-5a07-97ec-29bcc7d23794",
+              "name": "message",
+              "value": "AWRE routed the pair to human review. Open the existing review item. Nothing was approved.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "56d928e0-d8f0-5449-8535-f07e51d41484",
+      "name": "Source Verification Required",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        -80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "938a0481-bf3f-5d2f-aa6d-237d2900ab6d",
+              "name": "branch",
+              "value": "SOURCE_VERIFICATION",
+              "type": "string"
+            },
+            {
+              "id": "d34c5707-b527-5b6f-a7d8-3f6cfa45852c",
+              "name": "automation_status",
+              "value": "SOURCE_VERIFICATION_REQUIRED",
+              "type": "string"
+            },
+            {
+              "id": "6f053fa3-8b3b-5b4c-9a95-ee894ea2443b",
+              "name": "next_action",
+              "value": "CORRECT_OR_VERIFY_SOURCE_DOCUMENTS",
+              "type": "string"
+            },
+            {
+              "id": "f5f726d7-daa6-5661-8764-e69e94e28021",
+              "name": "message",
+              "value": "AWRE could not verify the extracted values against the source documents. Correct or verify the sources in the existing review item.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "419cae2e-9007-5aa7-a53e-5d7594f69c6a",
+      "name": "Business Exception Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d697be8f-ea9f-5885-bf61-701e154bcc70",
+              "name": "branch",
+              "value": "BUSINESS_EXCEPTION",
+              "type": "string"
+            },
+            {
+              "id": "04eea86b-3955-5417-a5cb-1a1dc065fe36",
+              "name": "automation_status",
+              "value": "BUSINESS_EXCEPTION_REVIEW_REQUIRED",
+              "type": "string"
+            },
+            {
+              "id": "a67ff6f3-da55-5517-ad5b-2fd737bff5b7",
+              "name": "next_action",
+              "value": "REVIEW_BUSINESS_EXCEPTION",
+              "type": "string"
+            },
+            {
+              "id": "b152b877-99f7-55a8-b860-441ada41d43e",
+              "name": "message",
+              "value": "AWRE found a business exception. This is not a normal success. Review the exception in the existing review item.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "a25f3495-001e-55c0-923f-e65681707002",
+      "name": "Stop Duplicate Processing",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6ab89bd-6aaf-567e-a267-a8953760d1f6",
+              "name": "branch",
+              "value": "DUPLICATE_STOP",
+              "type": "string"
+            },
+            {
+              "id": "6f01f100-57d0-53af-b3a7-ed4b859d5cc6",
+              "name": "automation_status",
+              "value": "DUPLICATE_PROCESSING_STOPPED",
+              "type": "string"
+            },
+            {
+              "id": "6ad403a8-be4c-55b6-b744-3de896a2f30c",
+              "name": "next_action",
+              "value": "STOP_NO_FURTHER_PROCESSING",
+              "type": "string"
+            },
+            {
+              "id": "2811780f-a8dd-5c66-82a5-703f48a119c4",
+              "name": "message",
+              "value": "AWRE blocked an exact duplicate invoice. Stop processing; no review item was created for it.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "0af95ef5-2cce-5cce-9a4d-9627fe1c174b",
+      "name": "Duplicate Conflict Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "afd69401-436a-5ec7-a340-ec343ace7d2e",
+              "name": "branch",
+              "value": "DUPLICATE_CONFLICT",
+              "type": "string"
+            },
+            {
+              "id": "88fa4508-ea77-5df1-9e92-0ab2713c7629",
+              "name": "automation_status",
+              "value": "DUPLICATE_CONFLICT_REVIEW_REQUIRED",
+              "type": "string"
+            },
+            {
+              "id": "8d246579-272c-55df-b6e0-e41f455525d8",
+              "name": "next_action",
+              "value": "REVIEW_CONFLICTING_DUPLICATE",
+              "type": "string"
+            },
+            {
+              "id": "a0683e9e-b871-58ba-b53b-fa8a740b2831",
+              "name": "message",
+              "value": "AWRE found a conflicting duplicate. Review the conflict in the existing review item.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "438826b2-f431-5eeb-9979-53c1c47192fb",
+      "name": "Reference Original Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1270830-f94f-52ae-82b2-97a40db1213b",
+              "name": "branch",
+              "value": "REPLAY",
+              "type": "string"
+            },
+            {
+              "id": "e4614ef0-3159-59f1-8f0b-09a5b8be67ac",
+              "name": "automation_status",
+              "value": "REPLAY_OF_STORED_RESULT",
+              "type": "string"
+            },
+            {
+              "id": "9026484e-f71e-5c29-8f76-a2ebf64783b0",
+              "name": "next_action",
+              "value": "REFERENCE_ORIGINAL_EXECUTION",
+              "type": "string"
+            },
+            {
+              "id": "d03bec69-0e0a-5e19-bfa2-f1f18de7220a",
+              "name": "message",
+              "value": "This key was already processed. The response is the stored original result, not new output. Use the original execution reference.",
+              "type": "string"
+            },
+            {
+              "id": "3dddaac2-c36f-575b-97c4-9924907c192e",
+              "name": "response_http_status",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "7777957a-c7f3-5b31-ac51-239aa3d72afd",
+      "name": "Request Conflict",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        520
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7f81a656-ed2c-5adf-9113-6c69bb309311",
+              "name": "branch",
+              "value": "REQUEST_CONFLICT",
+              "type": "string"
+            },
+            {
+              "id": "956bb563-5b47-5b0c-9eca-47b82cf25c16",
+              "name": "automation_status",
+              "value": "REQUEST_CONFLICT",
+              "type": "string"
+            },
+            {
+              "id": "b6e891bd-8ab0-5f8a-a718-ea74458c69db",
+              "name": "next_action",
+              "value": "USE_A_NEW_KEY_FOR_A_DIFFERENT_REQUEST_OR_RESEND_THE_ORIGINAL",
+              "type": "string"
+            },
+            {
+              "id": "7127d334-432a-5fa6-b259-61fa76663f9a",
+              "name": "message",
+              "value": "This Idempotency-Key was already used for different documents. Nothing was changed. A different request needs a different key chosen by the caller.",
+              "type": "string"
+            },
+            {
+              "id": "76fb90a6-11be-501d-9343-784bc6644f5f",
+              "name": "response_http_status",
+              "value": 409,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "806db55b-df86-5447-a768-d128d56d7808",
+      "name": "Safe Retry Instruction",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        640
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cd44460c-ac4d-5a35-8163-2c43bf3851e0",
+              "name": "branch",
+              "value": "SAFE_RETRY",
+              "type": "string"
+            },
+            {
+              "id": "a6bc00f7-d301-5725-8db9-16f4a60ccfd5",
+              "name": "automation_status",
+              "value": "RETRY_SAFELY_WITH_SAME_KEY",
+              "type": "string"
+            },
+            {
+              "id": "56d75bd8-b9b5-55cc-8fe5-16615ee536fd",
+              "name": "next_action",
+              "value": "REPEAT_IDENTICAL_REQUEST",
+              "type": "string"
+            },
+            {
+              "id": "ac090e1b-3c77-5c17-951a-c54f593696eb",
+              "name": "message",
+              "value": "The request did not reach a confirmed conclusion. Repeat the identical request with the same key.",
+              "type": "string"
+            },
+            {
+              "id": "f3b7cc50-bb33-57b0-9a6a-c8d5ce134051",
+              "name": "response_http_status",
+              "value": 503,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "72aa6040-73c7-5f12-bfb8-8c662334149f",
+      "name": "Operator Intervention",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        760
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "43c853eb-60d4-51eb-aade-70ff541830fd",
+              "name": "branch",
+              "value": "OPERATOR",
+              "type": "string"
+            },
+            {
+              "id": "578b6dc4-ca2a-556d-a8f0-beb156525612",
+              "name": "automation_status",
+              "value": "OPERATOR_INTERVENTION_REQUIRED",
+              "type": "string"
+            },
+            {
+              "id": "86117a64-48cf-5f4a-823a-1e2284056022",
+              "name": "next_action",
+              "value": "CONTACT_OPERATOR",
+              "type": "string"
+            },
+            {
+              "id": "10290760-a6a0-556e-999c-663139474824",
+              "name": "message",
+              "value": "AWRE reported a failure that is not retryable. An operator must look at it. Do not resend automatically.",
+              "type": "string"
+            },
+            {
+              "id": "f5f977c1-1f14-5eb4-80c9-699a708daee4",
+              "name": "response_http_status",
+              "value": 502,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "8a013746-f0f6-5bf6-80f2-764fa3b278e2",
+      "name": "Request Rejected By AWRE",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        880
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d074375b-c2d3-5a21-a7f9-281cb093f6f3",
+              "name": "branch",
+              "value": "REQUEST_REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "85d6bbf4-5b39-5af2-8f42-58f00945e78e",
+              "name": "automation_status",
+              "value": "REQUEST_REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "6e2b1234-2f19-5992-b64c-fa84914cccd3",
+              "name": "next_action",
+              "value": "FIX_THE_REQUEST_AND_SUBMIT_AGAIN",
+              "type": "string"
+            },
+            {
+              "id": "190ff7d4-6495-5300-8b5a-b66b70f75c91",
+              "name": "message",
+              "value": "AWRE rejected the request. Nothing was stored. Correct the request and submit it again.",
+              "type": "string"
+            },
+            {
+              "id": "f056bca7-22ab-5169-9703-d10dffb036c0",
+              "name": "response_http_status",
+              "value": 422,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "8a04bb0f-de9a-5d31-b84a-49d7f0584478",
+      "name": "Failed Closed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        1000
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2f733eb-a00e-5c5c-9281-f9b9135677c6",
+              "name": "branch",
+              "value": "FAILED_CLOSED",
+              "type": "string"
+            },
+            {
+              "id": "998e1fb8-92f3-5b0f-8f54-0995dc5ecbf5",
+              "name": "automation_status",
+              "value": "FAILED_CLOSED_INVALID_BACKEND_RESPONSE",
+              "type": "string"
+            },
+            {
+              "id": "86117a64-48cf-5f4a-823a-1e2284056022",
+              "name": "next_action",
+              "value": "CONTACT_OPERATOR",
+              "type": "string"
+            },
+            {
+              "id": "596241a5-e484-5a3e-b3f0-8a0dbb1f56c9",
+              "name": "message",
+              "value": "The backend reply did not match the documented contract and was rejected. It was not treated as a result.",
+              "type": "string"
+            },
+            {
+              "id": "f5f977c1-1f14-5eb4-80c9-699a708daee4",
+              "name": "response_http_status",
+              "value": 502,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "30dcb478-b347-5637-99d7-b832222af175",
+      "name": "Unrecognized Route Failed Closed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        1120
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2f733eb-a00e-5c5c-9281-f9b9135677c6",
+              "name": "branch",
+              "value": "FAILED_CLOSED",
+              "type": "string"
+            },
+            {
+              "id": "91c016cd-0e99-5048-b5da-340e5e7c2250",
+              "name": "automation_status",
+              "value": "FAILED_CLOSED_UNRECOGNIZED_ROUTE",
+              "type": "string"
+            },
+            {
+              "id": "86117a64-48cf-5f4a-823a-1e2284056022",
+              "name": "next_action",
+              "value": "CONTACT_OPERATOR",
+              "type": "string"
+            },
+            {
+              "id": "11c6876a-2add-56e5-9f8e-1ee4b9959939",
+              "name": "message",
+              "value": "The route was not recognized and was not treated as a result.",
+              "type": "string"
+            },
+            {
+              "id": "f5f977c1-1f14-5eb4-80c9-699a708daee4",
+              "name": "response_http_status",
+              "value": 502,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "96735833-f436-5ae3-8ec3-7aaccd50bef4",
+      "name": "Request Rejected At Gateway",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        560
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4ddf4f6c-3df1-51cc-9f07-a00d4ded4f39",
+              "name": "branch",
+              "value": "GATEWAY_REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "48cab0fa-146c-5aee-b729-7760ff9d842f",
+              "name": "route",
+              "value": "GATEWAY_REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "05f8ffc4-1f37-5e74-81c6-f2265f927183",
+              "name": "automation_status",
+              "value": "REQUEST_REJECTED_AT_GATEWAY",
+              "type": "string"
+            },
+            {
+              "id": "6e2b1234-2f19-5992-b64c-fa84914cccd3",
+              "name": "next_action",
+              "value": "FIX_THE_REQUEST_AND_SUBMIT_AGAIN",
+              "type": "string"
+            },
+            {
+              "id": "e966eae5-d950-5454-b12f-4d6376bc1890",
+              "name": "message",
+              "value": "The request was rejected before any backend call. Nothing was sent to AWRE and nothing was stored.",
+              "type": "string"
+            },
+            {
+              "id": "f056bca7-22ab-5169-9703-d10dffb036c0",
+              "name": "response_http_status",
+              "value": 422,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "70a035d2-16a2-53f9-a329-f3fbaa98fce4",
+      "name": "Build Automation Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Response assembler. Copies already-routed fields into the versioned automation response.\nconst j = $input.first().json;\nconst retry = j.automation_status === 'RETRY_SAFELY_WITH_SAME_KEY';\nconst replay = j.awre && j.awre.outcome === 'IDEMPOTENT_REPLAY';\nconst awre = j.awre || null;\nconst body = {\n  automation_version: 'v1',\n  request_id: j.requestId,\n  automation_status: j.automation_status,\n  branch: j.branch,\n  next_action: j.next_action,\n  message: j.message,\n  result_origin: awre && awre.http_status === 200 && awre.outcome ? (replay ? 'STORED_RESULT_REPLAY' : 'FRESH_EXECUTION') : 'NOT_APPLICABLE',\n  awre: awre && j.route !== 'GATEWAY_REJECTED' ? awre : null,\n  provenance: awre && awre.provider_mode\n    ? {\n        current_server_provider_mode: awre.provider_mode,\n        current_server_simulated: awre.simulated,\n        historical_provider_mode: 'NOT_RECORDED',\n        note: replay\n          ? 'This is a stored result. AWRE does not persist the provider mode of historical records.'\n          : 'Server mode at response time. AWRE does not persist provider mode with the stored record.',\n      }\n    : null,\n  rejection: j.rejection || null,\n  retry: retry\n    ? {\n        allowed: true,\n        same_idempotency_key_required: true,\n        same_contract_bytes_required: true,\n        same_invoice_bytes_required: true,\n        new_key_allowed: false,\n        outcome_uncertain: j.outcomeUncertain === true,\n        instruction: 'Repeat the identical request: same Idempotency-Key, same contract bytes and same invoice bytes. Never generate a new key.',\n      }\n    : null,\n  safety: {\n    financial_approval: false,\n    payment_action: false,\n    review_item_created_by_automation: false,\n    notification_sent: false,\n  },\n};\n// A request AWRE rejected keeps the status AWRE used (400, 413, 415 or 422).\nlet httpStatus = j.response_http_status;\nif (j.route === 'REQUEST_REJECTED' && awre && awre.http_status) httpStatus = awre.http_status;\nif (j.route === 'GATEWAY_REJECTED' && j.rejection) httpStatus = j.rejection.status;\nreturn [{ json: { httpStatus, body } }];\n"
+      }
+    },
+    {
+      "id": "2c36eabc-61b4-560e-b535-1b864dab30e9",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2000,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Route by AWRE Outcome": {
+      "main": [
+        [
+          {
+            "node": "Human Review Required",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Source Verification Required",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Business Exception Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop Duplicate Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicate Conflict Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reference Original Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Safe Retry Instruction",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Operator Intervention",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Rejected By AWRE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed Closed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unrecognized Route Failed Closed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Review Required": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source Verification Required": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Exception Review": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stop Duplicate Processing": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Conflict Review": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reference Original Result": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Conflict": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safe Retry Instruction": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Operator Intervention": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Rejected By AWRE": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed Closed": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unrecognized Route Failed Closed": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Incoming Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Incoming Request": {
+      "main": [
+        [
+          {
+            "node": "Request Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Valid?": {
+      "main": [
+        [
+          {
+            "node": "Forward Documents to AWRE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Rejected At Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Rejected At Gateway": {
+      "main": [
+        [
+          {
+            "node": "Build Automation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forward Documents to AWRE": {
+      "main": [
+        [
+          {
+            "node": "Normalize AWRE Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize AWRE Response": {
+      "main": [
+        [
+          {
+            "node": "Route by AWRE Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Automation Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 90,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {}
+}

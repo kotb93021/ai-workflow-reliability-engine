@@ -1,0 +1,330 @@
+{
+  "banner": "SIMULATED OFFLINE DEMO - no live API, no .env, no key, no payment, no approval, no notification",
+  "checks_passed": 78,
+  "checks_failed": [],
+  "evidence": [
+    {
+      "scenario": 1,
+      "title": "Valid contract and invoice",
+      "simulated": true,
+      "idempotency_key": "demo-001",
+      "n8n_request_id": "1",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "READY_FOR_HUMAN_REVIEW",
+      "awre_error_code": null,
+      "n8n_branch": "HUMAN_REVIEW",
+      "automation_status": "HUMAN_REVIEW_REQUIRED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": "62bff13635a44501b8fc7580d89905c6",
+      "database_counts_after": {
+        "registry": 1,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "database_change": {
+        "registry": 1,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "retry": null
+    },
+    {
+      "scenario": 2,
+      "title": "Business exception (invoice total above the contract)",
+      "simulated": true,
+      "idempotency_key": "demo-002",
+      "n8n_request_id": "2",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "BUSINESS_EXCEPTION",
+      "awre_error_code": null,
+      "n8n_branch": "BUSINESS_EXCEPTION",
+      "automation_status": "BUSINESS_EXCEPTION_REVIEW_REQUIRED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": "478feb8a77f94d739adc2771e7764956",
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 2,
+        "reviews": 2
+      },
+      "database_change": {
+        "registry": 1,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "retry": null
+    },
+    {
+      "scenario": 3,
+      "title": "Incorrect simulated extraction (misread total)",
+      "simulated": true,
+      "idempotency_key": "demo-003",
+      "n8n_request_id": "3",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "SOURCE_VERIFICATION_REQUIRED",
+      "awre_error_code": null,
+      "n8n_branch": "SOURCE_VERIFICATION",
+      "automation_status": "SOURCE_VERIFICATION_REQUIRED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": "c7b557bb1ef546deabf604b40206a357",
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 3,
+        "reviews": 3
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "retry": null
+    },
+    {
+      "scenario": 4,
+      "title": "Exact duplicate under a new key",
+      "simulated": true,
+      "idempotency_key": "demo-004",
+      "n8n_request_id": "4",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "DUPLICATE_BLOCKED",
+      "awre_error_code": null,
+      "n8n_branch": "DUPLICATE_STOP",
+      "automation_status": "DUPLICATE_PROCESSING_STOPPED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": null,
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 4,
+        "reviews": 3
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 1,
+        "reviews": 0
+      },
+      "retry": null
+    },
+    {
+      "scenario": 5,
+      "title": "Conflicting duplicate (same invoice number, different total)",
+      "simulated": true,
+      "idempotency_key": "demo-005",
+      "n8n_request_id": "5",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "DUPLICATE_CONFLICT",
+      "awre_error_code": null,
+      "n8n_branch": "DUPLICATE_CONFLICT",
+      "automation_status": "DUPLICATE_CONFLICT_REVIEW_REQUIRED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": "66c3e7b4782040328809446e902f08e7",
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 5,
+        "reviews": 4
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "retry": null
+    },
+    {
+      "scenario": 6,
+      "title": "Idempotent replay (key demo-001 again, same bytes)",
+      "simulated": true,
+      "idempotency_key": "demo-001",
+      "n8n_request_id": "6",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "IDEMPOTENT_REPLAY",
+      "awre_error_code": null,
+      "n8n_branch": "REPLAY",
+      "automation_status": "REPLAY_OF_STORED_RESULT",
+      "result_origin": "STORED_RESULT_REPLAY",
+      "review_item_id": "62bff13635a44501b8fc7580d89905c6",
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 5,
+        "reviews": 4
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 0,
+        "reviews": 0
+      },
+      "retry": null
+    },
+    {
+      "scenario": 7,
+      "title": "Changed request under the same key (key demo-001, different invoice)",
+      "simulated": true,
+      "idempotency_key": "demo-001",
+      "n8n_request_id": "7",
+      "n8n_http_status": 409,
+      "backend_http_status": 409,
+      "awre_outcome": "IDEMPOTENCY_CONFLICT",
+      "awre_error_code": "IDEMPOTENCY_KEY_CONFLICT",
+      "n8n_branch": "REQUEST_CONFLICT",
+      "automation_status": "REQUEST_CONFLICT",
+      "result_origin": "NOT_APPLICABLE",
+      "review_item_id": null,
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 5,
+        "reviews": 4
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 0,
+        "reviews": 0
+      },
+      "retry": null
+    },
+    {
+      "scenario": 8,
+      "title": "Backend unavailable (AWRE stopped on purpose)",
+      "simulated": true,
+      "idempotency_key": "demo-008",
+      "n8n_request_id": "8",
+      "n8n_http_status": 503,
+      "backend_http_status": null,
+      "awre_outcome": null,
+      "awre_error_code": "BACKEND_UNAVAILABLE",
+      "n8n_branch": "SAFE_RETRY",
+      "automation_status": "RETRY_SAFELY_WITH_SAME_KEY",
+      "result_origin": "NOT_APPLICABLE",
+      "review_item_id": null,
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 5,
+        "reviews": 4
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 0,
+        "reviews": 0
+      },
+      "retry": {
+        "allowed": true,
+        "same_idempotency_key_required": true,
+        "same_contract_bytes_required": true,
+        "same_invoice_bytes_required": true,
+        "new_key_allowed": false,
+        "outcome_uncertain": false,
+        "instruction": "Repeat the identical request: same Idempotency-Key, same contract bytes and same invoice bytes. Never generate a new key."
+      }
+    },
+    {
+      "scenario": 9,
+      "title": "Safe retry (same key, same bytes) after AWRE is back",
+      "simulated": true,
+      "idempotency_key": "demo-008",
+      "n8n_request_id": "9",
+      "n8n_http_status": 200,
+      "backend_http_status": 200,
+      "awre_outcome": "SOURCE_VERIFICATION_REQUIRED",
+      "awre_error_code": null,
+      "n8n_branch": "SOURCE_VERIFICATION",
+      "automation_status": "SOURCE_VERIFICATION_REQUIRED",
+      "result_origin": "FRESH_EXECUTION",
+      "review_item_id": "7c03fde4e5e54a2ba2c7e7332e23c030",
+      "database_counts_after": {
+        "registry": 2,
+        "workflows": 6,
+        "reviews": 5
+      },
+      "database_change": {
+        "registry": 0,
+        "workflows": 1,
+        "reviews": 1
+      },
+      "retry": null
+    },
+    {
+      "scenario": 10,
+      "title": "Persistent history and review items",
+      "simulated": true,
+      "database_counts": {
+        "registry": 2,
+        "workflows": 6,
+        "reviews": 5
+      },
+      "api_listed": {
+        "workflows": 6,
+        "reviews": 5
+      },
+      "stored_outcomes": [
+        "BUSINESS_EXCEPTION",
+        "DUPLICATE_BLOCKED",
+        "DUPLICATE_CONFLICT",
+        "READY_FOR_HUMAN_REVIEW",
+        "SOURCE_VERIFICATION_REQUIRED",
+        "SOURCE_VERIFICATION_REQUIRED"
+      ],
+      "review_states": [
+        "OPEN"
+      ],
+      "review_decisions": 0
+    },
+    {
+      "n8n_executions": [
+        {
+          "id": "1",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "2",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "3",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "4",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "5",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "6",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "7",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "8",
+          "status": "success",
+          "mode": "webhook"
+        },
+        {
+          "id": "9",
+          "status": "success",
+          "mode": "webhook"
+        }
+      ],
+      "versions": {
+        "node": "v24.24.0",
+        "npm": "11.21.3",
+        "n8n": "2.50.16",
+        "method": "portable Node.js zip + local npm install (no global install, no Docker)"
+      }
+    }
+  ]
+}

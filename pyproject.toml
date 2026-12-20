@@ -33,4 +33,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = ["-q", "--strict-markers"]
+addopts = ["-q", "--strict-markers", "-m", "not n8n_runtime"]
+markers = [
+    "n8n_runtime: runs the real isolated n8n (needs scripts/install_local_n8n.ps1); excluded from the default run, select with -m n8n_runtime",
+]

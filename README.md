@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. n8n, webhooks, a dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. Day 003 Task 003 adds a local n8n workflow that forwards documents to that API and routes the reply. The workflow is unauthenticated, bound to loopback, and not production-ready. A dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -30,7 +30,8 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`; the database enforces both as 0) |
 | Local FastAPI backend (`awre.api`: submission with required `Idempotency-Key`, bounded uploads, durable history, invoice records, review queue, metrics, Swagger UI) | IMPLEMENTED, OFFLINE VERIFIED (default mode is the labeled offline simulation of 5 bundled synthetic documents; local and unauthenticated; no live provider call was made through the API) |
 | Human review state management (OPEN, ACKNOWLEDGED, CORRECTION_REQUESTED, CLOSED; optimistic version check; append-only decision history; schema v2 migration) | IMPLEMENTED, OFFLINE VERIFIED (a decision is a case event, not a financial approval; no reviewer identity) |
-| Approval interface, notifications, n8n, webhooks, dashboard, production authentication | NOT IMPLEMENTED |
+| Local n8n workflow (`integrations/n8n`: webhook, binary forwarding, outcome routing, same-key retry guidance) | IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n 2.50.16 (loopback only, unauthenticated, simulated extraction; not production-ready) |
+| Approval interface, notifications, dashboard, production authentication | NOT IMPLEMENTED |
 | Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
 | Static analysis (`ruff`, `mypy`) | NOT RUN (not installed in this environment) |
 
@@ -255,7 +256,33 @@ Runs nine scenarios (valid new invoice, genuine overbilling, wrong simulated AI 
 - No authentication or authorization, no TLS, no rate limiting, no CORS configuration: local use only.
 - Uploads: two files, per-file limit (`AWRE_MAX_FILE_BYTES`) and a total body limit of twice that plus 16 KiB, PDF page limit, content-based type detection, generated on-disk names, temporary directories removed after every request.
 - The persisted `source_filename` is the generated name; the client's filename is returned only in the submission response.
-- Not implemented: webhooks, n8n, dashboard, notifications, payment or approval endpoints, extraction caching, key expiry, multi-user review ownership.
+- Not implemented: dashboard, notifications, payment or approval endpoints, extraction caching, key expiry, multi-user review ownership.
+
+## n8n integration (Day 003 Task 003)
+
+A pinned, isolated n8n runs beside the offline API. It receives `contract` and `invoice` plus an `Idempotency-Key`, forwards both files and the same key to `POST http://127.0.0.1:8000/api/v1/workflows`, and returns a routed automation response. AWRE remains the decision engine. The workflow does not approve, pay, close a review, or send a notification.
+
+One-time install, then start:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install_local_n8n.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_local_stack.ps1
+```
+
+| Service | URL |
+| --- | --- |
+| AWRE Swagger UI | `http://127.0.0.1:8000/docs` |
+| n8n editor | `http://127.0.0.1:5678` |
+| Webhook | `POST http://127.0.0.1:5678/webhook/awre-submit` |
+
+```powershell
+curl.exe -s -X POST "http://127.0.0.1:5678/webhook/awre-submit" -H "Idempotency-Key: demo-001" -F "contract=@samples/contracts/valid-contract-001.txt" -F "invoice=@samples/invoices/matching-invoice-001.txt"
+.\.venv\Scripts\python.exe scripts\offline_n8n_demo.py
+.\.venv\Scripts\python.exe -m pytest -m n8n_runtime
+```
+
+The default `pytest` run does not need n8n. Details, limits and the retry rule are in `integrations/n8n/README.md`. Stop the stack with `scripts\start_local_stack.ps1 -Action stop`.
+
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -288,7 +315,10 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Day 002 quality gate: `docs/verification/day-002-quality-gate.md`
 - Persistence and atomic finalization verification: `docs/verification/day-003-task-001.md`
 - API and human review verification: `docs/verification/day-003-task-002.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`
+- n8n integration verification: `docs/verification/day-003-task-003.md`
+- Day 003 quality gate: `docs/verification/day-003-quality-gate.md`
+- n8n integration guide: `integrations/n8n/README.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`
 - Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
@@ -300,6 +330,8 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Atomic workflow finalization: `docs/decisions/ADR-018-atomic-workflow-finalization.md`
 - API contract and error semantics: `docs/decisions/ADR-019-api-contract-and-error-semantics.md`
 - Human review state management: `docs/decisions/ADR-020-human-review-state-management.md`
+- External automation boundaries: `docs/decisions/ADR-021-external-automation-boundaries.md`
+- Webhook and retry semantics: `docs/decisions/ADR-022-webhook-and-retry-semantics.md`
 
 ## Safety
 
