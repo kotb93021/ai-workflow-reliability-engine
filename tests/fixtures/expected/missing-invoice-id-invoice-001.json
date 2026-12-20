@@ -1,0 +1,16 @@
+{
+  "fixture_id": "missing-invoice-id-invoice-001",
+  "source_path": "samples/invoices/missing-invoice-id-invoice-001.txt",
+  "document_id": "SYN-INVOICE-109",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": null,
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-01",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. Synthetic invoice with a missing invoice identifier. It must not be fabricated."
+}

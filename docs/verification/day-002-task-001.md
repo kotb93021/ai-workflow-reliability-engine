@@ -132,3 +132,8 @@ Limitations of this check: it is pattern-based. It would not detect a secret wit
 - The simulated AI errors are scripted. They are not evidence about real model behavior.
 - The only live provider evidence is one Gemini smoke run on one synthetic invoice (Day 001). The live `invoice_date` value was not directly observed.
 - A passing result is not financial approval. No payment capability exists.
+
+## Addendum (Day 002 Task 002)
+
+- The 262 run in the mutation phase preceded the two BUS-024 demo tests (`-k bus_024` collects 2), which explains 262 versus the final 264. No test was removed or skipped.
+- Mutation B above was detected partly through `KeyError` crashes. A crash alone is not evidence of a correct fail-safe, so Task 002 added BUS-025 (23 tests): an incomplete verified view now yields an explicit `BLOCKED` outcome with finding `VERIFIED_VIEW_INCOMPLETE`. Against the Task 001 service code those tests fail 19 of 23; with the hardened code they pass. See `docs/verification/day-002-task-002.md`.

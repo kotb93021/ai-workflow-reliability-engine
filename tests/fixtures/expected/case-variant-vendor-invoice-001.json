@@ -1,0 +1,16 @@
+{
+  "fixture_id": "case-variant-vendor-invoice-001",
+  "source_path": "samples/invoices/case-variant-vendor-invoice-001.txt",
+  "document_id": "SYN-INVOICE-107",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2001",
+    "vendor_name": "NORTHWIND DEMO SUPPLIES LLC",
+    "invoice_date": "2026-02-01",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. Synthetic invoice whose vendor differs from the first only by letter case."
+}

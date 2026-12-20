@@ -24,6 +24,9 @@ These requirements govern later implementation. A requirement listed here is not
 - **REQ-016.** business validation shall run only on a contract and an invoice whose source verification evidence is present, consistent, and complete; all other inputs shall be blocked or rejected, never evaluated.
 - **REQ-017.** business validation shall check, for a verified contract and invoice pair, the contract reference, vendor identity, currency, contractual amount, and required-information completeness under a documented, versioned demonstration policy.
 - **REQ-018.** business validation results shall be structured, traceable to verification evidence, distinguish extraction reliability problems from business exceptions, preserve original extracted values, and never approve or pay.
+- **REQ-019.** duplicate detection shall use only independently verified values. It shall distinguish exact file duplicates (identical ingested content hash) from business-level duplicates (same documented business identity), and shall flag records that share a business identity but carry conflicting verified data. Missing or unverifiable identity information shall require review.
+- **REQ-020.** invoice submissions shall be idempotent under an explicit idempotency key and a documented canonical request fingerprint. Replays shall return the original result without a second registry mutation, key reuse with a different request shall be an explicit conflict, and existing records shall never be silently overwritten.
+- **REQ-021.** deduplication shall record traceable audit evidence, handle registry failures explicitly without producing a false success, remain independent of LLM providers and storage technology, and never approve or pay.
 
 ## Layer separation
 
@@ -102,7 +105,8 @@ Verification in this task checks evidence existence and, where deterministic ver
 
 ### REQ-008
 
-- Business-level duplicate detection is not implemented. It was explicitly deferred out of Day 002 Task 001. Only exact-file hash identity exists, plus rejection of the same document in both contract and invoice roles (REQ-016).
+- Exact-file identity (SHA-256 of the original bytes, ADR-005) was implemented in Day 001. Business-level duplicate detection, conflict detection, and idempotency are specified in REQ-019 to REQ-021 and implemented in Day 002 Task 002 for the in-memory scope only.
+- REQ-008 is satisfied only within that scope: no persistence across process restarts, no distributed coordination, and invoice-level identity only (no contract, line-item, or partial-payment duplicate logic).
 
 ### REQ-009
 
@@ -207,7 +211,41 @@ Demonstration business policy `business-policy-v1`. This is a synthetic policy f
 - Original extracted values are preserved unchanged on the report. Inputs are never mutated.
 - The business package does not import provider SDKs, document parsers, persistence, or workflow platforms.
 - Business validation is provider-independent: equal verified inputs yield equal results regardless of provider.
-- Test identifiers: BUS-001 to BUS-024.
+- Test identifiers: BUS-001 to BUS-025.
+
+### REQ-019
+
+Policy `dedup-policy-v1`. Documented demonstration policy for invoices, not a universal rule.
+
+- **Verified input.** Deduplication reads values only through the REQ-016 verified input gate (`assess_document`). The required verified fields are `vendor_name`, `invoice_id`, `contract_reference`, `currency`, `total_amount`, and `invoice_date`. If any is missing, unverified, contradicted, ambiguous, or inconsistent, or if ingestion failed, the result is `VERIFICATION_REQUIRED`; nothing is registered; no AI-claimed value is ever used for identity.
+- **Exact file duplicate.** Identity is the ingestion content hash (ADR-005). Identical bytes are `EXACT_FILE_DUPLICATE` regardless of filename. The hash is never recomputed from, or replaced by, extracted fields.
+- **Business identity.** `(vendor key, invoice key)`. Vendor key uses the REQ-017 vendor normalization (Unicode NFC, whitespace collapse, case folding; no fuzzy matching, no punctuation or suffix stripping). Invoice key uses the REQ-017 reference normalization (trim, whitespace collapse; case-sensitive). The amount, currency, contract reference, and invoice date are not part of the identity, so that differences under one identity are detectable.
+- **Compared values.** When a business identity is already registered, the candidate's `contract_reference` (reference normalization), `currency` (exact), `total_amount` (exact `Decimal`), and `invoice_date` (exact ISO date) are compared with the registered record.
+- **Classification and precedence** (first match wins): (1) `VERIFICATION_REQUIRED`; (2) `EXACT_FILE_DUPLICATE`; (3) `CONFLICTING_DUPLICATE` when the identity exists and any compared value differs; (4) `BUSINESS_DUPLICATE` when the identity exists and all compared values are equal; (5) `NEW_INVOICE`. `DEDUPLICATION_FAILED` and `IDEMPOTENCY_CONFLICT` can pre-empt classification (see REQ-020, REQ-021). An identical file already registered under a different verified identity is `CONFLICTING_DUPLICATE` (`IDENTICAL_FILE_DIFFERENT_VERIFIED_IDENTITY`), never a new invoice.
+- **Conflicts** list every differing field with the existing and candidate values. Only `NEW_INVOICE` registers a record. Duplicates and conflicts never modify or replace the existing record.
+- Test identifiers: DUP-001 to DUP-012, DUP-021 to DUP-023, DUP-026 to DUP-028.
+
+### REQ-020
+
+- **Idempotency key.** Caller-supplied, 1 to 128 characters from `A-Z a-z 0-9 . _ : -`. Anything else raises `InvalidIdempotencyKeyError` before any registry access.
+- **Canonical request fingerprint.** SHA-256 of the UTF-8 canonical JSON (sorted keys, compact separators) of `{"schema": "awre-dedup-request-v1", "document_sha256": <ingestion content hash>, "policy_version": "dedup-policy-v1"}`. It is derived from ingested bytes only, never from AI output. It does not include the filename.
+- **Same key, same fingerprint:** the stored result is returned with `idempotency_outcome = REPLAYED`, a fresh execution ID, the original execution ID, and no registry mutation. The registry size is unchanged.
+- **Same key, different fingerprint:** `IDEMPOTENCY_CONFLICT` with `idempotency_outcome = KEY_CONFLICT`. The registry and the stored original result are unchanged.
+- **Different key:** the request runs the normal classification, including business duplicate detection.
+- **Terminal results are stored under the key:** `NEW_INVOICE`, `EXACT_FILE_DUPLICATE`, `BUSINESS_DUPLICATE`, `CONFLICTING_DUPLICATE`. **Non-terminal results are not stored and do not consume the key:** `VERIFICATION_REQUIRED`, `DEDUPLICATION_FAILED`, `IDEMPOTENCY_CONFLICT`. The caller may retry the same key after correcting the cause.
+- **Atomicity.** The key lookup, classification, registration, and result storage form one transaction. The in-memory registry serializes transactions with a lock and applies writes only on a clean exit. Concurrent submissions of the same invoice register exactly one record.
+- Exactly-once processing across processes, restarts, or machines is not claimed.
+- Test identifiers: DUP-013 to DUP-016, DUP-018, DUP-024, DUP-025.
+
+### REQ-021
+
+- **Audit evidence** on every report: execution ID, idempotency key, request fingerprint, document ID and content hash, business identity, classification, existing record reference, idempotency outcome, reason codes, verification run ID, evidence references (document ID, content hash, field, page, span), registry size after the operation.
+- **Registry failure** (`RegistryError`) yields `DEDUPLICATION_FAILED`: no registration, no stored result, no success classification, and the key remains usable.
+- **No overwrite.** The registry itself rejects a second record with an existing identity or content hash (`RecordExistsError`); the original record stays unchanged.
+- **Provider independence.** The `awre.deduplication` package imports no provider SDK, provider adapter, database, HTTP, or workflow module. Equal verified inputs give equal classifications regardless of provider.
+- **No approval.** `financial_approval` and `payment_action` are always `False` and cannot be set otherwise. Registration means "seen", not "accepted" or "approved".
+- No logging of raw document text or secrets: the package emits no log output, and reports contain verified identity values and evidence offsets, not document bodies.
+- Test identifiers: DUP-011, DUP-012, DUP-017, DUP-019, DUP-020, DUP-025, DUP-026, DUP-027.
 
 ## Verification status semantics
 
@@ -283,7 +321,7 @@ Pipeline outcomes:
 | REQ-005 | Independently located quotes; derived offsets | EXT-001, EXT-019, VER-004, VER-011–VER-013 | Implemented for supported evidence location |
 | REQ-006 | Schema validity is not verification | EXT-018, VER-003, VER-024, E2E-007 | Implemented for schema-valid incorrect claims |
 | REQ-007 | Independent source-label checks for documented layouts | VER-001, VER-002, VER-005–VER-007, E2E-008, E2E-010 | Partial: in-document field verification only; cross-document business checks remain unimplemented |
-| REQ-008 | Exact-file hash identity only | ING-010–ING-012 | Not implemented: business duplicate detection absent |
+| REQ-008 | Exact-file identity, business-level duplicates, conflicts, idempotency | ING-010–ING-012, DUP-001–DUP-029 | Implemented for the in-memory scope only: no persistence, no distributed idempotency, invoice-level identity only |
 | REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028, BUS-007–BUS-010 | Partial: pipeline and business status routing only (`human_review_required`); no review UI |
 | REQ-010 | In-memory pipeline, verification, and business validation metadata | EXT-001, EXT-026, VER-027, E2E-013, BUS-013, BUS-022 | Partial: in-memory evidence only; no audit store |
 | REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006, BUS-008 | Implemented for extraction, verification, pipeline, and business-gate fail-safe handling |
@@ -293,7 +331,10 @@ Pipeline outcomes:
 | REQ-015 | Shared `.env` loading, precedence, malformed-input errors, secret redaction, offline test isolation, LF fixtures | CFG-001–CFG-017, `tests/unit/test_repository_safety.py` | Implemented for local configuration; live execution not exercised by tests |
 | REQ-016 | Verified input gate: evidence-based, not flag-based; structural vs source-verification routing | BUS-007–BUS-010, BUS-016, BUS-017, BUS-022 | Implemented for the documented synthetic scope |
 | REQ-017 | `business-policy-v1` rules RULE-001 to RULE-005 | BUS-001–BUS-006, BUS-011, BUS-012, BUS-018–BUS-020 | Implemented as a demonstration policy only; no duplicate, tax, installment, partial-payment, or amendment logic |
-| REQ-018 | Structured traceable results; extraction error vs business exception; no approval | BUS-001–BUS-024 | Implemented in memory; no persistence, no review UI, no workflow routing |
+| REQ-018 | Structured traceable results; extraction error vs business exception; no approval | BUS-001–BUS-025 | Implemented in memory; no persistence, no review UI, no workflow routing |
+| REQ-019 | Verified-only identity; exact vs business duplicate; conflicts; precedence | DUP-001–DUP-012, DUP-021–DUP-023, DUP-026–DUP-028 | Implemented for `dedup-policy-v1`, in memory; no fuzzy vendor matching, no production-grade vendor identity |
+| REQ-020 | Idempotency key, canonical fingerprint, replay, key conflict, atomicity | DUP-013–DUP-016, DUP-018, DUP-024, DUP-025 | Implemented in process memory only; not distributed, not persistent, not exactly-once across restarts |
+| REQ-021 | Audit evidence, registry failure handling, no overwrite, provider independence, no approval | DUP-011, DUP-012, DUP-017, DUP-019, DUP-020, DUP-025–DUP-027 | Implemented in memory; no audit store |
 
 ## Configuration test identifiers
 
@@ -347,6 +388,41 @@ Business tests run real ingestion, extraction orchestration, semantic verificati
 | BUS-022 | Original extracted values are preserved and inputs are not mutated |
 | BUS-023 | Report invariants: outcome is consistent with rule statuses; approval flags cannot be set |
 | BUS-024 | The offline demo is reproducible, labels its output simulated, and shows the extraction-error versus business-exception distinction |
+| BUS-025 | Invalid source verification yields an explicit `BLOCKED` report with named findings and never an unhandled `KeyError`; a defective gate or incomplete verified view is reported as `VERIFIED_VIEW_INCOMPLETE`, not as an exception or a pass |
+
+## Deduplication test identifiers
+
+| ID | Check |
+| --- | --- |
+| DUP-001 | A new verified invoice is `NEW_INVOICE` and registered (registry size 1) |
+| DUP-002 | The identical file submitted twice under different keys is `EXACT_FILE_DUPLICATE`; size stays 1 |
+| DUP-003 | Identical bytes under different filenames are `EXACT_FILE_DUPLICATE` |
+| DUP-004 | A different file with the same business identity and equivalent data is `BUSINESS_DUPLICATE` (including a PDF export of the same invoice) |
+| DUP-005 | The same identity with a conflicting amount is `CONFLICTING_DUPLICATE` |
+| DUP-006 | The same identity with a conflicting currency is `CONFLICTING_DUPLICATE` |
+| DUP-007 | The same invoice ID from a different vendor is `NEW_INVOICE` |
+| DUP-008 | The same vendor with a different invoice ID is `NEW_INVOICE` |
+| DUP-009 | A missing verified business identity is `VERIFICATION_REQUIRED`; nothing is registered |
+| DUP-010 | Failed source verification, including a damaged verified view, is `VERIFICATION_REQUIRED` and never an unhandled exception; the AI-claimed identity is not registered |
+| DUP-011 | An existing record cannot be overwritten, by the service or directly through the registry |
+| DUP-012 | Duplicate and conflict reports carry traceable evidence and references to the existing record |
+| DUP-013 | The same key and the same request is a replay of the original result |
+| DUP-014 | The same key with a different request is `IDEMPOTENCY_CONFLICT` |
+| DUP-015 | A different key with the same business identity runs business duplicate detection |
+| DUP-016 | A replay does not increase the registry size and does not mutate it |
+| DUP-017 | Registry failures are `DEDUPLICATION_FAILED`, leave no partial state, and do not consume the key |
+| DUP-018 | Check-and-register is atomic under concurrent in-memory submissions |
+| DUP-019 | Execution is provider-independent; the package imports no provider or storage modules |
+| DUP-020 | No report carries financial approval or a payment action |
+| DUP-021 | Precedence: an identical registered file is never a new invoice; it wins over identity analysis |
+| DUP-022 | Normalization: case and whitespace variants match; comma and suffix variants do not (no fuzzy matching) |
+| DUP-023 | Each compared field (contract reference, currency, amount, date) independently produces a conflict |
+| DUP-024 | Invalid idempotency keys are rejected before any registry access |
+| DUP-025 | Non-terminal results do not consume the key; retrying after a correction works |
+| DUP-026 | Report invariants are enforced by the model |
+| DUP-027 | Registry contract: uniqueness and rollback |
+| DUP-028 | Failed ingestion (no fingerprint exists) and non-invoice documents are `VERIFICATION_REQUIRED` and are not recorded |
+| DUP-029 | The offline demo is reproducible, labels its output simulated, and shows the registry size after each operation |
 
 ## Verification test identifiers
 

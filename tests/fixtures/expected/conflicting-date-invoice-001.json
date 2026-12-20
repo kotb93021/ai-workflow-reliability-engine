@@ -1,0 +1,16 @@
+{
+  "fixture_id": "conflicting-date-invoice-001",
+  "source_path": "samples/invoices/conflicting-date-invoice-001.txt",
+  "document_id": "SYN-INVOICE-104",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-15",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. Synthetic invoice that reuses INV-2001 with a different invoice date."
+}

@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001). Workflow orchestration, duplicate detection, and persistent audit storage are **NOT IMPLEMENTED**. Passing business rules is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002). Workflow orchestration and persistent audit storage are **NOT IMPLEMENTED**, and the duplicate registry does not survive a process restart. Passing business rules is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -23,8 +23,9 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Offline test suite on Windows / PowerShell | VERIFIED (CPython 3.12.10, Windows 10.0.26300) |
 | Live Gemini smoke test | EXECUTED ONCE, PASSED (`gemini-3.8-flash`, one synthetic invoice; see `docs/verification/day-001-windows-setup.md`) |
 | Business validation (`business-policy-v1`, RULE-001 to RULE-005, verified input gate) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory; no duplicates, taxes, installments, partial payments, or amendments) |
+| Duplicate detection and idempotency (`dedup-policy-v1`: exact file hash, verified vendor + invoice ID identity, conflicts, idempotency keys, replay) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in-memory registry only; not persistent, not distributed, no fuzzy vendor matching) |
 | Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`) |
-| Duplicate detection, n8n, dashboard, persistence | NOT IMPLEMENTED |
+| n8n, dashboard, persistent storage | NOT IMPLEMENTED |
 
 ## Requirements
 
@@ -115,6 +116,14 @@ The demo uses simulated provider output. A verified outcome is not financial app
 
 The first command contrasts an AI extraction error (`SOURCE_VERIFICATION_REQUIRED`) with a genuine invoice-versus-contract discrepancy (`BUSINESS_EXCEPTION`). The second prints the outcome of every synthetic scenario. Extraction results are simulated by an offline scripted provider and are not Gemini output. No network request is made.
 
+### Duplicate detection and idempotency demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offline_deduplication_demo.py
+```
+
+Runs eight steps (new invoice, identical file, renamed file, PDF re-export, conflicting amount, safe replay, key conflict, different invoice) and prints the in-memory registry size after each step. Extraction is simulated and registration means "seen", not approved. The registry is discarded when the process exits.
+
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -142,10 +151,13 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Verification: `docs/verification/day-001-task-005.md`
 - Windows setup verification: `docs/verification/day-001-windows-setup.md`
 - Business validation verification: `docs/verification/day-002-task-001.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`
+- Duplicate detection verification: `docs/verification/day-002-task-002.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`
 - Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
+- Business identity and deduplication: `docs/decisions/ADR-013-business-identity-and-deduplication.md`
+- Idempotency and replay: `docs/decisions/ADR-014-idempotency-and-replay-policy.md`
 
 ## Safety
 
