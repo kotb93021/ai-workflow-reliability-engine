@@ -1,0 +1,20 @@
+{
+  "test_ids": ["ING-003"],
+  "source_path": "samples/pdf/multi-page-001.pdf",
+  "source_filename": "multi-page-001.pdf",
+  "document_format": "pdf",
+  "page_count": 2,
+  "byte_length": 1026,
+  "content_sha256": "81f22ce5e666f9a816d17e8f8560f653c8011144966f87eee48e44dd33e7ef50",
+  "pages": [
+    {
+      "page_number": 1,
+      "must_contain": ["SYNTHETIC MULTI-PAGE DOCUMENT", "Document ID: SYN-MULTIPAGE-001", "Page 1 of 2"]
+    },
+    {
+      "page_number": 2,
+      "must_contain": ["Page 2 of 2", "Contract Reference: CTR-1001"]
+    }
+  ],
+  "notes": "Independently specified multi-page PDF expectations. Hash recorded with sha256sum."
+}

@@ -1,0 +1,9 @@
+SYNTHETIC INVOICE
+Document ID: SYN-VER-E-001
+Invoice ID: INV-E-001
+Vendor: Northwind Demo Supplies LLC
+Invoice Date: 2026-03-05
+Currency: USD
+Contract Reference: CTR-1001
+Description: Synthetic invoice with a missing total amount.
+This document is fictional. It contains no real personal, customer, employer, or financial information.

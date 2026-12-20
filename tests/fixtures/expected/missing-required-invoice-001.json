@@ -1,0 +1,20 @@
+{
+  "fixture_id": "missing-required-invoice-001",
+  "source_path": "samples/invoices/missing-required-invoice-001.txt",
+  "document_id": "SYN-INVOICE-003",
+  "kind": "invoice",
+  "synthetic": true,
+  "related_contract_fixture_id": "valid-contract-001",
+  "fields": {
+    "invoice_id": "INV-2003",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-03",
+    "currency": "USD",
+    "total_amount": null,
+    "contract_reference": "CTR-1001"
+  },
+  "missing_required_fields": ["total_amount"],
+  "required_fields_present": false,
+  "human_review_required": true,
+  "notes": "Independently specified expected values. The total amount is missing and must not be fabricated."
+}

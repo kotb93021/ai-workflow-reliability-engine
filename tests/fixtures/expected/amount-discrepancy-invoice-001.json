@@ -1,0 +1,26 @@
+{
+  "fixture_id": "amount-discrepancy-invoice-001",
+  "source_path": "samples/invoices/amount-discrepancy-invoice-001.txt",
+  "document_id": "SYN-INVOICE-002",
+  "kind": "invoice",
+  "synthetic": true,
+  "related_contract_fixture_id": "valid-contract-001",
+  "fields": {
+    "invoice_id": "INV-2002",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-02",
+    "currency": "USD",
+    "total_amount": "1400.00",
+    "contract_reference": "CTR-1001"
+  },
+  "required_fields_present": true,
+  "matches_related_contract": {
+    "vendor_name": true,
+    "currency": true,
+    "amount": false,
+    "contract_reference": true
+  },
+  "expected_flags": ["amount_discrepancy"],
+  "human_review_required": true,
+  "notes": "Independently specified expected values. Invoice amount 1400.00 does not equal contract total 1250.00."
+}

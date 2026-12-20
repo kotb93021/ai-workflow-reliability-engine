@@ -1,0 +1,19 @@
+{
+  "fixture_id": "valid-contract-001",
+  "source_path": "samples/contracts/valid-contract-001.txt",
+  "document_id": "SYN-CONTRACT-001",
+  "kind": "contract",
+  "synthetic": true,
+  "fields": {
+    "contract_id": "CTR-1001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "buyer_name": "Contoso Example Buyer Ltd",
+    "effective_date": "2026-01-15",
+    "currency": "USD",
+    "total_value": "1250.00",
+    "payment_terms": "Net 30"
+  },
+  "required_fields_present": true,
+  "human_review_required": false,
+  "notes": "Independently specified expected values for a valid synthetic contract."
+}

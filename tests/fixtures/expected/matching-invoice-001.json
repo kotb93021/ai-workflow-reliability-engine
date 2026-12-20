@@ -1,0 +1,25 @@
+{
+  "fixture_id": "matching-invoice-001",
+  "source_path": "samples/invoices/matching-invoice-001.txt",
+  "document_id": "SYN-INVOICE-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "related_contract_fixture_id": "valid-contract-001",
+  "fields": {
+    "invoice_id": "INV-2001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-01",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "required_fields_present": true,
+  "matches_related_contract": {
+    "vendor_name": true,
+    "currency": true,
+    "amount": true,
+    "contract_reference": true
+  },
+  "human_review_required": false,
+  "notes": "Independently specified expected values for an invoice that matches the valid synthetic contract."
+}
