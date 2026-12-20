@@ -14,6 +14,7 @@ stored (replays, conflicts, failures, provider calls, latencies) is, or can be, 
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -101,10 +102,6 @@ def _bound(limit: int, offset: int) -> None:
         raise ValueError("offset must not be negative")
 
 
-def _placeholders(count: int) -> str:
-    return ", ".join("?" for _ in range(count))
-
-
 class SqliteReadRepository:
     """Read-only queries on one ``SqliteSession``. Use one session per thread."""
 
@@ -122,28 +119,37 @@ class SqliteReadRepository:
 
     # ---------------------------------------------------------------- workflows
 
-    def _load_workflows(self, rows: Sequence[sqlite3.Row]) -> tuple[StoredWorkflow, ...]:
+    def _load_workflows(
+        self, rows: Sequence[sqlite3.Row]
+    ) -> tuple[StoredWorkflow, ...]:
         if not rows:
             return ()
         ids = [row["workflow_execution_id"] for row in rows]
+        id_json = json.dumps(ids)
         event_rows = self._session.execute(
-            "SELECT * FROM workflow_events WHERE workflow_execution_id IN ("
-            + _placeholders(len(ids))
-            + ") ORDER BY workflow_execution_id, sequence",
-            tuple(ids),
+            "SELECT * FROM workflow_events "
+            "WHERE workflow_execution_id IN (SELECT value FROM json_each(?)) "
+            "ORDER BY workflow_execution_id, sequence",
+            (id_json,),
         ).fetchall()
         events_by_id: dict[str, list[sqlite3.Row]] = {}
         for event_row in event_rows:
-            events_by_id.setdefault(event_row["workflow_execution_id"], []).append(event_row)
+            events_by_id.setdefault(event_row["workflow_execution_id"], []).append(
+                event_row
+            )
         review_rows = self._session.execute(
             "SELECT s.* FROM review_states s JOIN review_items i ON i.review_item_id = s.review_item_id "
-            "WHERE i.workflow_execution_id IN (" + _placeholders(len(ids)) + ")",
-            tuple(ids),
+            "WHERE i.workflow_execution_id IN (SELECT value FROM json_each(?))",
+            (id_json,),
         ).fetchall()
-        review_by_item = {row["review_item_id"]: status_from_row(row) for row in review_rows}
+        review_by_item = {
+            row["review_item_id"]: status_from_row(row) for row in review_rows
+        }
         loaded: list[StoredWorkflow] = []
         for row in rows:
-            result = workflow_result_from_rows(row, events_by_id.get(row["workflow_execution_id"], []))
+            result = workflow_result_from_rows(
+                row, events_by_id.get(row["workflow_execution_id"], [])
+            )
             check_workflow_row(row, result, result.review_item_id)
             if provenance_table_present(self._session.execute):
                 provenance_rows = self._session.execute(
@@ -159,7 +165,9 @@ class SqliteReadRepository:
             loaded.append(StoredWorkflow(result=result, review=review))
         return tuple(loaded)
 
-    def list_workflows(self, *, limit: int, offset: int, outcome: str | None = None) -> Page[StoredWorkflow]:
+    def list_workflows(
+        self, *, limit: int, offset: int, outcome: str | None = None
+    ) -> Page[StoredWorkflow]:
         _bound(limit, offset)
         if outcome is not None and outcome not in STORED_WORKFLOW_OUTCOMES:
             raise ValueError("outcome is not a stored workflow outcome")
@@ -184,7 +192,8 @@ class SqliteReadRepository:
         try:
             with self._session.read():
                 row = self._session.execute(
-                    "SELECT * FROM workflow_executions WHERE workflow_execution_id = ?", (execution_id,)
+                    "SELECT * FROM workflow_executions WHERE workflow_execution_id = ?",
+                    (execution_id,),
                 ).fetchone()
                 if row is None:
                     return None
@@ -205,16 +214,28 @@ class SqliteReadRepository:
         _bound(limit, offset)
         try:
             with self._session.read():
-                where = "WHERE (? IS NULL OR invoice_id = ?) AND (? IS NULL OR currency = ?)"
                 params = (invoice_id, invoice_id, currency, currency)
                 total = int(
-                    self._session.execute(f"SELECT COUNT(*) FROM invoice_records {where}", params).fetchone()[0]
+                    self._session.execute(
+                        "SELECT COUNT(*) FROM invoice_records "
+                        "WHERE (? IS NULL OR invoice_id = ?) "
+                        "AND (? IS NULL OR currency = ?)",
+                        params,
+                    ).fetchone()[0]
                 )
                 rows = self._session.execute(
-                    f"SELECT * FROM invoice_records {where} ORDER BY rowid LIMIT ? OFFSET ?",
+                    "SELECT * FROM invoice_records "
+                    "WHERE (? IS NULL OR invoice_id = ?) "
+                    "AND (? IS NULL OR currency = ?) "
+                    "ORDER BY rowid LIMIT ? OFFSET ?",
                     (*params, limit, offset),
                 ).fetchall()
-                return Page(tuple(invoice_record_from_row(row) for row in rows), total, limit, offset)
+                return Page(
+                    tuple(invoice_record_from_row(row) for row in rows),
+                    total,
+                    limit,
+                    offset,
+                )
         except (PersistenceError, sqlite3.Error) as error:
             raise self._guard(error) from error
 
@@ -225,7 +246,8 @@ class SqliteReadRepository:
         for row in rows:
             item = review_item_from_row(row)
             state_row = self._session.execute(
-                "SELECT * FROM review_states WHERE review_item_id = ?", (item.review_item_id,)
+                "SELECT * FROM review_states WHERE review_item_id = ?",
+                (item.review_item_id,),
             ).fetchone()
             if state_row is None:
                 raise StoredDataError("a stored review item has no review state")
@@ -244,14 +266,23 @@ class SqliteReadRepository:
         state_value = None if state is None else state.value
         try:
             with self._session.read():
-                where = (
-                    "FROM review_items i JOIN review_states s ON s.review_item_id = i.review_item_id "
-                    "WHERE (? IS NULL OR s.state = ?) AND (? IS NULL OR i.routing_outcome = ?)"
-                )
                 params = (state_value, state_value, routing_outcome, routing_outcome)
-                total = int(self._session.execute(f"SELECT COUNT(*) {where}", params).fetchone()[0])
+                total = int(
+                    self._session.execute(
+                        "SELECT COUNT(*) FROM review_items i "
+                        "JOIN review_states s ON s.review_item_id = i.review_item_id "
+                        "WHERE (? IS NULL OR s.state = ?) "
+                        "AND (? IS NULL OR i.routing_outcome = ?)",
+                        params,
+                    ).fetchone()[0]
+                )
                 rows = self._session.execute(
-                    f"SELECT i.* {where} ORDER BY i.rowid LIMIT ? OFFSET ?", (*params, limit, offset)
+                    "SELECT i.* FROM review_items i "
+                    "JOIN review_states s ON s.review_item_id = i.review_item_id "
+                    "WHERE (? IS NULL OR s.state = ?) "
+                    "AND (? IS NULL OR i.routing_outcome = ?) "
+                    "ORDER BY i.rowid LIMIT ? OFFSET ?",
+                    (*params, limit, offset),
                 ).fetchall()
                 return Page(self._load_reviews(rows), total, limit, offset)
         except (PersistenceError, sqlite3.Error) as error:
@@ -261,7 +292,8 @@ class SqliteReadRepository:
         try:
             with self._session.read():
                 row = self._session.execute(
-                    "SELECT * FROM review_items WHERE review_item_id = ?", (review_item_id,)
+                    "SELECT * FROM review_items WHERE review_item_id = ?",
+                    (review_item_id,),
                 ).fetchone()
                 if row is None:
                     return None
@@ -297,23 +329,39 @@ class SqliteReadRepository:
                     "SELECT routing_outcome, COUNT(*) AS n FROM workflow_executions GROUP BY routing_outcome"
                 ).fetchall():
                     if row["routing_outcome"] not in by_outcome:
-                        raise StoredDataError("a stored workflow has an unknown routing outcome")
+                        raise StoredDataError(
+                            "a stored workflow has an unknown routing outcome"
+                        )
                     by_outcome[row["routing_outcome"]] = int(row["n"])
                 by_state = {state.value: 0 for state in ReviewState}
-                for row in execute("SELECT state, COUNT(*) AS n FROM review_states GROUP BY state").fetchall():
+                for row in execute(
+                    "SELECT state, COUNT(*) AS n FROM review_states GROUP BY state"
+                ).fetchall():
                     if row["state"] not in by_state:
                         raise StoredDataError("a stored review has an unknown state")
                     by_state[row["state"]] = int(row["n"])
                 return PersistedMetrics(
                     schema_version=read_schema_version(self._session.conn),
-                    workflow_executions_total=int(execute("SELECT COUNT(*) FROM workflow_executions").fetchone()[0]),
+                    workflow_executions_total=int(
+                        execute("SELECT COUNT(*) FROM workflow_executions").fetchone()[
+                            0
+                        ]
+                    ),
                     workflow_executions_by_outcome=by_outcome,
-                    invoice_records_total=int(execute("SELECT COUNT(*) FROM invoice_records").fetchone()[0]),
-                    review_items_total=int(execute("SELECT COUNT(*) FROM review_items").fetchone()[0]),
+                    invoice_records_total=int(
+                        execute("SELECT COUNT(*) FROM invoice_records").fetchone()[0]
+                    ),
+                    review_items_total=int(
+                        execute("SELECT COUNT(*) FROM review_items").fetchone()[0]
+                    ),
                     review_items_by_state=by_state,
-                    review_decisions_total=int(execute("SELECT COUNT(*) FROM review_decisions").fetchone()[0]),
+                    review_decisions_total=int(
+                        execute("SELECT COUNT(*) FROM review_decisions").fetchone()[0]
+                    ),
                     open_review_cases=sum(
-                        count for name, count in by_state.items() if name != ReviewState.CLOSED.value
+                        count
+                        for name, count in by_state.items()
+                        if name != ReviewState.CLOSED.value
                     ),
                 )
         except (PersistenceError, sqlite3.Error) as error:

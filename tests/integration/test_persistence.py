@@ -15,26 +15,6 @@ import time
 from pathlib import Path
 
 import pytest
-
-from awre.business import DEFAULT_POLICY, BusinessValidationService
-from awre.deduplication import DEFAULT_DEDUP_POLICY
-from awre.persistence import (
-    AFTER_COMMIT,
-    AFTER_DEDUP_RESULT,
-    AFTER_INVOICE_REGISTRATION,
-    AFTER_REVIEW_ITEM,
-    AFTER_WORKFLOW_RESULT,
-    BEFORE_COMMIT,
-    BEFORE_INVOICE_REGISTRATION,
-    FAULT_POINTS,
-    CommitOutcomeUncertainError,
-    Database,
-    FaultInjector,
-    TransactionRolledBackError,
-    open_stores,
-)
-from awre.workflows import WorkflowPolicy
-from awre.workflows.states import RoutingOutcome as R
 from tests.dedup_helpers import independent_sha256
 from tests.persistence_helpers import (
     EMPTY_COUNTS,
@@ -56,6 +36,26 @@ from tests.workflow_helpers import (
     SwitchableProvider,
     build_harness,
 )
+
+from awre.business import DEFAULT_POLICY, BusinessValidationService
+from awre.deduplication import DEFAULT_DEDUP_POLICY
+from awre.persistence import (
+    AFTER_COMMIT,
+    AFTER_DEDUP_RESULT,
+    AFTER_INVOICE_REGISTRATION,
+    AFTER_REVIEW_ITEM,
+    AFTER_WORKFLOW_RESULT,
+    BEFORE_COMMIT,
+    BEFORE_INVOICE_REGISTRATION,
+    FAULT_POINTS,
+    CommitOutcomeUncertainError,
+    Database,
+    FaultInjector,
+    TransactionRolledBackError,
+    open_stores,
+)
+from awre.workflows import WorkflowPolicy
+from awre.workflows.states import RoutingOutcome as R
 
 ONE_REVIEW_CASE = {
     "invoice_records": 1,
@@ -107,12 +107,20 @@ def test_per_005_a_terminal_result_persists_and_reloads_equal(tmp_path: Path) ->
     assert row["workflow_execution_id"] == original.workflow_execution_id
     assert row["contract_sha256"] == independent_sha256(CONTRACT)
     assert row["invoice_sha256"] == independent_sha256(MATCHING)
-    assert (row["workflow_policy_version"], row["business_policy_version"], row["dedup_policy_version"]) == (
+    assert (
+        row["workflow_policy_version"],
+        row["business_policy_version"],
+        row["dedup_policy_version"],
+    ) == (
         "workflow-policy-v1",
         "business-policy-v1",
         "dedup-policy-v1",
     )
-    assert (row["retry_eligible"], row["financial_approval"], row["payment_action"]) == (0, 0, 0)
+    assert (
+        row["retry_eligible"],
+        row["financial_approval"],
+        row["payment_action"],
+    ) == (0, 0, 0)
 
     h2, stores2 = reopen(path, h.provider)
     try:
@@ -125,7 +133,9 @@ def test_per_005_a_terminal_result_persists_and_reloads_equal(tmp_path: Path) ->
     assert entry.request_fingerprint == original.request_fingerprint
 
 
-def test_per_006_a_review_item_persists_is_linked_and_reloads_equal(tmp_path: Path) -> None:
+def test_per_006_a_review_item_persists_is_linked_and_reloads_equal(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="first")
@@ -141,12 +151,24 @@ def test_per_006_a_review_item_persists_is_linked_and_reloads_equal(tmp_path: Pa
         "FROM review_items r JOIN workflow_executions w ON w.workflow_execution_id = r.workflow_execution_id "
         "ORDER BY r.rowid",
     )
-    assert [r["routing_outcome"] for r in rows] == ["READY_FOR_HUMAN_REVIEW", "DUPLICATE_CONFLICT"]
+    assert [r["routing_outcome"] for r in rows] == [
+        "READY_FOR_HUMAN_REVIEW",
+        "DUPLICATE_CONFLICT",
+    ]
     assert [r["idempotency_key"] for r in rows] == ["first", "second"]
     assert all(r["review_item_id"] == r["linked"] for r in rows)
     assert rows[1]["review_item_id"] == result.review_item_id
-    assert [(r["recommendation_only"], r["financial_approval"], r["payment_action"]) for r in rows] == [(1, 0, 0)] * 2
-    document = json.loads(query(path, "SELECT item_json FROM review_items WHERE review_item_id = ?", (result.review_item_id,))[0][0])
+    assert [
+        (r["recommendation_only"], r["financial_approval"], r["payment_action"])
+        for r in rows
+    ] == [(1, 0, 0)] * 2
+    document = json.loads(
+        query(
+            path,
+            "SELECT item_json FROM review_items WHERE review_item_id = ?",
+            (result.review_item_id,),
+        )[0][0]
+    )
     assert document["workflow_execution_id"] == result.workflow_execution_id
 
     h2, stores2 = reopen(path, h.provider)
@@ -158,13 +180,17 @@ def test_per_006_a_review_item_persists_is_linked_and_reloads_equal(tmp_path: Pa
     assert len(after) == 2
 
 
-def test_per_007_events_persist_in_order_with_consecutive_sequences(tmp_path: Path) -> None:
+def test_per_007_events_persist_in_order_with_consecutive_sequences(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     original = h.run(key="first")
     stores.close()
 
-    rows = query(path, "SELECT sequence, stage, subject FROM workflow_events ORDER BY sequence")
+    rows = query(
+        path, "SELECT sequence, stage, subject FROM workflow_events ORDER BY sequence"
+    )
     assert [r["sequence"] for r in rows] == list(range(1, 10))
     assert [(r["stage"], r["subject"]) for r in rows] == STAGE_ORDER
 
@@ -174,14 +200,19 @@ def test_per_007_events_persist_in_order_with_consecutive_sequences(tmp_path: Pa
     finally:
         stores2.close()
     assert [e.sequence for e in loaded.events] == list(range(1, 10))
-    assert [(e.stage.value, None if e.subject is None else e.subject.value) for e in loaded.events] == STAGE_ORDER
+    assert [
+        (e.stage.value, None if e.subject is None else e.subject.value)
+        for e in loaded.events
+    ] == STAGE_ORDER
     assert loaded.events == original.events
 
 
 # ------------------------------------------------------------------ PER-012 to PER-014
 
 
-def test_per_012_an_exact_file_duplicate_is_classified_after_a_reopen(tmp_path: Path) -> None:
+def test_per_012_an_exact_file_duplicate_is_classified_after_a_reopen(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     first = h.run(key="submission-1")
@@ -194,7 +225,10 @@ def test_per_012_an_exact_file_duplicate_is_classified_after_a_reopen(tmp_path: 
     assert second.routing_outcome is R.DUPLICATE_BLOCKED
     assert second.deduplication_report.classification.value == "EXACT_FILE_DUPLICATE"
     assert "IDENTICAL_CONTENT_HASH" in second.reason_codes
-    assert second.deduplication_report.existing_record_id == first.deduplication_report.registered_record_id
+    assert (
+        second.deduplication_report.existing_record_id
+        == first.deduplication_report.registered_record_id
+    )
     assert second.review_item_id is None
     counts = table_counts(path)
     assert counts["invoice_records"] == 1
@@ -205,7 +239,9 @@ def test_per_012_an_exact_file_duplicate_is_classified_after_a_reopen(tmp_path: 
 
 
 @pytest.mark.parametrize("duplicate", [REISSUED, MATCHING_PDF])
-def test_per_013_a_business_duplicate_is_classified_after_a_reopen(tmp_path: Path, duplicate: str) -> None:
+def test_per_013_a_business_duplicate_is_classified_after_a_reopen(
+    tmp_path: Path, duplicate: str
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="submission-1")
@@ -236,22 +272,41 @@ def test_per_014_a_conflicting_duplicate_after_a_reopen_names_the_conflict_and_k
     stores2.close()
 
     assert second.routing_outcome is R.DUPLICATE_CONFLICT
-    assert [c.field_name for c in second.deduplication_report.conflicts] == ["invoice_date"]
+    assert [c.field_name for c in second.deduplication_report.conflicts] == [
+        "invoice_date"
+    ]
     assert "CONFLICT_INVOICE_DATE" in second.reason_codes
-    assert second.deduplication_report.existing_record_id == first.deduplication_report.registered_record_id
+    assert (
+        second.deduplication_report.existing_record_id
+        == first.deduplication_report.registered_record_id
+    )
     assert tuple(query(path, "SELECT * FROM invoice_records")[0]) == record_before
-    assert query(path, "SELECT invoice_date, total_amount FROM invoice_records")[0][:] == ("2026-02-01", "1250.00")
+    assert query(path, "SELECT invoice_date, total_amount FROM invoice_records")[0][
+        :
+    ] == ("2026-02-01", "1250.00")
     counts = table_counts(path)
-    assert (counts["invoice_records"], counts["review_items"], counts["workflow_executions"]) == (1, 2, 2)
+    assert (
+        counts["invoice_records"],
+        counts["review_items"],
+        counts["workflow_executions"],
+    ) == (1, 2, 2)
     # The conflict's review item points at the original record.
-    linked = query(path, "SELECT existing_record_id, duplicate_classification FROM review_items ORDER BY rowid")[1]
-    assert (linked[0], linked[1]) == (first.deduplication_report.registered_record_id, "CONFLICTING_DUPLICATE")
+    linked = query(
+        path,
+        "SELECT existing_record_id, duplicate_classification FROM review_items ORDER BY rowid",
+    )[1]
+    assert (linked[0], linked[1]) == (
+        first.deduplication_report.registered_record_id,
+        "CONFLICTING_DUPLICATE",
+    )
 
 
 # ------------------------------------------------------------------ PER-015 to PER-018, PER-029
 
 
-def test_per_015_and_029_the_same_key_replays_after_a_reopen_without_a_provider_call(tmp_path: Path) -> None:
+def test_per_015_and_029_the_same_key_replays_after_a_reopen_without_a_provider_call(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     original = h.run(key="replay-key")
@@ -285,11 +340,17 @@ def test_per_015_and_029_the_same_key_replays_after_a_reopen_without_a_provider_
         ("invoice", {"invoice": OVERBILLED}, R.BUSINESS_EXCEPTION),
         ("blocked", {"invoice": "__duplicate__"}, R.DUPLICATE_BLOCKED),
         ("conflict", {"invoice": CONFLICT_AMOUNT}, R.DUPLICATE_CONFLICT),
-        ("unverified", {"contract": UNVERIFIED_CONTRACT}, R.SOURCE_VERIFICATION_REQUIRED),
+        (
+            "unverified",
+            {"contract": UNVERIFIED_CONTRACT},
+            R.SOURCE_VERIFICATION_REQUIRED,
+        ),
     ],
     ids=lambda case: case[0],
 )
-def test_per_015_every_stored_terminal_outcome_replays_after_a_reopen(tmp_path: Path, outcome_case) -> None:  # noqa: ANN001
+def test_per_015_every_stored_terminal_outcome_replays_after_a_reopen(
+    tmp_path: Path, outcome_case
+) -> None:  # noqa: ANN001
     _, kwargs, expected = outcome_case
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
@@ -314,7 +375,9 @@ def test_per_015_every_stored_terminal_outcome_replays_after_a_reopen(tmp_path: 
     assert table_counts(path) == before
 
 
-def test_per_016_the_same_key_with_a_different_invoice_conflicts_after_a_reopen(tmp_path: Path) -> None:
+def test_per_016_the_same_key_with_a_different_invoice_conflicts_after_a_reopen(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     original = h.run(key="shared-key")
@@ -327,14 +390,19 @@ def test_per_016_the_same_key_with_a_different_invoice_conflicts_after_a_reopen(
     stores2.close()
 
     assert conflict.routing_outcome is R.IDEMPOTENCY_CONFLICT
-    assert conflict.reason_codes == ("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST", "INVOICE_CHANGED")
+    assert conflict.reason_codes == (
+        "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST",
+        "INVOICE_CHANGED",
+    )
     assert conflict.original_workflow_execution_id == original.workflow_execution_id
     assert h2.provider.call_count == 0
     assert stored == original
     assert table_counts(path) == before
 
 
-def test_per_017_the_same_key_with_a_different_contract_conflicts_after_a_reopen(tmp_path: Path) -> None:
+def test_per_017_the_same_key_with_a_different_contract_conflicts_after_a_reopen(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="shared-key")
@@ -346,14 +414,21 @@ def test_per_017_the_same_key_with_a_different_contract_conflicts_after_a_reopen
     stores2.close()
 
     assert conflict.routing_outcome is R.IDEMPOTENCY_CONFLICT
-    assert conflict.reason_codes == ("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST", "CONTRACT_CHANGED")
+    assert conflict.reason_codes == (
+        "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST",
+        "CONTRACT_CHANGED",
+    )
     assert h2.provider.call_count == 0
     assert table_counts(path) == before
 
 
 @pytest.mark.parametrize(
     ("changed", "code"),
-    [("business", "BUSINESS_POLICY_CHANGED"), ("dedup", "DEDUP_POLICY_CHANGED"), ("workflow", "WORKFLOW_POLICY_CHANGED")],
+    [
+        ("business", "BUSINESS_POLICY_CHANGED"),
+        ("dedup", "DEDUP_POLICY_CHANGED"),
+        ("workflow", "WORKFLOW_POLICY_CHANGED"),
+    ],
 )
 def test_per_018_the_same_key_under_a_different_policy_conflicts_after_a_reopen(
     tmp_path: Path, changed: str, code: str
@@ -365,8 +440,16 @@ def test_per_018_the_same_key_under_a_different_policy_conflicts_after_a_reopen(
     before = table_counts(path)
 
     kwargs = {
-        "business": {"business": BusinessValidationService(dataclasses.replace(DEFAULT_POLICY, version="business-policy-v2"))},
-        "dedup": {"dedup_policy": dataclasses.replace(DEFAULT_DEDUP_POLICY, version="dedup-policy-v2")},
+        "business": {
+            "business": BusinessValidationService(
+                dataclasses.replace(DEFAULT_POLICY, version="business-policy-v2")
+            )
+        },
+        "dedup": {
+            "dedup_policy": dataclasses.replace(
+                DEFAULT_DEDUP_POLICY, version="dedup-policy-v2"
+            )
+        },
         "workflow": {"workflow_policy": WorkflowPolicy(version="workflow-policy-v2")},
     }[changed]
     h2, stores2 = reopen(path, SwitchableProvider(), **kwargs)
@@ -375,13 +458,18 @@ def test_per_018_the_same_key_under_a_different_policy_conflicts_after_a_reopen(
     stores2.close()
 
     assert conflict.routing_outcome is R.IDEMPOTENCY_CONFLICT
-    assert conflict.reason_codes == ("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST", code)
+    assert conflict.reason_codes == (
+        "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST",
+        code,
+    )
     assert h2.provider.call_count == 0
     assert stored == original
     assert table_counts(path) == before
 
 
-def test_a_new_key_with_an_existing_invoice_identity_applies_the_duplicate_policy(tmp_path: Path) -> None:
+def test_a_new_key_with_an_existing_invoice_identity_applies_the_duplicate_policy(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="key-a")
@@ -395,9 +483,23 @@ def test_a_new_key_with_an_existing_invoice_identity_applies_the_duplicate_polic
     assert second.idempotency_outcome.value == "FIRST_EXECUTION"
     assert count(path, "invoice_records") == 1
     # Two separate key namespaces: the invoice-level key is derived from the workflow key.
-    keys = [r[0] for r in query(path, "SELECT idempotency_key FROM deduplication_executions ORDER BY rowid")]
-    assert len(keys) == 2 and len(set(keys)) == 2 and all(k.startswith("wf-") for k in keys)
-    assert [r[0] for r in query(path, "SELECT idempotency_key FROM workflow_executions ORDER BY rowid")] == ["key-a", "key-b"]
+    keys = [
+        r[0]
+        for r in query(
+            path, "SELECT idempotency_key FROM deduplication_executions ORDER BY rowid"
+        )
+    ]
+    assert (
+        len(keys) == 2
+        and len(set(keys)) == 2
+        and all(k.startswith("wf-") for k in keys)
+    )
+    assert [
+        r[0]
+        for r in query(
+            path, "SELECT idempotency_key FROM workflow_executions ORDER BY rowid"
+        )
+    ] == ["key-a", "key-b"]
 
 
 # ------------------------------------------------------------------ PER-019 to PER-023, PER-035
@@ -434,7 +536,10 @@ def test_per_019_to_022_and_035_a_failure_before_commit_leaves_no_row_and_a_retr
     assert result.reason_codes[: len(ROLLED_BACK[point])] == ROLLED_BACK[point]
     assert result.review_item_created is False
     # Nothing the run reports claims a registered invoice.
-    assert result.deduplication_report is None or result.deduplication_report.registered is False
+    assert (
+        result.deduplication_report is None
+        or result.deduplication_report.registered is False
+    )
     assert "FAILED_AFTER_REGISTRATION" not in result.reason_codes
     # Independent observation: no row in any table, from a separate connection.
     assert table_counts(path) == EMPTY_COUNTS
@@ -449,7 +554,9 @@ def test_per_019_to_022_and_035_a_failure_before_commit_leaves_no_row_and_a_retr
     integrity_is_clean(path)
 
 
-def test_per_022_a_failure_just_before_commit_is_reported_as_rolled_back_not_uncertain(tmp_path: Path) -> None:
+def test_per_022_a_failure_just_before_commit_is_reported_as_rolled_back_not_uncertain(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     faults = FaultInjector()
     faults.arm(BEFORE_COMMIT)
@@ -458,16 +565,23 @@ def test_per_022_a_failure_just_before_commit_is_reported_as_rolled_back_not_unc
         with pytest.raises(TransactionRolledBackError):
             with stores.boundary.transaction():
                 stores.session.execute(
-                    "INSERT INTO schema_migrations VALUES (99, 'probe', ?, 'now')", ("d" * 64,)
+                    "INSERT INTO schema_migrations VALUES (99, 'probe', ?, 'now')",
+                    ("d" * 64,),
                 )
         assert not stores.session.conn.in_transaction
     finally:
         stores.close()
     # The rolled-back probe (version 99) is absent; only the real migrations remain.
-    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations")] == [1, 2, 3]
+    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations")] == [
+        1,
+        2,
+        3,
+    ]
 
 
-def test_per_022_a_commit_refused_by_a_deferred_foreign_key_is_reported_as_rolled_back(tmp_path: Path) -> None:
+def test_per_022_a_commit_refused_by_a_deferred_foreign_key_is_reported_as_rolled_back(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     stores = open_stores(path)
     try:
@@ -496,20 +610,31 @@ def test_per_023_a_failure_after_commit_is_uncertain_the_rows_are_committed_and_
     assert result.routing_outcome is R.RETRYABLE_FAILURE
     assert result.reason_codes[0] == "COMMIT_OUTCOME_UNCERTAIN"
     assert result.retry_eligible is True
-    assert result.deduplication_report is None  # the response is not trusted to describe the rows
-    assert table_counts(path) == ONE_REVIEW_CASE  # but the transaction really did commit
+    assert (
+        result.deduplication_report is None
+    )  # the response is not trusted to describe the rows
+    assert (
+        table_counts(path) == ONE_REVIEW_CASE
+    )  # but the transaction really did commit
 
     retry = h.run(key="faulty")
     stores.close()
     assert retry.routing_outcome is R.IDEMPOTENT_REPLAY
     assert retry.idempotency_outcome.value == "REPLAYED"
     assert h.provider.call_count == calls_after_first  # the replay called no provider
-    assert table_counts(path) == ONE_REVIEW_CASE  # no second invoice, execution or review item
-    assert query(path, "SELECT routing_outcome FROM workflow_executions")[0][0] == "READY_FOR_HUMAN_REVIEW"
+    assert (
+        table_counts(path) == ONE_REVIEW_CASE
+    )  # no second invoice, execution or review item
+    assert (
+        query(path, "SELECT routing_outcome FROM workflow_executions")[0][0]
+        == "READY_FOR_HUMAN_REVIEW"
+    )
     integrity_is_clean(path)
 
 
-def test_per_023_the_uncertain_boundary_error_is_distinct_and_rows_are_committed(tmp_path: Path) -> None:
+def test_per_023_the_uncertain_boundary_error_is_distinct_and_rows_are_committed(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     faults = FaultInjector()
     faults.arm(AFTER_COMMIT)
@@ -518,14 +643,20 @@ def test_per_023_the_uncertain_boundary_error_is_distinct_and_rows_are_committed
         with pytest.raises(CommitOutcomeUncertainError):
             with stores.boundary.transaction():
                 stores.session.execute(
-                    "INSERT INTO schema_migrations VALUES (99, 'probe', ?, 'now')", ("d" * 64,)
+                    "INSERT INTO schema_migrations VALUES (99, 'probe', ?, 'now')",
+                    ("d" * 64,),
                 )
     finally:
         stores.close()
-    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 99]
+    assert [
+        r[0]
+        for r in query(path, "SELECT version FROM schema_migrations ORDER BY version")
+    ] == [1, 2, 3, 99]
 
 
-def test_per_035_every_fault_point_has_a_documented_outcome_class(tmp_path: Path) -> None:
+def test_per_035_every_fault_point_has_a_documented_outcome_class(
+    tmp_path: Path,
+) -> None:
     expected = {
         BEFORE_INVOICE_REGISTRATION: ("rolled back", EMPTY_COUNTS),
         AFTER_INVOICE_REGISTRATION: ("rolled back", EMPTY_COUNTS),
@@ -548,7 +679,9 @@ def test_per_035_every_fault_point_has_a_documented_outcome_class(tmp_path: Path
         assert table_counts(path) == counts, point
 
 
-def test_a_non_atomic_service_can_leave_a_registered_invoice_without_a_result(tmp_path: Path) -> None:
+def test_a_non_atomic_service_can_leave_a_registered_invoice_without_a_result(
+    tmp_path: Path,
+) -> None:
     """The reason the finalization boundary exists: without it, fault D strands a registration."""
 
     path = tmp_path / "awre.db"
@@ -559,7 +692,9 @@ def test_a_non_atomic_service_can_leave_a_registered_invoice_without_a_result(tm
     stores.close()
 
     assert result.routing_outcome is R.RETRYABLE_FAILURE
-    assert "FAILED_AFTER_REGISTRATION" in result.reason_codes  # the ADR-016 recovery path, reported honestly
+    assert (
+        "FAILED_AFTER_REGISTRATION" in result.reason_codes
+    )  # the ADR-016 recovery path, reported honestly
     counts = table_counts(path)
     assert counts["invoice_records"] == 1  # the registration committed on its own
     assert counts["workflow_executions"] == 0
@@ -569,7 +704,9 @@ def test_a_non_atomic_service_can_leave_a_registered_invoice_without_a_result(tm
 # ------------------------------------------------------------------ PER-027
 
 
-def test_per_027_a_closed_connection_is_an_explicit_failure_before_any_provider_call(tmp_path: Path) -> None:
+def test_per_027_a_closed_connection_is_an_explicit_failure_before_any_provider_call(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     stores.session.conn.close()  # the database becomes unusable underneath the service
@@ -584,7 +721,9 @@ def test_per_027_a_closed_connection_is_an_explicit_failure_before_any_provider_
     assert table_counts(path) == EMPTY_COUNTS
 
 
-def test_per_027_a_missing_table_rolls_back_the_registration_and_is_never_a_success(tmp_path: Path) -> None:
+def test_per_027_a_missing_table_rolls_back_the_registration_and_is_never_a_success(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     conn = sqlite3.connect(str(path), isolation_level=None)
@@ -605,7 +744,9 @@ def test_per_027_a_missing_table_rolls_back_the_registration_and_is_never_a_succ
 # ------------------------------------------------------------------ PER-030
 
 
-def test_per_030_the_service_without_a_boundary_is_the_unchanged_in_memory_service() -> None:
+def test_per_030_the_service_without_a_boundary_is_the_unchanged_in_memory_service() -> (
+    None
+):
     h = build_harness()
     assert h.service._finalization is None  # noqa: SLF001 - the documented default
     first = h.run(key="k1")
@@ -619,7 +760,9 @@ def test_per_030_the_service_without_a_boundary_is_the_unchanged_in_memory_servi
 # ------------------------------------------------------------------ PER-031
 
 
-def test_per_031_no_stored_row_or_document_carries_an_approval_or_payment_action(tmp_path: Path) -> None:
+def test_per_031_no_stored_row_or_document_carries_an_approval_or_payment_action(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="1")
@@ -630,31 +773,55 @@ def test_per_031_no_stored_row_or_document_carries_an_approval_or_payment_action
     stores.close()
 
     assert count(path, "workflow_executions") == 5
-    assert query(path, "SELECT COUNT(*) FROM workflow_executions WHERE financial_approval <> 0 OR payment_action <> 0")[0][0] == 0
-    assert query(path, "SELECT COUNT(*) FROM review_items WHERE financial_approval <> 0 OR payment_action <> 0 OR recommendation_only <> 1")[0][0] == 0
-    for table, column in (("workflow_executions", "result_json"), ("review_items", "item_json")):
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM workflow_executions WHERE financial_approval <> 0 OR payment_action <> 0",
+        )[0][0]
+        == 0
+    )
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM review_items WHERE financial_approval <> 0 OR payment_action <> 0 OR recommendation_only <> 1",
+        )[0][0]
+        == 0
+    )
+    for table, column in (
+        ("workflow_executions", "result_json"),
+        ("review_items", "item_json"),
+    ):
         for row in query(path, f"SELECT {column} FROM {table}"):  # noqa: S608 - fixed names
             document = json.loads(row[0])
             assert document["financial_approval"] is False
             assert document["payment_action"] is False
     for row in query(path, "SELECT report_json FROM deduplication_executions"):
         document = json.loads(row[0])
-        assert document["financial_approval"] is False and document["payment_action"] is False
-    stored = " ".join(r[0] for r in query(path, "SELECT result_json FROM workflow_executions")).lower()
+        assert (
+            document["financial_approval"] is False
+            and document["payment_action"] is False
+        )
+    stored = " ".join(
+        r[0] for r in query(path, "SELECT result_json FROM workflow_executions")
+    ).lower()
     assert '"financial_approval":true' not in stored
 
 
 # ------------------------------------------------------------------ PER-032
 
 
-def test_per_032_no_provider_call_happens_while_a_write_transaction_is_open(tmp_path: Path) -> None:
+def test_per_032_no_provider_call_happens_while_a_write_transaction_is_open(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     provider = SwitchableProvider()
     h, stores = build_persistent_harness(path, provider=provider)
     observed: list[tuple[bool, bool]] = []
 
     def observe(_kind: object) -> None:
-        observed.append((stores.session.in_write_transaction, stores.session.conn.in_transaction))
+        observed.append(
+            (stores.session.in_write_transaction, stores.session.conn.in_transaction)
+        )
 
     provider.before_call(observe)
     h.run(key="k1")
@@ -669,7 +836,9 @@ def test_per_032_no_provider_call_happens_while_a_write_transaction_is_open(tmp_
     stores.close()
 
 
-def test_per_032_the_write_transaction_is_not_open_during_ingestion_or_business_validation(tmp_path: Path) -> None:
+def test_per_032_the_write_transaction_is_not_open_during_ingestion_or_business_validation(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     states: list[bool] = []
@@ -689,11 +858,15 @@ def test_per_032_the_write_transaction_is_not_open_during_ingestion_or_business_
 # ------------------------------------------------------------------ PER-034 (single connection side)
 
 
-def test_per_034_lock_contention_beyond_the_busy_timeout_is_an_explicit_bounded_failure(tmp_path: Path) -> None:
+def test_per_034_lock_contention_beyond_the_busy_timeout_is_an_explicit_bounded_failure(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path, busy_timeout_ms=200)
     holder = sqlite3.connect(str(path), isolation_level=None)
-    holder.execute("BEGIN IMMEDIATE")  # another writer holds the lock for the whole test
+    holder.execute(
+        "BEGIN IMMEDIATE"
+    )  # another writer holds the lock for the whole test
     try:
         started = time.monotonic()
         result = h.run(key="blocked")
@@ -745,12 +918,16 @@ def _signature(result) -> tuple:  # noqa: ANN001
     )
 
 
-def test_per_037_the_in_memory_and_sqlite_backends_give_the_same_outcomes(tmp_path: Path) -> None:
+def test_per_037_the_in_memory_and_sqlite_backends_give_the_same_outcomes(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     memory = build_harness()
     durable, stores = build_persistent_harness(path)
     for key, kwargs in SCENARIO:
-        assert _signature(durable.run(key=key, **kwargs)) == _signature(memory.run(key=key, **kwargs)), (key, kwargs)
+        assert _signature(durable.run(key=key, **kwargs)) == _signature(
+            memory.run(key=key, **kwargs)
+        ), (key, kwargs)
     assert durable.registry_size() == memory.registry_size()
     assert durable.ledger.review_item_count() == memory.ledger.review_item_count()
     assert durable.ledger.entry_count() == memory.ledger.entry_count()
@@ -761,7 +938,9 @@ def test_per_037_the_in_memory_and_sqlite_backends_give_the_same_outcomes(tmp_pa
     assert count(path, "review_items") == memory.ledger.review_item_count()
 
 
-def test_per_036_integrity_and_foreign_key_checks_are_clean_after_a_mixed_workload(tmp_path: Path) -> None:
+def test_per_036_integrity_and_foreign_key_checks_are_clean_after_a_mixed_workload(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     for key, kwargs in SCENARIO:
@@ -776,11 +955,32 @@ def test_per_036_integrity_and_foreign_key_checks_are_clean_after_a_mixed_worklo
         stores2.close()
     integrity_is_clean(path)
     # Every foreign key points at a real row, checked with plain SQL.
-    assert query(path, "SELECT COUNT(*) FROM workflow_events e LEFT JOIN workflow_executions w ON w.workflow_execution_id = e.workflow_execution_id WHERE w.workflow_execution_id IS NULL")[0][0] == 0
-    assert query(path, "SELECT COUNT(*) FROM invoice_records r LEFT JOIN deduplication_executions d ON d.execution_id = r.registered_by_execution_id WHERE d.execution_id IS NULL")[0][0] == 0
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM workflow_events e LEFT JOIN workflow_executions w ON w.workflow_execution_id = e.workflow_execution_id WHERE w.workflow_execution_id IS NULL",
+        )[0][0]
+        == 0
+    )
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM invoice_records r LEFT JOIN deduplication_executions d ON d.execution_id = r.registered_by_execution_id WHERE d.execution_id IS NULL",
+        )[0][0]
+        == 0
+    )
     # One registered invoice per identity and one review item per review outcome.
-    assert query(path, "SELECT COUNT(*) FROM (SELECT identity_digest FROM invoice_records GROUP BY identity_digest HAVING COUNT(*) > 1)")[0][0] == 0
-    assert query(
-        path,
-        "SELECT COUNT(*) FROM workflow_executions WHERE (routing_outcome IN ('READY_FOR_HUMAN_REVIEW','SOURCE_VERIFICATION_REQUIRED','BUSINESS_EXCEPTION','DUPLICATE_CONFLICT')) <> (review_item_id IS NOT NULL)",
-    )[0][0] == 0
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM (SELECT identity_digest FROM invoice_records GROUP BY identity_digest HAVING COUNT(*) > 1)",
+        )[0][0]
+        == 0
+    )
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM workflow_executions WHERE (routing_outcome IN ('READY_FOR_HUMAN_REVIEW','SOURCE_VERIFICATION_REQUIRED','BUSINESS_EXCEPTION','DUPLICATE_CONFLICT')) <> (review_item_id IS NOT NULL)",
+        )[0][0]
+        == 0
+    )

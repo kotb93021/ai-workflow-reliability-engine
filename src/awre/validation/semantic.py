@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Protocol
 
 from awre.ingestion.loader import IngestionResult
 from awre.schemas.document import DocumentKind
-from awre.schemas.fields import ExtractedField, FieldPresence
+from awre.schemas.evidence import SourceEvidenceReference
+from awre.schemas.fields import FieldPresence
 from awre.validation.evidence import (
     LocationStatus,
     claimed_page_from_locator,
@@ -51,7 +53,9 @@ class LabeledValue:
     line_text: str
 
 
-def layout_is_supported(ingested: IngestionResult, kind: DocumentKind, rules: VerificationRules) -> bool:
+def layout_is_supported(
+    ingested: IngestionResult, kind: DocumentKind, rules: VerificationRules
+) -> bool:
     labels = {item.label for item in parse_labeled_values(ingested)}
     required_labels = {
         label
@@ -65,7 +69,9 @@ def parse_labeled_values(ingested: IngestionResult) -> list[LabeledValue]:
     found: list[LabeledValue] = []
     for page in ingested.pages:
         cursor = page.start_offset
-        for line_number, line in enumerate(page.text.splitlines(keepends=True), start=1):
+        for line_number, line in enumerate(
+            page.text.splitlines(keepends=True), start=1
+        ):
             raw_line = line.rstrip("\r\n")
             stripped = raw_line.strip()
             if ":" in stripped:
@@ -91,12 +97,27 @@ def parse_labeled_values(ingested: IngestionResult) -> list[LabeledValue]:
     return found
 
 
-def _values_for_labels(labeled: list[LabeledValue], labels: tuple[str, ...]) -> list[LabeledValue]:
+def _values_for_labels(
+    labeled: list[LabeledValue], labels: tuple[str, ...]
+) -> list[LabeledValue]:
     wanted = {label.lower() for label in labels}
     return [item for item in labeled if item.label.lower() in wanted]
 
 
-def _extracted_text(field: ExtractedField[object]) -> str | None:
+class VerifiableField(Protocol):
+    """A field whose presence and claimed value can be checked independently of its type."""
+
+    @property
+    def presence(self) -> FieldPresence: ...
+
+    @property
+    def value(self) -> object: ...
+
+    @property
+    def evidence(self) -> list[SourceEvidenceReference]: ...
+
+
+def _extracted_text(field: VerifiableField) -> str | None:
     if field.value is None:
         return None
     if isinstance(field.value, Decimal):
@@ -104,11 +125,17 @@ def _extracted_text(field: ExtractedField[object]) -> str | None:
     return str(field.value)
 
 
-def _candidate_quote(field: ExtractedField[object]) -> tuple[str | None, int | None, str | None]:
+def _candidate_quote(
+    field: VerifiableField,
+) -> tuple[str | None, int | None, str | None]:
     if not field.evidence:
         return None, None, None
     evidence = field.evidence[0]
-    return evidence.quote, claimed_page_from_locator(evidence.locator), evidence.document_id
+    return (
+        evidence.quote,
+        claimed_page_from_locator(evidence.locator),
+        evidence.document_id,
+    )
 
 
 def _span_from_label(item: LabeledValue) -> SourceSpan:
@@ -143,9 +170,13 @@ def _result(
         reason_code=reason_code,
         explanation=explanation,
         document_id=document_id,
-        page_number=page_number if page_number is not None else (located.page_number if located else None),
+        page_number=page_number
+        if page_number is not None
+        else (located.page_number if located else None),
         source_span=span if span is not None else (located.span if located else None),
-        original_quote=quote if quote is not None else (located.original_quote if located else None),
+        original_quote=quote
+        if quote is not None
+        else (located.original_quote if located else None),
         located_evidence=located,
         rule_id=rule_id,
     )
@@ -178,30 +209,66 @@ def _quote_supports_field(
     occurrence_label: LabeledValue | None,
 ) -> tuple[bool, str, str]:
     if occurrence_label is None:
-        return False, "WRONG_FIELD_EVIDENCE", "located quote is not attached to a documented field label"
+        return (
+            False,
+            "WRONG_FIELD_EVIDENCE",
+            "located quote is not attached to a documented field label",
+        )
     label = occurrence_label.label
     if field_name in AMOUNT_FIELD_NAMES:
-        if label in NON_TOTAL_AMOUNT_LABELS or label.lower() in {item.lower() for item in NON_TOTAL_AMOUNT_LABELS}:
-            reason = "SUBTOTAL_USED_AS_TOTAL" if label.lower() == "subtotal" else "WRONG_FIELD_EVIDENCE"
-            return False, reason, f"quote belongs to {label}, which is not the claimed total field"
+        if label in NON_TOTAL_AMOUNT_LABELS or label.lower() in {
+            item.lower() for item in NON_TOTAL_AMOUNT_LABELS
+        }:
+            reason = (
+                "SUBTOTAL_USED_AS_TOTAL"
+                if label.lower() == "subtotal"
+                else "WRONG_FIELD_EVIDENCE"
+            )
+            return (
+                False,
+                reason,
+                f"quote belongs to {label}, which is not the claimed total field",
+            )
         if label in CONFLICTING_TOTAL_LABELS:
-            return False, "WRONG_FIELD_EVIDENCE", "quote uses an undocumented total label"
+            return (
+                False,
+                "WRONG_FIELD_EVIDENCE",
+                "quote uses an undocumented total label",
+            )
     allowed = {item.lower() for item in labels}
     if label.lower() not in allowed:
-        return False, "WRONG_FIELD_EVIDENCE", "located quote supports a different source field"
-    return True, "EVIDENCE_SUPPORTS_FIELD", "located quote is attached to the claimed field label"
+        return (
+            False,
+            "WRONG_FIELD_EVIDENCE",
+            "located quote supports a different source field",
+        )
+    return (
+        True,
+        "EVIDENCE_SUPPORTS_FIELD",
+        "located quote is attached to the claimed field label",
+    )
 
 
 def _independent_source_observation(
     field_name: str,
     labeled: list[LabeledValue],
     labels: tuple[str, ...],
-) -> tuple[str | None, FieldVerificationStatus | None, str | None, str | None, LabeledValue | None]:
+) -> tuple[
+    str | None,
+    FieldVerificationStatus | None,
+    str | None,
+    str | None,
+    LabeledValue | None,
+]:
     matches = _values_for_labels(labeled, labels)
     if field_name in AMOUNT_FIELD_NAMES:
         conflicting = _values_for_labels(labeled, CONFLICTING_TOTAL_LABELS)
         combined = matches + [item for item in conflicting if item not in matches]
-        distinct = {collapse_whitespace(item.value) for item in combined if item.value not in {"", "[MISSING]"}}
+        distinct = {
+            collapse_whitespace(item.value)
+            for item in combined
+            if item.value not in {"", "[MISSING]"}
+        }
         if len(distinct) > 1:
             return (
                 None,
@@ -276,7 +343,7 @@ def verify_field(
     ingested: IngestionResult,
     kind: DocumentKind,
     field_name: str,
-    field: ExtractedField[object],
+    field: VerifiableField,
     labeled: list[LabeledValue],
     rules: VerificationRules,
     layout_supported: bool,
@@ -319,7 +386,9 @@ def verify_field(
 
     if field.presence is FieldPresence.MISSING or field.value is None:
         status = FieldVerificationStatus.MISSING
-        reason = "MISSING_REQUIRED_FIELD" if field_name != "currency" else "MISSING_CURRENCY"
+        reason = (
+            "MISSING_REQUIRED_FIELD" if field_name != "currency" else "MISSING_CURRENCY"
+        )
         explanation = "extracted required field is missing"
         if source_status is FieldVerificationStatus.MISSING:
             explanation = "required field is missing from the extraction and from the source labels"
@@ -407,8 +476,12 @@ def verify_field(
     if location.status is LocationStatus.AMBIGUOUS:
         contexts = []
         for occurrence in location.occurrences:
-            label = _label_for_occurrence(labeled, occurrence.start_offset, occurrence.end_offset)
-            contexts.append(None if label is None else (label.label, label.value, label.page_number))
+            label = _label_for_occurrence(
+                labeled, occurrence.start_offset, occurrence.end_offset
+            )
+            contexts.append(
+                None if label is None else (label.label, label.value, label.page_number)
+            )
         unique_contexts = {item for item in contexts}
         if len(unique_contexts) > 1 or any(item is None for item in unique_contexts):
             return _result(
@@ -453,7 +526,11 @@ def verify_field(
     )
     if not supports:
         contradicted = False
-        if field_name in AMOUNT_FIELD_NAMES and source_value is not None and extracted is not None:
+        if (
+            field_name in AMOUNT_FIELD_NAMES
+            and source_value is not None
+            and extracted is not None
+        ):
             source_money = parse_source_money(source_value)
             extracted_money = parse_source_money(extracted)
             if (
@@ -527,13 +604,17 @@ def verify_field(
                     rule_id=rule_id,
                     located=located,
                 )
-    elif collapse_whitespace(extracted or "") != collapse_whitespace(source_value or ""):
+    elif collapse_whitespace(extracted or "") != collapse_whitespace(
+        source_value or ""
+    ):
         return _result(
             field_name=field_name,
             extracted=extracted,
             source=source_value,
             status=FieldVerificationStatus.CONTRADICTED,
-            reason_code="VALUE_CONTRADICTED" if field_name != "currency" else "CURRENCY_CONTRADICTED",
+            reason_code="VALUE_CONTRADICTED"
+            if field_name != "currency"
+            else "CURRENCY_CONTRADICTED",
             explanation="independently observed source value differs from the extracted claim",
             document_id=document_id,
             rule_id=rule_id,
@@ -561,6 +642,8 @@ def source_values_for_kind(
     labeled = parse_labeled_values(ingested)
     observed: dict[str, str | None] = {}
     for field_name, labels in rules.field_labels(kind).items():
-        value, status, _, _, _ = _independent_source_observation(field_name, labeled, labels)
+        value, status, _, _, _ = _independent_source_observation(
+            field_name, labeled, labels
+        )
         observed[field_name] = None if status is not None else value
     return observed

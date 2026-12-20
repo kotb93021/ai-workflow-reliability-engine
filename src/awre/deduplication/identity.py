@@ -42,7 +42,9 @@ class DeduplicationPolicy:
 DEFAULT_DEDUP_POLICY = DeduplicationPolicy()
 
 
-def facts_from_verified_values(values: Mapping[str, str | Decimal]) -> VerifiedInvoiceFacts:
+def facts_from_verified_values(
+    values: Mapping[str, str | Decimal],
+) -> VerifiedInvoiceFacts:
     """Build typed facts from the gate's verified view. Missing values raise ``KeyError``.
 
     The caller must only pass values taken from a view that passed the gate.
@@ -74,7 +76,9 @@ def _amount_text(value: Decimal) -> str:
     return format(value, "f")
 
 
-def compare_facts(existing: VerifiedInvoiceFacts, candidate: VerifiedInvoiceFacts) -> list[FieldConflict]:
+def compare_facts(
+    existing: VerifiedInvoiceFacts, candidate: VerifiedInvoiceFacts
+) -> list[FieldConflict]:
     """Compare the non-identity values of two invoices that share a business identity.
 
     Amounts compare as exact ``Decimal`` values, so ``1250.00`` equals ``1250.0``
@@ -82,7 +86,9 @@ def compare_facts(existing: VerifiedInvoiceFacts, candidate: VerifiedInvoiceFact
     """
 
     conflicts: list[FieldConflict] = []
-    if normalize_reference(existing.contract_reference) != normalize_reference(candidate.contract_reference):
+    if normalize_reference(existing.contract_reference) != normalize_reference(
+        candidate.contract_reference
+    ):
         conflicts.append(
             FieldConflict(
                 field_name="contract_reference",

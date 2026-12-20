@@ -108,7 +108,9 @@ _ORDER = (
 
 #: Exact transition table. Each state may advance to the next state or go directly to ROUTED.
 ALLOWED_TRANSITIONS: dict[WorkflowState, frozenset[WorkflowState]] = {
-    WorkflowState.RECEIVED: frozenset({WorkflowState.INGESTION_COMPLETED, WorkflowState.ROUTED}),
+    WorkflowState.RECEIVED: frozenset(
+        {WorkflowState.INGESTION_COMPLETED, WorkflowState.ROUTED}
+    ),
     WorkflowState.INGESTION_COMPLETED: frozenset(
         {WorkflowState.EXTRACTION_COMPLETED, WorkflowState.ROUTED}
     ),
@@ -134,7 +136,9 @@ class InvalidTransitionError(Exception):
     def __init__(self, previous: WorkflowState, requested: WorkflowState) -> None:
         self.previous = previous
         self.requested = requested
-        super().__init__(f"transition {previous.value} -> {requested.value} is not permitted")
+        super().__init__(
+            f"transition {previous.value} -> {requested.value} is not permitted"
+        )
 
 
 def assert_transition(previous: WorkflowState, requested: WorkflowState) -> None:

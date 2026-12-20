@@ -12,11 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from tests.n8n_support import (
-    CONTRACT,
-    MATCHING,
-    OVERBILLED,
     REPO_ROOT,
     WORKFLOW_FILE,
     LiveAwre,
@@ -67,7 +63,9 @@ def _fresh(runtime: N8nRuntime) -> None:
 
 
 def _setup_owner(runtime: N8nRuntime) -> None:
-    response = httpx.post(f"{runtime.config.n8n_url}/rest/owner/setup", json=OWNER, timeout=30)
+    response = httpx.post(
+        f"{runtime.config.n8n_url}/rest/owner/setup", json=OWNER, timeout=30
+    )
     assert response.status_code == 200
 
 
@@ -83,7 +81,9 @@ def _changed_workflow(directory: Path, message: str) -> Path:
     return path
 
 
-def test_rel_001_to_007_owner_and_unrelated_workflow_survive_a_published_update(tmp_path: Path) -> None:
+def test_rel_001_to_007_owner_and_unrelated_workflow_survive_a_published_update(
+    tmp_path: Path,
+) -> None:
     runtime = N8nRuntime("rel-update", port=15710)
     _fresh(runtime)
     unrelated = tmp_path / "unrelated.json"
@@ -113,7 +113,9 @@ def test_rel_001_to_007_owner_and_unrelated_workflow_survive_a_published_update(
     try:
         runtime.start()
         _setup_owner(runtime)
-        imported = stack.run_n8n_cli(runtime.config, ["import:workflow", f"--input={unrelated}"])
+        imported = stack.run_n8n_cli(
+            runtime.config, ["import:workflow", f"--input={unrelated}"]
+        )
         assert imported.returncode == 0
         assert _owner_present(runtime.config)
         runtime.stop()
@@ -136,21 +138,31 @@ def test_rel_001_to_007_owner_and_unrelated_workflow_survive_a_published_update(
         runtime.stop()
         runtime.start()  # REL-007 unchanged restart
         assert _owner_present(runtime.config)
-        assert runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker
+        assert (
+            runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker
+        )
     finally:
         runtime.stop()
 
 
-def test_rel_005_a_failed_publication_keeps_the_previous_published_workflow(tmp_path: Path) -> None:
+def test_rel_005_a_failed_publication_keeps_the_previous_published_workflow(
+    tmp_path: Path,
+) -> None:
     runtime = N8nRuntime("rel-publish-fail", port=15722)
     _fresh(runtime)
     try:
         runtime.start()
         _setup_owner(runtime)
-        marker_before = runtime.config.workflow_marker.read_text(encoding="utf-8").strip()
+        marker_before = runtime.config.workflow_marker.read_text(
+            encoding="utf-8"
+        ).strip()
         runtime.stop()
         workflow = json.loads(WORKFLOW_FILE.read_text(encoding="utf-8"))
-        webhook = next(node for node in workflow["nodes"] if node["type"] == "n8n-nodes-base.webhook")
+        webhook = next(
+            node
+            for node in workflow["nodes"]
+            if node["type"] == "n8n-nodes-base.webhook"
+        )
         clone = json.loads(json.dumps(webhook))
         clone["id"] = "clone-webhook-rel-005"
         clone["name"] = "Clone Webhook"
@@ -161,7 +173,10 @@ def test_rel_005_a_failed_publication_keeps_the_previous_published_workflow(tmp_
         with pytest.raises(stack.StackError, match="publish:workflow failed"):
             stack.prepare_workflow(runtime.config, broken)
         assert _owner_present(runtime.config)
-        assert runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker_before
+        assert (
+            runtime.config.workflow_marker.read_text(encoding="utf-8").strip()
+            == marker_before
+        )
         runtime.start()
         with LiveAwre(tmp_path / "awre"):
             response = submit(runtime, "rel-005")
@@ -172,7 +187,9 @@ def test_rel_005_a_failed_publication_keeps_the_previous_published_workflow(tmp_
         runtime.stop()
 
 
-def test_rel_006_a_stale_marker_and_an_interrupted_update_are_retried_safely(tmp_path: Path) -> None:
+def test_rel_006_a_stale_marker_and_an_interrupted_update_are_retried_safely(
+    tmp_path: Path,
+) -> None:
     runtime = N8nRuntime("rel-retry", port=15724)
     _fresh(runtime)
     try:
@@ -188,7 +205,9 @@ def test_rel_006_a_stale_marker_and_an_interrupted_update_are_retried_safely(tmp
         runtime.config.update_flag.write_text(marker, encoding="utf-8")
         runtime.start()
         assert not runtime.config.update_flag.exists()
-        assert runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker
+        assert (
+            runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker
+        )
         assert _owner_present(runtime.config)
         with LiveAwre(tmp_path / "awre"):
             response = submit(runtime, "rel-006")
@@ -198,20 +217,27 @@ def test_rel_006_a_stale_marker_and_an_interrupted_update_are_retried_safely(tmp
         runtime.stop()
 
 
-def test_rel_004_to_006_a_failed_update_keeps_the_previous_state(tmp_path: Path) -> None:
+def test_rel_004_to_006_a_failed_update_keeps_the_previous_state(
+    tmp_path: Path,
+) -> None:
     runtime = N8nRuntime("rel-fail", port=15720)
     _fresh(runtime)
     try:
         runtime.start()
         _setup_owner(runtime)
-        marker_before = runtime.config.workflow_marker.read_text(encoding="utf-8").strip()
+        marker_before = runtime.config.workflow_marker.read_text(
+            encoding="utf-8"
+        ).strip()
         runtime.stop()
         broken = tmp_path / "broken.json"
         broken.write_text("{not-json", encoding="utf-8")
         with pytest.raises(stack.StackError):
             stack.prepare_workflow(runtime.config, broken)
         assert _owner_present(runtime.config)
-        assert runtime.config.workflow_marker.read_text(encoding="utf-8").strip() == marker_before
+        assert (
+            runtime.config.workflow_marker.read_text(encoding="utf-8").strip()
+            == marker_before
+        )
         runtime.start()
         with LiveAwre(tmp_path / "awre"):
             response = submit(runtime, "rel-004")
@@ -221,7 +247,9 @@ def test_rel_004_to_006_a_failed_update_keeps_the_previous_state(tmp_path: Path)
         runtime.stop()
 
 
-def test_rel_011_partial_startup_stops_only_the_process_that_start_created(tmp_path: Path) -> None:
+def test_rel_011_partial_startup_stops_only_the_process_that_start_created(
+    tmp_path: Path,
+) -> None:
     config = stack.StackConfig(
         state_root=tmp_path / "state",
         awre_database=tmp_path / "awre.db",
@@ -243,7 +271,9 @@ def test_rel_011_partial_startup_stops_only_the_process_that_start_created(tmp_p
         stack.stop_all(config)
 
 
-def test_rel_012_to_015_and_026_oversized_rejection_and_provenance(tmp_path: Path) -> None:
+def test_rel_012_to_015_and_026_oversized_rejection_and_provenance(
+    tmp_path: Path,
+) -> None:
     runtime = N8nRuntime("rel-size", port=15740)
     try:
         runtime.start()
@@ -252,15 +282,23 @@ def test_rel_012_to_015_and_026_oversized_rejection_and_provenance(tmp_path: Pat
             assert one.status_code == 413
             assert one.json()["rejection"]["code"] == "FILE_TOO_LARGE"
             assert one.json()["retry"] is None
-            oversized = submit(runtime, "rel-012", contract=b"c" * 1_500_000, invoice=b"i" * 1_500_000)
+            oversized = submit(
+                runtime, "rel-012", contract=b"c" * 1_500_000, invoice=b"i" * 1_500_000
+            )
             assert oversized.status_code == 413
             assert "BACKEND_UNAVAILABLE" not in oversized.text
             boundary = "RELFRAME"
+
             def part(name: str, filename: str, data: bytes) -> bytes:
                 return (
-                    f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
-                    "Content-Type: text/plain\r\n\r\n"
-                ).encode() + data + b"\r\n"
+                    (
+                        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+                        "Content-Type: text/plain\r\n\r\n"
+                    ).encode()
+                    + data
+                    + b"\r\n"
+                )
+
             framed = (
                 part("contract", "c" * 20000 + ".txt", b"a" * 1_048_576)
                 + part("invoice", "invoice.txt", b"b" * 1_048_576)
@@ -269,7 +307,10 @@ def test_rel_012_to_015_and_026_oversized_rejection_and_provenance(tmp_path: Pat
             framed_response = httpx.post(
                 runtime.webhook_url,
                 content=framed,
-                headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Idempotency-Key": "rel-012-frame"},
+                headers={
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    "Idempotency-Key": "rel-012-frame",
+                },
                 timeout=60,
             )
             assert framed_response.status_code == 413
@@ -287,15 +328,22 @@ def test_rel_012_to_015_and_026_oversized_rejection_and_provenance(tmp_path: Pat
                 assert body["automation_status"] == "REQUEST_REJECTED_AT_GATEWAY"
             else:
                 assert body["code"] == 413
-                assert body["message"] == "The submitted form data exceeds the allowed size."
+                assert (
+                    body["message"]
+                    == "The submitted form data exceeds the allowed size."
+                )
             assert live.provider.calls == 0
             counts = {
-                name: sqlite3.connect(f"file:{live.db.as_posix()}?mode=ro", uri=True).execute(
-                    f"SELECT COUNT(*) FROM {name}"
-                ).fetchone()[0]
+                name: sqlite3.connect(f"file:{live.db.as_posix()}?mode=ro", uri=True)
+                .execute(f"SELECT COUNT(*) FROM {name}")
+                .fetchone()[0]
                 for name in ("invoice_records", "workflow_executions", "review_items")
             }
-            assert counts == {"invoice_records": 0, "workflow_executions": 0, "review_items": 0}
+            assert counts == {
+                "invoice_records": 0,
+                "workflow_executions": 0,
+                "review_items": 0,
+            }
 
         down = submit(runtime, "rel-015")
         assert down.status_code == 503

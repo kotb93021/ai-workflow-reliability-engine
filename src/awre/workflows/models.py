@@ -26,7 +26,11 @@ from awre.business import (
     EvidenceReference,
     InputFinding,
 )
-from awre.deduplication import DeduplicationReport, DuplicateClassification, FieldConflict
+from awre.deduplication import (
+    DeduplicationReport,
+    DuplicateClassification,
+    FieldConflict,
+)
 from awre.schemas.types import NonEmptyStr, Sha256Hex
 from awre.workflows.decisions import ExceptionCategory
 from awre.workflows.provenance import DocumentExecutionProvenance
@@ -178,7 +182,9 @@ class ReviewItem(BaseModel):
     @model_validator(mode="after")
     def validate_review_item(self) -> ReviewItem:
         if self.routing_outcome not in REVIEW_ITEM_OUTCOMES:
-            raise ValueError("a review item exists only for outcomes that need a person")
+            raise ValueError(
+                "a review item exists only for outcomes that need a person"
+            )
         return self
 
 
@@ -221,8 +227,12 @@ class WorkflowResult(BaseModel):
     business_report: BusinessValidationReport | None = None
     deduplication_report: DeduplicationReport | None = None
 
-    contract_provenance: DocumentExecutionProvenance = Field(default_factory=DocumentExecutionProvenance.not_recorded)
-    invoice_provenance: DocumentExecutionProvenance = Field(default_factory=DocumentExecutionProvenance.not_recorded)
+    contract_provenance: DocumentExecutionProvenance = Field(
+        default_factory=DocumentExecutionProvenance.not_recorded
+    )
+    invoice_provenance: DocumentExecutionProvenance = Field(
+        default_factory=DocumentExecutionProvenance.not_recorded
+    )
 
     financial_approval: Literal[False] = False
     payment_action: Literal[False] = False
@@ -245,16 +255,27 @@ class WorkflowResult(BaseModel):
     @model_validator(mode="after")
     def validate_consistency(self) -> WorkflowResult:
         outcome = self.routing_outcome
-        business = None if self.business_report is None else self.business_report.outcome
-        dedup = None if self.deduplication_report is None else self.deduplication_report.classification
+        business = (
+            None if self.business_report is None else self.business_report.outcome
+        )
+        dedup = (
+            None
+            if self.deduplication_report is None
+            else self.deduplication_report.classification
+        )
         registered = self.invoice_registered_by_this_execution
 
         if self.final_state is not WorkflowState.ROUTED:
             raise ValueError("a workflow result is always in the ROUTED state")
         last = self.events[-1]
-        if last.stage is not WorkflowStage.ROUTING or last.next_state is not WorkflowState.ROUTED:
+        if (
+            last.stage is not WorkflowStage.ROUTING
+            or last.next_state is not WorkflowState.ROUTED
+        ):
             raise ValueError("the last event must be the routing event into ROUTED")
-        if [event.sequence for event in self.events] != list(range(1, len(self.events) + 1)):
+        if [event.sequence for event in self.events] != list(
+            range(1, len(self.events) + 1)
+        ):
             raise ValueError("event sequence numbers must be consecutive from 1")
 
         if outcome is RoutingOutcome.READY_FOR_HUMAN_REVIEW:
@@ -268,25 +289,36 @@ class WorkflowResult(BaseModel):
             if business is not BusinessOutcome.BUSINESS_EXCEPTION or (
                 dedup is not DuplicateClassification.NEW_INVOICE
             ):
-                raise ValueError("BUSINESS_EXCEPTION requires a business exception and a NEW_INVOICE")
+                raise ValueError(
+                    "BUSINESS_EXCEPTION requires a business exception and a NEW_INVOICE"
+                )
         elif outcome is RoutingOutcome.DUPLICATE_BLOCKED:
             if dedup not in {
                 DuplicateClassification.EXACT_FILE_DUPLICATE,
                 DuplicateClassification.BUSINESS_DUPLICATE,
             }:
-                raise ValueError("DUPLICATE_BLOCKED requires an exact-file or business duplicate")
+                raise ValueError(
+                    "DUPLICATE_BLOCKED requires an exact-file or business duplicate"
+                )
             if registered:
                 raise ValueError("a blocked duplicate cannot create an invoice record")
         elif outcome is RoutingOutcome.DUPLICATE_CONFLICT:
             if dedup is not DuplicateClassification.CONFLICTING_DUPLICATE:
-                raise ValueError("DUPLICATE_CONFLICT requires a conflicting duplicate classification")
+                raise ValueError(
+                    "DUPLICATE_CONFLICT requires a conflicting duplicate classification"
+                )
             if registered:
-                raise ValueError("a conflicting duplicate cannot create an invoice record")
+                raise ValueError(
+                    "a conflicting duplicate cannot create an invoice record"
+                )
         elif outcome is RoutingOutcome.SOURCE_VERIFICATION_REQUIRED:
             blocked_by_gate = self.deduplication_report is None and business in {
                 BusinessOutcome.SOURCE_VERIFICATION_REQUIRED
             }
-            if not (blocked_by_gate or dedup is DuplicateClassification.VERIFICATION_REQUIRED):
+            if not (
+                blocked_by_gate
+                or dedup is DuplicateClassification.VERIFICATION_REQUIRED
+            ):
                 raise ValueError(
                     "SOURCE_VERIFICATION_REQUIRED requires a blocked business gate or a "
                     "deduplication VERIFICATION_REQUIRED"
@@ -295,31 +327,51 @@ class WorkflowResult(BaseModel):
                 raise ValueError("an unverified invoice cannot be registered")
         elif outcome is RoutingOutcome.IDEMPOTENCY_CONFLICT:
             if registered:
-                raise ValueError("an idempotency conflict cannot create an invoice record")
+                raise ValueError(
+                    "an idempotency conflict cannot create an invoice record"
+                )
             if self.idempotency_outcome is not WorkflowIdempotencyOutcome.KEY_CONFLICT:
-                raise ValueError("IDEMPOTENCY_CONFLICT requires the KEY_CONFLICT idempotency outcome")
+                raise ValueError(
+                    "IDEMPOTENCY_CONFLICT requires the KEY_CONFLICT idempotency outcome"
+                )
         elif outcome is RoutingOutcome.IDEMPOTENT_REPLAY:
             if (
                 self.idempotency_outcome is not WorkflowIdempotencyOutcome.REPLAYED
                 or self.original_workflow_execution_id is None
                 or self.original_routing_outcome not in STORED_TERMINAL_OUTCOMES
             ):
-                raise ValueError("a replay must reference the original stored execution and outcome")
+                raise ValueError(
+                    "a replay must reference the original stored execution and outcome"
+                )
             if registered or self.review_item_created:
-                raise ValueError("a replay cannot create an invoice record or a review item")
+                raise ValueError(
+                    "a replay cannot create an invoice record or a review item"
+                )
 
         if self.retry_eligible != (outcome is RoutingOutcome.RETRYABLE_FAILURE):
             raise ValueError("retry eligibility is true exactly for RETRYABLE_FAILURE")
 
         stored = outcome in STORED_TERMINAL_OUTCOMES
-        if stored != (self.idempotency_outcome is WorkflowIdempotencyOutcome.FIRST_EXECUTION):
-            raise ValueError("FIRST_EXECUTION is the idempotency outcome of stored terminal results only")
-        if (stored or outcome is RoutingOutcome.IDEMPOTENT_REPLAY) and self.request_fingerprint is None:
-            raise ValueError("stored and replayed results require a request fingerprint")
+        if stored != (
+            self.idempotency_outcome is WorkflowIdempotencyOutcome.FIRST_EXECUTION
+        ):
+            raise ValueError(
+                "FIRST_EXECUTION is the idempotency outcome of stored terminal results only"
+            )
+        if (
+            stored or outcome is RoutingOutcome.IDEMPOTENT_REPLAY
+        ) and self.request_fingerprint is None:
+            raise ValueError(
+                "stored and replayed results require a request fingerprint"
+            )
 
         needs_review_item = outcome in REVIEW_ITEM_OUTCOMES
-        if needs_review_item != (self.review_item_created and self.review_item_id is not None):
-            raise ValueError("a review item is created exactly for outcomes that need a person")
+        if needs_review_item != (
+            self.review_item_created and self.review_item_id is not None
+        ):
+            raise ValueError(
+                "a review item is created exactly for outcomes that need a person"
+            )
         if not needs_review_item and outcome is not RoutingOutcome.IDEMPOTENT_REPLAY:
             if self.review_item_id is not None:
                 raise ValueError("this outcome must not reference a review item")

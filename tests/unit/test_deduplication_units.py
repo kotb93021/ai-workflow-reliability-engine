@@ -98,8 +98,9 @@ def test_dup_022_invoice_identifier_normalization_is_trim_and_whitespace_only(
     invoice_a: str, invoice_b: str, same: bool
 ) -> None:
     assert (
-        business_identity(_facts(invoice_id=invoice_a)) == business_identity(_facts(invoice_id=invoice_b)
-    )) is same
+        business_identity(_facts(invoice_id=invoice_a))
+        == business_identity(_facts(invoice_id=invoice_b))
+    ) is same
 
 
 def test_dup_022_amount_and_other_values_are_not_part_of_the_identity() -> None:
@@ -114,11 +115,18 @@ def test_dup_022_amount_and_other_values_are_not_part_of_the_identity() -> None:
 
 
 def test_dup_022_identity_digest_is_unambiguous_across_key_boundaries() -> None:
-    assert BusinessIdentity.from_keys("a|b", "c").digest != BusinessIdentity.from_keys("a", "b|c").digest
-    assert BusinessIdentity.from_keys("ab", "c").digest != BusinessIdentity.from_keys("a", "bc").digest
-    assert BusinessIdentity.from_keys("northwind", "INV-1").digest == BusinessIdentity.from_keys(
-        "northwind", "INV-1"
-    ).digest
+    assert (
+        BusinessIdentity.from_keys("a|b", "c").digest
+        != BusinessIdentity.from_keys("a", "b|c").digest
+    )
+    assert (
+        BusinessIdentity.from_keys("ab", "c").digest
+        != BusinessIdentity.from_keys("a", "bc").digest
+    )
+    assert (
+        BusinessIdentity.from_keys("northwind", "INV-1").digest
+        == BusinessIdentity.from_keys("northwind", "INV-1").digest
+    )
 
 
 def test_dup_026_identity_rejects_a_digest_that_does_not_match_its_keys() -> None:
@@ -133,22 +141,54 @@ def test_dup_026_identity_rejects_a_digest_that_does_not_match_its_keys() -> Non
     ("existing", "candidate", "expected"),
     [
         (_facts(), _facts(), []),
-        (_facts(total_amount=Decimal("1250.00")), _facts(total_amount=Decimal("1250.0")), []),
-        (_facts(total_amount=Decimal("1250.00")), _facts(total_amount=Decimal("1250.000")), []),
+        (
+            _facts(total_amount=Decimal("1250.00")),
+            _facts(total_amount=Decimal("1250.0")),
+            [],
+        ),
+        (
+            _facts(total_amount=Decimal("1250.00")),
+            _facts(total_amount=Decimal("1250.000")),
+            [],
+        ),
         (
             _facts(total_amount=Decimal("1250.00")),
             _facts(total_amount=Decimal("1250.01")),
             [("total_amount", "1250.00", "1250.01")],
         ),
         (_facts(), _facts(currency="EUR"), [("currency", "USD", "EUR")]),
-        (_facts(), _facts(invoice_date="2026-02-02"), [("invoice_date", "2026-02-01", "2026-02-02")]),
-        (_facts(), _facts(contract_reference="CTR-1002"), [("contract_reference", "CTR-1001", "CTR-1002")]),
-        (_facts(), _facts(contract_reference="  CTR-1001 "), []),  # reference normalization
-        (_facts(), _facts(contract_reference="ctr-1001"), [("contract_reference", "CTR-1001", "ctr-1001")]),
-        (_facts(), _facts(currency="usd"), [("currency", "USD", "usd")]),  # currency is exact
         (
             _facts(),
-            _facts(currency="EUR", total_amount=Decimal("1300.00"), invoice_date="2026-03-01"),
+            _facts(invoice_date="2026-02-02"),
+            [("invoice_date", "2026-02-01", "2026-02-02")],
+        ),
+        (
+            _facts(),
+            _facts(contract_reference="CTR-1002"),
+            [("contract_reference", "CTR-1001", "CTR-1002")],
+        ),
+        (
+            _facts(),
+            _facts(contract_reference="  CTR-1001 "),
+            [],
+        ),  # reference normalization
+        (
+            _facts(),
+            _facts(contract_reference="ctr-1001"),
+            [("contract_reference", "CTR-1001", "ctr-1001")],
+        ),
+        (
+            _facts(),
+            _facts(currency="usd"),
+            [("currency", "USD", "usd")],
+        ),  # currency is exact
+        (
+            _facts(),
+            _facts(
+                currency="EUR",
+                total_amount=Decimal("1300.00"),
+                invoice_date="2026-03-01",
+            ),
             [
                 ("currency", "USD", "EUR"),
                 ("total_amount", "1250.00", "1300.00"),
@@ -158,24 +198,36 @@ def test_dup_026_identity_rejects_a_digest_that_does_not_match_its_keys() -> Non
     ],
 )
 def test_dup_023_compare_facts_reports_every_difference_with_exact_values(
-    existing: VerifiedInvoiceFacts, candidate: VerifiedInvoiceFacts, expected: list[tuple[str, str, str]]
+    existing: VerifiedInvoiceFacts,
+    candidate: VerifiedInvoiceFacts,
+    expected: list[tuple[str, str, str]],
 ) -> None:
-    assert [(c.field_name, c.existing_value, c.candidate_value) for c in compare_facts(existing, candidate)] == expected
+    assert [
+        (c.field_name, c.existing_value, c.candidate_value)
+        for c in compare_facts(existing, candidate)
+    ] == expected
 
 
 # --- fingerprint (supports DUP-013, DUP-014) ----------------------------------------
 
 
 def test_fingerprint_matches_an_independently_written_canonical_form() -> None:
-    assert request_fingerprint(document_sha256=SHA_A) == independent_request_fingerprint(SHA_A)
-    assert request_fingerprint(document_sha256=SHA_B) == independent_request_fingerprint(SHA_B)
+    assert request_fingerprint(
+        document_sha256=SHA_A
+    ) == independent_request_fingerprint(SHA_A)
+    assert request_fingerprint(
+        document_sha256=SHA_B
+    ) == independent_request_fingerprint(SHA_B)
 
 
 def test_fingerprint_depends_on_the_document_hash_and_policy_version_only() -> None:
     base = request_fingerprint(document_sha256=SHA_A)
     assert request_fingerprint(document_sha256=SHA_A) == base
     assert request_fingerprint(document_sha256=SHA_B) != base
-    assert request_fingerprint(document_sha256=SHA_A, policy_version="dedup-policy-v2") != base
+    assert (
+        request_fingerprint(document_sha256=SHA_A, policy_version="dedup-policy-v2")
+        != base
+    )
     assert len(base) == 64 and base == base.lower()
 
 
@@ -206,7 +258,9 @@ _FINDING = InputFinding(
     reason_code="REQUIRED_FIELD_MISSING",
     explanation="missing",
 )
-_CONFLICT = FieldConflict(field_name="total_amount", existing_value="1.00", candidate_value="2.00")
+_CONFLICT = FieldConflict(
+    field_name="total_amount", existing_value="1.00", candidate_value="2.00"
+)
 
 
 def test_dup_026_valid_reports_of_every_classification_can_be_built() -> None:
@@ -251,7 +305,9 @@ def test_dup_026_valid_reports_of_every_classification_can_be_built() -> None:
         registered_record_id=None,
         registry_size_after=None,
     )
-    _report(idempotency_outcome=I.REPLAYED, original_execution_id="exec-0", registered=False)
+    _report(
+        idempotency_outcome=I.REPLAYED, original_execution_id="exec-0", registered=False
+    )
 
 
 _NOT_REGISTERED = {"registered": False, "registered_record_id": None}
@@ -260,13 +316,26 @@ _NOT_REGISTERED = {"registered": False, "registered_record_id": None}
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"classification": C.EXACT_FILE_DUPLICATE, "existing_record_id": "r"},  # registered=True on a duplicate
+        {
+            "classification": C.EXACT_FILE_DUPLICATE,
+            "existing_record_id": "r",
+        },  # registered=True on a duplicate
         {"registered": False},  # first-execution NEW_INVOICE must be registered
         {"registered_record_id": None},  # registered without a record id
-        {"idempotency_outcome": I.REPLAYED, "original_execution_id": "x"},  # a replay cannot mutate
-        {**_NOT_REGISTERED, "classification": C.EXACT_FILE_DUPLICATE},  # no existing record
+        {
+            "idempotency_outcome": I.REPLAYED,
+            "original_execution_id": "x",
+        },  # a replay cannot mutate
+        {
+            **_NOT_REGISTERED,
+            "classification": C.EXACT_FILE_DUPLICATE,
+        },  # no existing record
         {**_NOT_REGISTERED, "classification": C.BUSINESS_DUPLICATE},
-        {**_NOT_REGISTERED, "classification": C.CONFLICTING_DUPLICATE, "existing_record_id": "r"},  # no conflicts
+        {
+            **_NOT_REGISTERED,
+            "classification": C.CONFLICTING_DUPLICATE,
+            "existing_record_id": "r",
+        },  # no conflicts
         {
             **_NOT_REGISTERED,
             "classification": C.BUSINESS_DUPLICATE,
@@ -289,7 +358,11 @@ _NOT_REGISTERED = {"registered": False, "registered_record_id": None}
             "idempotency_outcome": I.NOT_RECORDED,
             "registry_size_after": 1,
         },
-        {**_NOT_REGISTERED, "classification": C.DEDUPLICATION_FAILED, "registry_size_after": None},
+        {
+            **_NOT_REGISTERED,
+            "classification": C.DEDUPLICATION_FAILED,
+            "registry_size_after": None,
+        },
         {
             **_NOT_REGISTERED,
             "classification": C.IDEMPOTENCY_CONFLICT,
@@ -301,7 +374,11 @@ _NOT_REGISTERED = {"registered": False, "registered_record_id": None}
             "classification": C.IDEMPOTENCY_CONFLICT,
             "idempotency_outcome": I.KEY_CONFLICT,
         },  # no original execution
-        {**_NOT_REGISTERED, "idempotency_outcome": I.KEY_CONFLICT, "original_execution_id": "x"},
+        {
+            **_NOT_REGISTERED,
+            "idempotency_outcome": I.KEY_CONFLICT,
+            "original_execution_id": "x",
+        },
         {**_NOT_REGISTERED, "idempotency_outcome": I.REPLAYED},  # no original execution
         {"reason_codes": ()},
         {"financial_approval": True},
@@ -311,7 +388,9 @@ _NOT_REGISTERED = {"registered": False, "registered_record_id": None}
         {"request_fingerprint": "not-a-hash"},
     ],
 )
-def test_dup_026_report_model_rejects_inconsistent_combinations(overrides: dict[str, object]) -> None:
+def test_dup_026_report_model_rejects_inconsistent_combinations(
+    overrides: dict[str, object],
+) -> None:
     _report()  # control: the default is valid
     with pytest.raises(ValidationError):
         _report(**overrides)
@@ -353,7 +432,9 @@ def _record(index: int = 1, **overrides: object) -> InvoiceRecord:
 
 
 def _stored(key: str = "key-1", fingerprint: str = SHA_A) -> StoredExecution:
-    return StoredExecution(idempotency_key=key, request_fingerprint=fingerprint, report=_report())
+    return StoredExecution(
+        idempotency_key=key, request_fingerprint=fingerprint, report=_report()
+    )
 
 
 def test_dup_027_clean_exit_commits_and_makes_records_visible() -> None:
@@ -361,7 +442,9 @@ def test_dup_027_clean_exit_commits_and_makes_records_visible() -> None:
     record = _record(1)
     with registry.transaction() as tx:
         tx.add_record(record)
-        assert tx.record_count() == 1  # staged writes are visible inside the transaction
+        assert (
+            tx.record_count() == 1
+        )  # staged writes are visible inside the transaction
         assert registry.__dict__["_by_identity"] == {}  # and not yet committed
     assert registry.record_count() == 1
     with registry.transaction() as tx:
@@ -371,7 +454,9 @@ def test_dup_027_clean_exit_commits_and_makes_records_visible() -> None:
         assert tx.find_record_by_content_hash("1" * 64) is None
 
 
-def test_dup_027_an_exception_rolls_back_every_staged_write_and_releases_the_lock() -> None:
+def test_dup_027_an_exception_rolls_back_every_staged_write_and_releases_the_lock() -> (
+    None
+):
     registry = InMemoryRegistry()
     with pytest.raises(ValueError, match="boom"):
         with registry.transaction() as tx:
@@ -392,7 +477,9 @@ def test_dup_027_an_exception_rolls_back_every_staged_write_and_releases_the_loc
     thread = threading.Thread(target=reopen)
     thread.start()
     thread.join(timeout=5)
-    assert opened == [True], "the registry lock was not released after the failed transaction"
+    assert opened == [True], (
+        "the registry lock was not released after the failed transaction"
+    )
 
 
 def test_dup_011_27_registry_never_overwrites_a_record() -> None:
@@ -402,9 +489,14 @@ def test_dup_011_27_registry_never_overwrites_a_record() -> None:
         tx.add_record(original)
 
     clashes = [
-        original.model_copy(update={"record_id": "other", "content_sha256": SHA_B}),  # same identity
         original.model_copy(
-            update={"record_id": "other", "identity": business_identity(_facts(invoice_id="INV-77"))}
+            update={"record_id": "other", "content_sha256": SHA_B}
+        ),  # same identity
+        original.model_copy(
+            update={
+                "record_id": "other",
+                "identity": business_identity(_facts(invoice_id="INV-77")),
+            }
         ),  # same content hash
         original,  # identical record
     ]
@@ -417,7 +509,9 @@ def test_dup_011_27_registry_never_overwrites_a_record() -> None:
             assert tx.find_record_by_identity(original.identity.digest) == original
 
 
-def test_dup_027_a_staged_record_blocks_a_second_staged_record_in_the_same_transaction() -> None:
+def test_dup_027_a_staged_record_blocks_a_second_staged_record_in_the_same_transaction() -> (
+    None
+):
     registry = InMemoryRegistry()
     with pytest.raises(RecordExistsError):
         with registry.transaction() as tx:
@@ -504,12 +598,18 @@ def _imports(path: Path) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module is not None and node.level == 0:
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module is not None
+            and node.level == 0
+        ):
             found.append(node.module)
     return found
 
 
-def test_dup_019_deduplication_package_has_no_provider_storage_network_or_logging_imports() -> None:
+def test_dup_019_deduplication_package_has_no_provider_storage_network_or_logging_imports() -> (
+    None
+):
     files = sorted((REPO_ROOT / "src" / "awre" / "deduplication").glob("*.py"))
     assert {path.name for path in files} >= {
         "__init__.py",
@@ -520,9 +620,13 @@ def test_dup_019_deduplication_package_has_no_provider_storage_network_or_loggin
     }
     for path in files:
         for module in _imports(path):
-            assert not module.startswith(FORBIDDEN_IMPORT_PREFIXES), f"{path.name} imports {module}"
+            assert not module.startswith(FORBIDDEN_IMPORT_PREFIXES), (
+                f"{path.name} imports {module}"
+            )
             if module.startswith("awre"):
-                assert module.startswith(ALLOWED_AWRE_PREFIXES), f"{path.name} imports {module}"
+                assert module.startswith(ALLOWED_AWRE_PREFIXES), (
+                    f"{path.name} imports {module}"
+                )
 
 
 def test_dup_019_the_package_contains_no_print_calls_so_nothing_is_logged() -> None:

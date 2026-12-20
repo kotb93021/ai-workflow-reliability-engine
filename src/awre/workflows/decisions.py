@@ -49,7 +49,9 @@ DISPOSITIONS: dict[ExceptionCategory, RetryDisposition] = {
     ExceptionCategory.PROVIDER_RATE_LIMIT: RetryDisposition(True, False),
     ExceptionCategory.PROVIDER_UNAVAILABLE: RetryDisposition(True, False),
     ExceptionCategory.INVALID_PROVIDER_RESPONSE: RetryDisposition(False, True),
-    ExceptionCategory.UNSUPPORTED_OR_CONTRADICTED_EXTRACTION: RetryDisposition(False, True),
+    ExceptionCategory.UNSUPPORTED_OR_CONTRADICTED_EXTRACTION: RetryDisposition(
+        False, True
+    ),
     ExceptionCategory.MISSING_INFORMATION: RetryDisposition(False, True),
     ExceptionCategory.AMBIGUOUS_EVIDENCE: RetryDisposition(False, True),
     ExceptionCategory.BUSINESS_RULE_VIOLATION: RetryDisposition(False, True),
@@ -102,7 +104,9 @@ def category_for_provider_failure(provider_category: str | None) -> ExceptionCat
     )
 
 
-def disposition_for(category: ExceptionCategory, reason_code: str | None = None) -> RetryDisposition:
+def disposition_for(
+    category: ExceptionCategory, reason_code: str | None = None
+) -> RetryDisposition:
     """Return the retry disposition for a category and, for internal failures, a reason code."""
 
     if (

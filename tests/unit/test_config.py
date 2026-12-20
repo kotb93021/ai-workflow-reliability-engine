@@ -38,7 +38,9 @@ def _write(tmp_path: Path, content: str | bytes) -> Path:
     return path
 
 
-def test_settings_repr_does_not_include_secret_value(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_repr_does_not_include_secret_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", PLACEHOLDER_KEY)
     monkeypatch.setenv("OPENAI_MODEL", "example-model")
     settings = load_settings()
@@ -49,7 +51,9 @@ def test_settings_repr_does_not_include_secret_value(monkeypatch: pytest.MonkeyP
     assert settings.openai_model == "example-model"
 
 
-def test_blank_environment_values_are_treated_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_blank_environment_values_are_treated_as_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "  ")
     settings = load_settings()
     assert settings.openai_api_key is None
@@ -57,7 +61,9 @@ def test_blank_environment_values_are_treated_as_unset(monkeypatch: pytest.Monke
     assert "openai_api_key=unset" in repr(settings)
 
 
-def test_gemini_key_is_redacted_and_live_mode_defaults_off(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gemini_key_is_redacted_and_live_mode_defaults_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", PLACEHOLDER_KEY)
     settings = load_settings()
     rendered = repr(settings)
@@ -112,13 +118,17 @@ def test_cfg_003_bom_and_crlf_are_accepted(tmp_path: Path) -> None:
     assert settings.gemini_timeout_seconds == 30
 
 
-def test_cfg_003_key_pasted_with_crlf_has_no_trailing_carriage_return(tmp_path: Path) -> None:
+def test_cfg_003_key_pasted_with_crlf_has_no_trailing_carriage_return(
+    tmp_path: Path,
+) -> None:
     raw = b"GEMINI_API_KEY=" + PLACEHOLDER_KEY.encode() + b"\r\nAWRE_PROVIDER=mock\r\n"
     settings = load_settings(env_file=_write(tmp_path, raw))
     assert settings.gemini_api_key == PLACEHOLDER_KEY
 
 
-def test_cfg_004_malformed_line_reports_line_number_without_value(tmp_path: Path) -> None:
+def test_cfg_004_malformed_line_reports_line_number_without_value(
+    tmp_path: Path,
+) -> None:
     secret_like = "this-must-not-appear-in-errors"
     path = _write(tmp_path, f"AWRE_PROVIDER=mock\nGEMINI_API_KEY {secret_like}\n")
     with pytest.raises(ConfigError) as excinfo:
@@ -144,7 +154,9 @@ def test_cfg_005_unterminated_quote_is_rejected_without_value(tmp_path: Path) ->
 
 
 def test_cfg_006_duplicate_key_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path, "GEMINI_API_KEY=\nGEMINI_MODEL=m\nGEMINI_API_KEY=second-value\n")
+    path = _write(
+        tmp_path, "GEMINI_API_KEY=\nGEMINI_MODEL=m\nGEMINI_API_KEY=second-value\n"
+    )
     with pytest.raises(ConfigError) as excinfo:
         load_settings(env_file=path)
     message = str(excinfo.value)
@@ -189,7 +201,9 @@ def test_cfg_008_process_environment_overrides_dotenv(
 def test_cfg_009_blank_process_environment_falls_back_to_dotenv(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = _write(tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=from-file\n")
+    path = _write(
+        tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=from-file\n"
+    )
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GEMINI_MODEL", "   ")
     settings = load_settings(env_file=path)
@@ -198,7 +212,9 @@ def test_cfg_009_blank_process_environment_falls_back_to_dotenv(
 
 
 def test_cfg_010_loading_does_not_mutate_process_environment(tmp_path: Path) -> None:
-    path = _write(tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=from-file\n")
+    path = _write(
+        tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=from-file\n"
+    )
     before = dict(os.environ)
     load_settings(env_file=path)
     assert dict(os.environ) == before
@@ -223,7 +239,9 @@ def test_cfg_011_default_location_is_project_root_dotenv(
 
 
 def test_cfg_012_key_from_dotenv_is_redacted_in_repr(tmp_path: Path) -> None:
-    settings = load_settings(env_file=_write(tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\n"))
+    settings = load_settings(
+        env_file=_write(tmp_path, f"GEMINI_API_KEY={PLACEHOLDER_KEY}\n")
+    )
     assert settings.gemini_api_key_present is True
     assert PLACEHOLDER_KEY not in repr(settings)
     assert PLACEHOLDER_KEY not in str(settings)
@@ -241,14 +259,18 @@ def test_cfg_013_build_provider_honours_dotenv_and_defaults_to_mock(
 def test_cfg_013_dotenv_alone_cannot_start_a_live_provider_without_opt_in(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    content = f"AWRE_PROVIDER=gemini\nGEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=m\n"
+    content = (
+        f"AWRE_PROVIDER=gemini\nGEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=m\n"
+    )
     monkeypatch.setenv("AWRE_ENV_FILE", str(_write(tmp_path, content)))
     settings = load_settings()
     assert settings.provider == "gemini"
     assert settings.enable_live_llm is False
 
 
-def test_cfg_016_invalid_typed_values_in_dotenv_are_explicit_errors(tmp_path: Path) -> None:
+def test_cfg_016_invalid_typed_values_in_dotenv_are_explicit_errors(
+    tmp_path: Path,
+) -> None:
     with pytest.raises(ValueError, match="GEMINI_TIMEOUT_SECONDS"):
         load_settings(env_file=_write(tmp_path, "GEMINI_TIMEOUT_SECONDS=abc\n"))
     with pytest.raises(ValueError, match="GEMINI_TIMEOUT_SECONDS"):
@@ -276,7 +298,9 @@ def _load_smoke_module() -> ModuleType:
 def test_cfg_014_smoke_test_refuses_without_live_flag(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    content = f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=m\nAWRE_ENABLE_LIVE_LLM=true\n"
+    content = (
+        f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=m\nAWRE_ENABLE_LIVE_LLM=true\n"
+    )
     monkeypatch.setenv("AWRE_ENV_FILE", str(_write(tmp_path, content)))
     smoke = _load_smoke_module()
     assert smoke.main([]) == 2
@@ -362,9 +386,7 @@ def test_cfg_017_smoke_test_prints_all_six_invoice_values_offline(
     # Offline: the live provider class is replaced by the deterministic mock.
     # Expected lines are written literally, not derived from the script.
     content = (
-        f"GEMINI_API_KEY={PLACEHOLDER_KEY}\n"
-        "GEMINI_MODEL=m\n"
-        "AWRE_ENABLE_LIVE_LLM=true\n"
+        f"GEMINI_API_KEY={PLACEHOLDER_KEY}\nGEMINI_MODEL=m\nAWRE_ENABLE_LIVE_LLM=true\n"
     )
     monkeypatch.setenv("AWRE_ENV_FILE", str(_write(tmp_path, content)))
     smoke = _load_smoke_module()

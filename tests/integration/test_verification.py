@@ -130,8 +130,12 @@ def _field(report, name: str):
 def _payload_from_expected(expected: dict, **field_overrides) -> str:
     fields = expected["fields"]
     payload = {
-        "invoice_id": _field_json(fields["invoice_id"], f"Invoice ID: {fields['invoice_id']}"),
-        "vendor_name": _field_json(fields["vendor_name"], f"Vendor: {fields['vendor_name']}"),
+        "invoice_id": _field_json(
+            fields["invoice_id"], f"Invoice ID: {fields['invoice_id']}"
+        ),
+        "vendor_name": _field_json(
+            fields["vendor_name"], f"Vendor: {fields['vendor_name']}"
+        ),
         "invoice_date": _field_json(
             fields["invoice_date"], f"Invoice Date: {fields['invoice_date']}"
         ),
@@ -162,7 +166,10 @@ def test_ver_001_correct_invoice_verified() -> None:
     assert outcome.result.status.state is ProcessingState.SUCCEEDED
     assert report.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     assert _field(report, "total_amount").status is FieldVerificationStatus.VERIFIED
-    assert _field(report, "total_amount").observed_source_value == expected["fields"]["total_amount"]
+    assert (
+        _field(report, "total_amount").observed_source_value
+        == expected["fields"]["total_amount"]
+    )
     assert report.financial_approval is False
 
 
@@ -172,7 +179,10 @@ def test_ver_002_correct_contract_verified() -> None:
     outcome = _extract(ingested, MockExtractionProvider("success_contract"))
     report = _verify(ingested, outcome)
     assert report.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
-    assert _field(report, "total_value").observed_source_value == expected["fields"]["total_value"]
+    assert (
+        _field(report, "total_value").observed_source_value
+        == expected["fields"]["total_value"]
+    )
     assert _field(report, "contract_id").status is FieldVerificationStatus.VERIFIED
 
 
@@ -200,7 +210,10 @@ def test_ver_004_fabricated_evidence_not_verified() -> None:
     assert expected["fabricated_quote"] not in ingested.extracted_text
     assert total.status is FieldVerificationStatus.EVIDENCE_NOT_FOUND
     assert total.located_evidence is None
-    assert report.outcome is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+    assert (
+        report.outcome
+        is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+    )
 
 
 def test_ver_005_real_quote_supporting_wrong_field_rejected() -> None:
@@ -208,7 +221,9 @@ def test_ver_005_real_quote_supporting_wrong_field_rejected() -> None:
     ingested = _ingest(expected["source_path"], DocumentKind.INVOICE)
     payload = _payload_from_expected(
         expected,
-        total_amount=_field_json(expected["fields"]["total_amount"], expected["subtotal_quote"]),
+        total_amount=_field_json(
+            expected["fields"]["total_amount"], expected["subtotal_quote"]
+        ),
     )
     outcome = _extract(ingested, StaticProvider(payload))
     report = _verify(ingested, outcome)
@@ -227,7 +242,9 @@ def test_ver_006_subtotal_confused_with_total_detected() -> None:
     ingested = _ingest(expected["source_path"], DocumentKind.INVOICE)
     payload = _payload_from_expected(
         expected,
-        total_amount=_field_json(expected["fields"]["subtotal"], expected["subtotal_quote"]),
+        total_amount=_field_json(
+            expected["fields"]["subtotal"], expected["subtotal_quote"]
+        ),
     )
     outcome = _extract(ingested, StaticProvider(payload))
     report = _verify(ingested, outcome)
@@ -269,7 +286,9 @@ def test_ver_008_missing_required_field_requires_review() -> None:
 
 def test_ver_009_evidence_from_another_document_rejected() -> None:
     first = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
-    second = _ingest("samples/invoices/amount-discrepancy-invoice-001.txt", DocumentKind.INVOICE)
+    second = _ingest(
+        "samples/invoices/amount-discrepancy-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = _extract(first, MockExtractionProvider("success_invoice"))
     report = VerificationService().verify(
         second,
@@ -282,9 +301,13 @@ def test_ver_009_evidence_from_another_document_rejected() -> None:
 
 
 def test_ver_010_mismatched_document_hash_rejected() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = _extract(ingested, MockExtractionProvider("success_invoice"))
-    other = _ingest("samples/invoices/amount-discrepancy-invoice-001.txt", DocumentKind.INVOICE)
+    other = _ingest(
+        "samples/invoices/amount-discrepancy-invoice-001.txt", DocumentKind.INVOICE
+    )
     mutated_document = outcome.result.document.model_copy(
         update={"content_sha256": other.metadata.content_sha256}
     )
@@ -391,7 +414,9 @@ def test_ver_016_supported_monetary_formatting_verified() -> None:
     total = _field(report, "total_amount")
     assert expected["fields"]["source_total_text"] in ingested.extracted_text
     assert total.status is FieldVerificationStatus.VERIFIED
-    assert Decimal(total.observed_source_value) == Decimal(expected["fields"]["total_amount"])
+    assert Decimal(total.observed_source_value) == Decimal(
+        expected["fields"]["total_amount"]
+    )
     assert report.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
 
 
@@ -407,7 +432,10 @@ def test_ver_017_ambiguous_monetary_formatting_not_certified() -> None:
     total = _field(report, "total_amount")
     assert total.status is FieldVerificationStatus.AMBIGUOUS
     assert total.reason_code == "AMBIGUOUS_MONEY_FORMAT"
-    assert report.outcome is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+    assert (
+        report.outcome
+        is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+    )
 
 
 def test_ver_018_numeric_substring_mismatch_detected() -> None:
@@ -422,7 +450,9 @@ def test_ver_018_numeric_substring_mismatch_detected() -> None:
     outcome = _extract(ingested, StaticProvider(payload))
     report = _verify(ingested, outcome)
     total = _field(report, "total_amount")
-    assert total.original_extracted_value == expected["fields"]["claimed_incorrect_amount"]
+    assert (
+        total.original_extracted_value == expected["fields"]["claimed_incorrect_amount"]
+    )
     assert total.observed_source_value == expected["fields"]["total_amount"]
     assert total.status is FieldVerificationStatus.CONTRADICTED
     assert total.reason_code == "NUMERIC_SUBSTRING_INSUFFICIENT"
@@ -436,7 +466,8 @@ def test_ver_019_unsupported_layout_is_unverifiable() -> None:
     outcome = _extract(ingested, StaticProvider(payload))
     report = _verify(ingested, outcome)
     assert all(
-        item.status is FieldVerificationStatus.UNVERIFIABLE for item in report.field_results
+        item.status is FieldVerificationStatus.UNVERIFIABLE
+        for item in report.field_results
     )
     assert report.outcome is DocumentVerificationOutcome.REVIEW_REQUIRED
 
@@ -480,17 +511,23 @@ def test_ver_022_original_ai_claim_unchanged_after_contradiction() -> None:
     report = _verify(ingested, outcome)
     assert original == Decimal(expected["incorrect_extracted_amount"])
     assert outcome.result.invoice.total_amount.value == original
-    assert _field(report, "total_amount").original_extracted_value == expected[
-        "incorrect_extracted_amount"
-    ]
-    assert _field(report, "total_amount").observed_source_value == expected["fields"]["total_amount"]
+    assert (
+        _field(report, "total_amount").original_extracted_value
+        == expected["incorrect_extracted_amount"]
+    )
+    assert (
+        _field(report, "total_amount").observed_source_value
+        == expected["fields"]["total_amount"]
+    )
     assert outcome.result.invoice.total_amount.value != Decimal(
         _field(report, "total_amount").observed_source_value
     )
 
 
 def test_ver_023_provider_failure_cannot_yield_verified_document() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = _extract(ingested, MockExtractionProvider("timeout"))
     report = _verify(ingested, outcome)
     assert outcome.result.status.state is ProcessingState.FAILED
@@ -520,10 +557,14 @@ def test_ver_025_verification_is_provider_independent() -> None:
     static_report = _verify(ingested, static_outcome)
     assert recording.requests
     assert mock_report.outcome is static_report.outcome
-    assert mock_report.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
-    assert _field(mock_report, "total_amount").observed_source_value == _field(
-        static_report, "total_amount"
-    ).observed_source_value
+    assert (
+        mock_report.outcome
+        is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+    )
+    assert (
+        _field(mock_report, "total_amount").observed_source_value
+        == _field(static_report, "total_amount").observed_source_value
+    )
 
 
 def test_ver_026_no_financial_approval_or_payment_action() -> None:
@@ -566,7 +607,10 @@ def test_ver_fixture_a_labeled_total_verified() -> None:
     ingested = _ingest(expected["source_path"], DocumentKind.INVOICE)
     outcome = _extract(ingested, StaticProvider(_payload_from_expected(expected)))
     report = _verify(ingested, outcome)
-    assert _field(report, "total_amount").observed_source_value == expected["fields"]["total_amount"]
+    assert (
+        _field(report, "total_amount").observed_source_value
+        == expected["fields"]["total_amount"]
+    )
     assert report.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
 
 
@@ -594,7 +638,9 @@ def test_ver_model_offsets_are_ignored() -> None:
     mutated_total = outcome.result.invoice.total_amount.model_copy(
         update={"evidence": [evidence]}
     )
-    mutated_invoice = outcome.result.invoice.model_copy(update={"total_amount": mutated_total})
+    mutated_invoice = outcome.result.invoice.model_copy(
+        update={"total_amount": mutated_total}
+    )
     mutated = outcome.result.model_copy(update={"invoice": mutated_invoice})
     report = VerificationService().verify(
         ingested,
@@ -605,7 +651,11 @@ def test_ver_model_offsets_are_ignored() -> None:
     start = ingested.extracted_text.index(expected["total_quote"])
     assert total.source_span is not None
     assert total.source_span.start_offset == start
-    assert total.source_span.start_offset != 0 or expected["total_quote"] == ingested.extracted_text[: len(expected["total_quote"])]
+    assert (
+        total.source_span.start_offset != 0
+        or expected["total_quote"]
+        == ingested.extracted_text[: len(expected["total_quote"])]
+    )
 
 
 def test_ver_028_uncertain_extracted_field_cannot_fully_verify() -> None:

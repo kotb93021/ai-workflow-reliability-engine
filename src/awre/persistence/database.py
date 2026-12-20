@@ -29,7 +29,11 @@ from awre.persistence.errors import (
     PersistenceError,
     StoredDataError,
 )
-from awre.persistence.migrations import LATEST_SCHEMA_VERSION, apply_migrations, read_schema_version
+from awre.persistence.migrations import (
+    LATEST_SCHEMA_VERSION,
+    apply_migrations,
+    read_schema_version,
+)
 
 DEFAULT_BUSY_TIMEOUT_MS = 5000
 
@@ -41,7 +45,9 @@ def translate_sqlite_error(error: sqlite3.Error) -> PersistenceError:
     lowered = message.lower()
     if isinstance(error, sqlite3.IntegrityError):
         return IntegrityViolationError(message)
-    if isinstance(error, sqlite3.OperationalError) and ("locked" in lowered or "busy" in lowered):
+    if isinstance(error, sqlite3.OperationalError) and (
+        "locked" in lowered or "busy" in lowered
+    ):
         return DatabaseBusyError(message)
     if isinstance(error, sqlite3.DatabaseError) and (
         "malformed" in lowered or "not a database" in lowered or "corrupt" in lowered
@@ -51,7 +57,9 @@ def translate_sqlite_error(error: sqlite3.Error) -> PersistenceError:
 
 
 def is_unique_violation(error: BaseException) -> bool:
-    return isinstance(error, sqlite3.IntegrityError) and str(error).startswith("UNIQUE constraint failed")
+    return isinstance(error, sqlite3.IntegrityError) and str(error).startswith(
+        "UNIQUE constraint failed"
+    )
 
 
 @dataclass(frozen=True)
@@ -67,10 +75,14 @@ class IntegrityReport:
 class Database:
     """A SQLite file and the rules for opening connections to it."""
 
-    def __init__(self, path: str | Path, *, busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS) -> None:
+    def __init__(
+        self, path: str | Path, *, busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS
+    ) -> None:
         text = str(path)
         if text in {"", ":memory:"} or text.startswith("file:"):
-            raise ValueError("a file path is required; shared in-memory databases are not supported")
+            raise ValueError(
+                "a file path is required; shared in-memory databases are not supported"
+            )
         if busy_timeout_ms < 0:
             raise ValueError("busy_timeout_ms cannot be negative")
         self.path = Path(path)
@@ -91,7 +103,9 @@ class Database:
             conn.execute("PRAGMA foreign_keys = ON")
             if conn.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
                 conn.close()
-                raise DatabaseOperationError("SQLite did not enable foreign key enforcement")
+                raise DatabaseOperationError(
+                    "SQLite did not enable foreign key enforcement"
+                )
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA synchronous = FULL")
         except sqlite3.Error as error:
@@ -121,7 +135,9 @@ class Database:
 
         conn = self.connect()
         try:
-            integrity = tuple(row[0] for row in conn.execute("PRAGMA integrity_check").fetchall())
+            integrity = tuple(
+                row[0] for row in conn.execute("PRAGMA integrity_check").fetchall()
+            )
             violations = len(conn.execute("PRAGMA foreign_key_check").fetchall())
             return IntegrityReport(integrity, violations)
         except sqlite3.Error as error:

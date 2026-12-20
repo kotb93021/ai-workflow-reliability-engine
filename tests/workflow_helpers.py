@@ -45,7 +45,9 @@ CURRENCY_MISMATCH = "currency-mismatch-invoice-001"
 VENDOR_MISMATCH = "vendor-mismatch-invoice-001"
 REFERENCE_MISMATCH = "contract-reference-mismatch-invoice-001"
 MISSING_REQUIRED = "missing-required-invoice-001"
-OTHER_INVOICE = "amount-discrepancy-invoice-001"  # INV-2002, genuine overbilling of 150.00
+OTHER_INVOICE = (
+    "amount-discrepancy-invoice-001"  # INV-2002, genuine overbilling of 150.00
+)
 
 KEYS = {DocumentKind.CONTRACT: "contract", DocumentKind.INVOICE: "invoice"}
 
@@ -77,7 +79,9 @@ class SwitchableProvider:
         with self._lock:
             return len(self.calls)
 
-    def use(self, kind: DocumentKind, fixture_id: str, ai: dict[str, Any] | None = None) -> None:
+    def use(
+        self, kind: DocumentKind, fixture_id: str, ai: dict[str, Any] | None = None
+    ) -> None:
         fixture = document_fixture(fixture_id)
         spec = {} if ai is None else ai
         payload = build_mock_payload(
@@ -134,7 +138,9 @@ class FaultyLedger(WorkflowLedger):
             raise LedgerError("injected ledger read failure")
         return self.inner.get(idempotency_key)
 
-    def commit(self, entry: LedgerEntry, review_item: ReviewItem | None) -> CommitOutcome:
+    def commit(
+        self, entry: LedgerEntry, review_item: ReviewItem | None
+    ) -> CommitOutcome:
         self.commit_attempts += 1
         if self.fail_commit:
             raise LedgerError("injected ledger write failure")
@@ -229,6 +235,9 @@ def build_harness(
 
 def stage_status(result: WorkflowResult, stage: str, subject: str | None = None) -> str:
     for item in result.stage_results:
-        if item.stage.value == stage and (None if item.subject is None else item.subject.value) == subject:
+        if (
+            item.stage.value == stage
+            and (None if item.subject is None else item.subject.value) == subject
+        ):
             return item.status.value
     raise AssertionError(f"no stage result for {stage}/{subject}")

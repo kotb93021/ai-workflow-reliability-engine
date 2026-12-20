@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 004 Task 001.
+Status: Day 004 Task 002.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -75,6 +75,18 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-067.** submission, historical workflow detail and idempotent replay responses shall distinguish the current server mode from the original execution provenance. A replay shall return the stored provenance even if the current server mode differs, and shall not re-extract. Idempotency semantics are unchanged. Approval and payment flags remain false.
 - **REQ-068.** the n8n normalizer shall preserve available provenance from the AWRE response and shall not invent missing provenance values. A replay shall be labeled as a stored result.
 - **REQ-069.** Day 004 verification shall keep the default suite separate from the n8n runtime suite, run controlled mutations A to D against temporary instances or targeted tests, and shall not mark static analysis or live Gemini as passed. The n8n npm deprecation shall be documented. This task shall not upgrade n8n to version 3.
+- **REQ-070.** (Day 004 Task 002) quality tools shall be pinned in a dedicated extra, separate from runtime and from the existing test extra. Documented commands shall run Ruff linting, Ruff formatting checks, Mypy, coverage, Bandit and pip-audit. Existing runtime dependency pins shall not be changed merely to obtain a passing check.
+- **REQ-071.** Ruff shall lint and check formatting for the project. Genuine findings shall be fixed with minimal changes. Blanket exclusions, global `noqa` directives and broad suppressions shall not be used to hide findings. Any remaining exception shall be narrowly justified.
+- **REQ-072.** Mypy shall type-check `src/awre` under a documented configuration. Genuine type inconsistencies at provider, pipeline, workflow, persistence, API, registry, ledger and review boundaries shall be fixed. Meaningful types shall not be replaced with `Any` merely to silence diagnostics. Strict mode shall not be claimed unless it was enabled and passed.
+- **REQ-073.** line and branch coverage of `awre` shall be measured from the default suite and reported by package. Coverage does not prove correctness. A threshold, if introduced, shall be derived from the observed baseline. Python coverage shall stay separate from n8n JavaScript coverage. Targeted tests may be added for high-risk untested branches; trivial tests whose only purpose is a higher percentage shall not be added.
+- **REQ-074.** a scoped security assessment shall review secret handling, untrusted documents, prompt-injection boundaries, upload limits, filename sanitization, SQL parameterization, API error sanitization, loopback binding, process identity, workflow-export sanitization, runtime backups and dependency advisories. Findings shall be classified as confirmed, potential, false positive, or accepted local-prototype limitation. The unauthenticated API and webhook shall be distinguished from the n8n editor owner sign-in. Absence of reported vulnerabilities is not a claim that the system is secure.
+- **REQ-075.** targeted reliability experiments shall test workflow routing and result-model invariants independently, review SQL version guards and uniqueness independently of the pure-domain check where practical, and confirm that gateway, API and ingestion upload limits are exercised in their documented responsibilities. Mutations shall use temporary data, record observations, and be restored. Tests shall not manufacture mutation failures by inspecting source strings.
+- **REQ-076.** operational logs may record correlation or execution id, component, outcome, stable reason code, duration, retry eligibility and provider mode. Logs shall not contain raw document text, credentials, private paths or unrestricted provider responses. Historical workflow evidence shall not be rewritten. Stored metrics shall not be described as historical failure or replay counts unless that data is collected and verified.
+- **REQ-077.** `scripts/benchmark_workflows.py` shall measure labeled offline workflow scenarios on a temporary SQLite database with a monotonic clock. It shall record environment, sample counts, median, P95, min, max, errors, provider calls and persisted counts, and it shall verify correctness. Simulated-provider latency is not live Gemini latency. Timing is not a unit-test assertion. The harness itself shall have deterministic tests.
+- **REQ-078.** GitHub Actions CI shall run on push to `main`, on pull requests, and by manual dispatch. It shall use least-privilege permissions, shall not use `pull_request_target`, shall not expose secrets, and shall not require a Gemini key, `.env`, a paid n8n account or the owner's runtime database. Default CI shall run the offline suite, lint, format, types, coverage and static security checks. The n8n runtime suite shall remain a separate explicit job. A YAML file alone is not evidence that CI passed.
+- **REQ-079.** a fresh checkout shall be able to install pinned dependencies, run the default suite, run static analysis, generate coverage, build the distribution if supported, and run a documented offline demonstration. The built distribution shall be inspected for secrets, databases and unexpected files. This task does not publish to PyPI or deploy.
+- **REQ-080.** Day 004 Task 002 verification shall report each required gate as PASS, FAIL, NOT RUN or INCOMPLETE. An aborted command is not a PASS. Four earlier aborted commands from Day 004 Task 001 remain non-results.
+- **REQ-081.** Windows-only process and port checks shall remain in the default suite. On Linux they may be skipped only with an explicit platform limitation. Failing tests shall not be deleted to make CI pass.
 
 ## Layer separation
 
@@ -371,6 +383,23 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - **Out of scope.** FastAPI, n8n, webhooks, dashboard, extraction caching, automatic key expiry, financial approval, payment.
 - Test identifiers: PER-001 to PER-041.
 
+### Engineering quality acceptance criteria (REQ-070 to REQ-081)
+
+- **QG-001.** `pip install -e ".[quality]"` installs the pinned quality tools without changing runtime pins.
+- **QG-002.** `ruff check` and `ruff format --check` exit 0 on `src`, `tests`, `scripts` and `integrations`.
+- **QG-003.** `mypy --config-file pyproject.toml` exits 0 for `src/awre` under the documented non-strict configuration.
+- **QG-004.** The default suite reports line and branch coverage of `awre`. A threshold, if configured, is derived from the observed baseline.
+- **QG-005.** Bandit and pip-audit are run and the results are classified. Absence of advisories is not a security claim.
+- **QG-006.** Routing and result-model invariants can be observed independently. A combined mutation is recorded.
+- **QG-007.** The review SQL `UPDATE ... AND version = ?` guard and the `UNIQUE (review_item_id, version)` constraint are exercised with real SQLite.
+- **QG-008.** Ingestion and API upload limits reject oversized synthetic input and store nothing.
+- **QG-009.** Workflow logs contain execution id, outcome, reason code, duration, retry eligibility and provider mode, and omit document text.
+- **QG-010.** `scripts/benchmark_workflows.py` writes machine-readable results and verifies scenario outcomes.
+- **QG-011.** The benchmark harness percentile and summary functions have deterministic tests that do not assert timings.
+- **QG-012.** CI workflow YAML exists, uses least privilege, and does not require secrets. A YAML file is not a passing run.
+- **QG-013.** Windows-only stack tests are skipped on non-Windows with an explicit platform reason.
+- **QG-014.** `.env`, runtime databases and credentials stay untracked.
+
 ## Verification status semantics
 
 Field statuses:
@@ -506,7 +535,19 @@ Pipeline outcomes:
 | REQ-066 | Schema version 3; historical provenance stays NOT_RECORDED; old checksums unchanged | REL-019, REL-023, REL-024 | Implemented; default-suite verified (Day 004 Task 001) |
 | REQ-067 | API distinguishes current server mode from stored provenance; replay keeps original | REL-021, REL-022, REL-028 | Implemented; default-suite verified (Day 004 Task 001) |
 | REQ-068 | n8n preserves provenance and does not invent values | REL-026 | Implemented; n8n-runtime verified (Day 004 Task 001) |
-| REQ-069 | Separated suites, mutations, honest gates | REL tests, default suite, n8n runtime suite | Implemented; default suite, n8n runtime suite, mutations A to D and the offline demo were run (Day 004 Task 001). Static analysis and live Gemini remain NOT RUN. |
+| REQ-069 | Separated suites, mutations, honest gates | REL tests, default suite, n8n runtime suite | Implemented; default suite, n8n runtime suite, mutations A to D and the offline demo were run (Day 004 Task 001). Live Gemini remains NOT RUN. Static analysis was run in Day 004 Task 002. |
+| REQ-070 | Pinned quality extra separate from runtime and tests | QG-001, `pyproject.toml` | Implemented; tools installed and versions recorded (Day 004 Task 002) |
+| REQ-071 | Ruff lint and format without blanket suppression | QG-002 | Implemented; final lint and format checks passed (Day 004 Task 002) |
+| REQ-072 | Documented Mypy scope on `src/awre` | QG-003 | Implemented; non-strict Mypy passed (Day 004 Task 002) |
+| REQ-073 | Line and branch coverage by package; no trivial coverage tests | QG-004 | Implemented; coverage measured. Coverage does not prove correctness. |
+| REQ-074 | Scoped security assessment and dependency audit | QG-005 | Implemented; findings classified in the security assessment |
+| REQ-075 | Independent routing, review SQL and upload experiments | QG-006 to QG-008 | Implemented; mutation evidence recorded |
+| REQ-076 | Structured operational logging without secrets or document text | QG-009 | Implemented; default-suite verified |
+| REQ-077 | Offline benchmark and harness tests | QG-010, QG-011 | Implemented; measured on this Windows host |
+| REQ-078 | GitHub Actions CI without secrets or live Gemini | QG-012 | Implemented as workflow files; the published run is reported separately |
+| REQ-079 | Fresh checkout install, tests, analysis, coverage, build, offline demo | verification note | Implemented; fresh working-tree checkout verified (Day 004 Task 002) |
+| REQ-080 | Honest PASS / FAIL / NOT RUN / INCOMPLETE gates | verification note | Implemented; gates recorded in the Day 004 Task 002 verification note |
+| REQ-081 | Windows-only stack checks remain; Linux skips with a stated limitation | QG-013 | Implemented; Linux CI result is reported from the actual run |
 
 ## Configuration test identifiers
 
@@ -897,6 +938,25 @@ Class: **S** = static or default-suite check that does not need n8n; **R** = act
 | REL-026 | R | The n8n response provenance matches the AWRE response |
 | REL-027 | D | Provenance contains no secret, header, raw response or source document |
 | REL-028 | D | Approval and payment flags remain false |
+
+## Engineering quality test identifiers (Day 004 Task 002, REQ-070 to REQ-081)
+
+| ID | Expectation |
+| --- | --- |
+| QG-001 | Quality extra installs pinned Ruff, Mypy, coverage, pytest-cov, Bandit and pip-audit |
+| QG-002 | Ruff lint and format checks pass without blanket suppressions |
+| QG-003 | Mypy checks `src/awre` under the documented configuration |
+| QG-004 | Default suite coverage is measured and any threshold comes from the baseline |
+| QG-005 | Security tools and dependency audit results are classified |
+| QG-006 | Router and result invariants are observed independently |
+| QG-007 | Review SQL version guard and uniqueness constraint are exercised on SQLite |
+| QG-008 | Ingestion and API upload limits reject oversized synthetic input |
+| QG-009 | Workflow logs omit document text and private paths |
+| QG-010 | Benchmark writes results and checks scenario correctness |
+| QG-011 | Benchmark percentile helpers are deterministic |
+| QG-012 | CI configuration exists and does not require secrets |
+| QG-013 | Windows-only stack tests skip on other platforms with a stated reason |
+| QG-014 | Secrets and runtime artifacts stay untracked |
 
 ## Verification test identifiers
 

@@ -23,7 +23,10 @@ API_VERSION = "v1"
 LOGGER = logging.getLogger("awre.api")
 
 _HTTP_CODES: dict[int, tuple[str, str]] = {
-    400: ("MALFORMED_REQUEST", "The request could not be parsed or contains parts that are not allowed."),
+    400: (
+        "MALFORMED_REQUEST",
+        "The request could not be parsed or contains parts that are not allowed.",
+    ),
     404: ("NOT_FOUND", "No such route."),
     405: ("METHOD_NOT_ALLOWED", "This method is not allowed on this route."),
     413: ("REQUEST_TOO_LARGE", "The request body is larger than the allowed limit."),
@@ -70,11 +73,15 @@ def error_payload(error: ApiError) -> dict[str, Any]:
 
 
 def error_response(error: ApiError) -> JSONResponse:
-    return JSONResponse(error_payload(error), status_code=error.status_code, headers=error.headers)
+    return JSONResponse(
+        error_payload(error), status_code=error.status_code, headers=error.headers
+    )
 
 
 def not_found(kind: str) -> ApiError:
-    return ApiError(404, "RESOURCE_NOT_FOUND", f"No such {kind}.", details={"resource": kind})
+    return ApiError(
+        404, "RESOURCE_NOT_FOUND", f"No such {kind}.", details={"resource": kind}
+    )
 
 
 def database_error(error: BaseException) -> ApiError:
@@ -107,10 +114,15 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(exc)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         # Only the location and the rule that failed are reported; the submitted value is not echoed.
         problems = [
-            {"location": [str(part) for part in item.get("loc", ())], "rule": str(item.get("type", "invalid"))}
+            {
+                "location": [str(part) for part in item.get("loc", ())],
+                "rule": str(item.get("type", "invalid")),
+            }
             for item in exc.errors()
         ]
         return error_response(
@@ -124,8 +136,12 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code, message = _HTTP_CODES.get(exc.status_code, ("HTTP_ERROR", "The request was rejected."))
-        return error_response(ApiError(exc.status_code, code, message, headers=dict(exc.headers or {})))
+        code, message = _HTTP_CODES.get(
+            exc.status_code, ("HTTP_ERROR", "The request was rejected.")
+        )
+        return error_response(
+            ApiError(exc.status_code, code, message, headers=dict(exc.headers or {}))
+        )
 
     @app.exception_handler(PersistenceError)
     async def _persistence(request: Request, exc: PersistenceError) -> JSONResponse:
@@ -142,5 +158,9 @@ def install_error_handlers(app: FastAPI) -> None:
         # Only the exception class name is logged: no message, no stack, no values.
         LOGGER.error("unexpected failure (%s)", type(exc).__name__)
         return error_response(
-            ApiError(500, "INTERNAL_ERROR", "An unexpected internal error occurred. Nothing was reported as success.")
+            ApiError(
+                500,
+                "INTERNAL_ERROR",
+                "An unexpected internal error occurred. Nothing was reported as success.",
+            )
         )

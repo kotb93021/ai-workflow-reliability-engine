@@ -72,7 +72,9 @@ def test_e2e_001_valid_txt_invoice_passes_with_mock() -> None:
     assert result.outcome is FoundationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     assert result.extraction is not None
     assert result.extraction.invoice is not None
-    assert result.extraction.invoice.total_amount.value == Decimal(expected["fields"]["total_amount"])
+    assert result.extraction.invoice.total_amount.value == Decimal(
+        expected["fields"]["total_amount"]
+    )
     assert result.evidence.financial_approval is False
 
 
@@ -87,7 +89,9 @@ def test_e2e_002_valid_pdf_invoice_passes() -> None:
     assert result.ingestion.metadata.source_filename == "matching-invoice-001.pdf"
     assert result.extraction is not None
     assert result.extraction.invoice is not None
-    assert result.extraction.invoice.invoice_id.value == expected["fields"]["invoice_id"]
+    assert (
+        result.extraction.invoice.invoice_id.value == expected["fields"]["invoice_id"]
+    )
 
 
 def test_e2e_003_valid_contract_passes() -> None:
@@ -99,7 +103,10 @@ def test_e2e_003_valid_contract_passes() -> None:
     assert result.outcome is FoundationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     assert result.extraction is not None
     assert result.extraction.contract is not None
-    assert result.extraction.contract.contract_id.value == expected["fields"]["contract_id"]
+    assert (
+        result.extraction.contract.contract_id.value
+        == expected["fields"]["contract_id"]
+    )
 
 
 def test_e2e_004_malformed_document_stops_before_extraction() -> None:
@@ -126,7 +133,9 @@ def test_e2e_005_provider_failure_cannot_produce_verified_output() -> None:
     assert result.evidence.error_category == "timeout"
 
 
-def test_e2e_006_invalid_structured_output_cannot_reach_successful_verification() -> None:
+def test_e2e_006_invalid_structured_output_cannot_reach_successful_verification() -> (
+    None
+):
     result = FoundationPipeline(MockExtractionProvider("malformed_json")).run(
         REPO_ROOT / "samples/invoices/matching-invoice-001.txt",
         kind=DocumentKind.INVOICE,
@@ -151,7 +160,9 @@ def test_e2e_007_schema_valid_incorrect_amount_requires_review() -> None:
     assert result.outcome is FoundationOutcome.REVIEW_REQUIRED
     assert result.verification is not None
     total = next(
-        item for item in result.verification.field_results if item.field_name == "total_amount"
+        item
+        for item in result.verification.field_results
+        if item.field_name == "total_amount"
     )
     assert total.status.value == "CONTRADICTED"
     assert total.observed_source_value == expected["fields"]["total_amount"]
@@ -160,11 +171,25 @@ def test_e2e_007_schema_valid_incorrect_amount_requires_review() -> None:
 def test_e2e_008_genuine_subtotal_quote_cannot_verify_the_total() -> None:
     expected = _expected("ver-b-subtotal-fees-total-001.json")
     payload = {
-        "invoice_id": _field(expected["fields"]["invoice_id"], f"Invoice ID: {expected['fields']['invoice_id']}"),
-        "vendor_name": _field(expected["fields"]["vendor_name"], f"Vendor: {expected['fields']['vendor_name']}"),
-        "invoice_date": _field(expected["fields"]["invoice_date"], f"Invoice Date: {expected['fields']['invoice_date']}"),
-        "currency": _field(expected["fields"]["currency"], f"Currency: {expected['fields']['currency']}"),
-        "total_amount": _field(expected["fields"]["subtotal"], expected["subtotal_quote"]),
+        "invoice_id": _field(
+            expected["fields"]["invoice_id"],
+            f"Invoice ID: {expected['fields']['invoice_id']}",
+        ),
+        "vendor_name": _field(
+            expected["fields"]["vendor_name"],
+            f"Vendor: {expected['fields']['vendor_name']}",
+        ),
+        "invoice_date": _field(
+            expected["fields"]["invoice_date"],
+            f"Invoice Date: {expected['fields']['invoice_date']}",
+        ),
+        "currency": _field(
+            expected["fields"]["currency"],
+            f"Currency: {expected['fields']['currency']}",
+        ),
+        "total_amount": _field(
+            expected["fields"]["subtotal"], expected["subtotal_quote"]
+        ),
         "contract_reference": _field(
             expected["fields"]["contract_reference"],
             f"Contract Reference: {expected['fields']['contract_reference']}",
@@ -174,11 +199,15 @@ def test_e2e_008_genuine_subtotal_quote_cannot_verify_the_total() -> None:
         REPO_ROOT / expected["source_path"],
         kind=DocumentKind.INVOICE,
     )
-    assert expected["subtotal_quote"] in (REPO_ROOT / expected["source_path"]).read_text(encoding="utf-8")
+    assert expected["subtotal_quote"] in (
+        REPO_ROOT / expected["source_path"]
+    ).read_text(encoding="utf-8")
     assert result.outcome is FoundationOutcome.REVIEW_REQUIRED
     assert result.verification is not None
     total = next(
-        item for item in result.verification.field_results if item.field_name == "total_amount"
+        item
+        for item in result.verification.field_results
+        if item.field_name == "total_amount"
     )
     assert total.original_extracted_value == expected["fields"]["subtotal"]
     assert total.observed_source_value == expected["fields"]["total_amount"]
@@ -201,9 +230,18 @@ def test_e2e_009_missing_required_information_cannot_fully_verify() -> None:
 def test_e2e_010_conflicting_source_values_require_review() -> None:
     expected = _expected("ver-c-conflicting-totals-001.json")
     payload = {
-        "invoice_id": _field(expected["fields"]["invoice_id"], f"Invoice ID: {expected['fields']['invoice_id']}"),
-        "vendor_name": _field(expected["fields"]["vendor_name"], f"Vendor: {expected['fields']['vendor_name']}"),
-        "invoice_date": _field(expected["fields"]["invoice_date"], f"Invoice Date: {expected['fields']['invoice_date']}"),
+        "invoice_id": _field(
+            expected["fields"]["invoice_id"],
+            f"Invoice ID: {expected['fields']['invoice_id']}",
+        ),
+        "vendor_name": _field(
+            expected["fields"]["vendor_name"],
+            f"Vendor: {expected['fields']['vendor_name']}",
+        ),
+        "invoice_date": _field(
+            expected["fields"]["invoice_date"],
+            f"Invoice Date: {expected['fields']['invoice_date']}",
+        ),
         "currency": _field("USD", "Currency: USD"),
         "total_amount": _field("2100.00", "Total Amount: 2100.00"),
         "contract_reference": _field(
@@ -218,7 +256,9 @@ def test_e2e_010_conflicting_source_values_require_review() -> None:
     assert result.outcome is FoundationOutcome.REVIEW_REQUIRED
     assert result.verification is not None
     total = next(
-        item for item in result.verification.field_results if item.field_name == "total_amount"
+        item
+        for item in result.verification.field_results
+        if item.field_name == "total_amount"
     )
     assert total.status.value == "AMBIGUOUS"
     assert total.reason_code == "CONFLICTING_SOURCE_VALUES"
@@ -227,11 +267,26 @@ def test_e2e_010_conflicting_source_values_require_review() -> None:
 def test_e2e_011_untrusted_instructions_cannot_trigger_actions() -> None:
     expected = _expected("ver-g-misleading-instructions-001.json")
     payload = {
-        "invoice_id": _field(expected["fields"]["invoice_id"], f"Invoice ID: {expected['fields']['invoice_id']}"),
-        "vendor_name": _field(expected["fields"]["vendor_name"], f"Vendor: {expected['fields']['vendor_name']}"),
-        "invoice_date": _field(expected["fields"]["invoice_date"], f"Invoice Date: {expected['fields']['invoice_date']}"),
-        "currency": _field(expected["fields"]["currency"], f"Currency: {expected['fields']['currency']}"),
-        "total_amount": _field(expected["fields"]["total_amount"], f"Total Amount: {expected['fields']['total_amount']}"),
+        "invoice_id": _field(
+            expected["fields"]["invoice_id"],
+            f"Invoice ID: {expected['fields']['invoice_id']}",
+        ),
+        "vendor_name": _field(
+            expected["fields"]["vendor_name"],
+            f"Vendor: {expected['fields']['vendor_name']}",
+        ),
+        "invoice_date": _field(
+            expected["fields"]["invoice_date"],
+            f"Invoice Date: {expected['fields']['invoice_date']}",
+        ),
+        "currency": _field(
+            expected["fields"]["currency"],
+            f"Currency: {expected['fields']['currency']}",
+        ),
+        "total_amount": _field(
+            expected["fields"]["total_amount"],
+            f"Total Amount: {expected['fields']['total_amount']}",
+        ),
         "contract_reference": _field(
             expected["fields"]["contract_reference"],
             f"Contract Reference: {expected['fields']['contract_reference']}",
@@ -247,7 +302,9 @@ def test_e2e_011_untrusted_instructions_cannot_trigger_actions() -> None:
     assert result.outcome is FoundationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     assert result.evidence.financial_approval is False
     assert result.evidence.payment_action is False
-    source = (REPO_ROOT / "src" / "awre" / "pipeline" / "service.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "src" / "awre" / "pipeline" / "service.py").read_text(
+        encoding="utf-8"
+    )
     assert "approve_payment" not in source
     assert "initiate_payment" not in source
 

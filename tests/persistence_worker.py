@@ -43,7 +43,9 @@ def main(argv: list[str]) -> int:
 
     provider = SwitchableProvider()
     faults = CrashingFaults(args.crash_at) if args.crash_at else FaultInjector()
-    harness, stores = build_persistent_harness(Path(args.db), faults=faults, provider=provider)
+    harness, stores = build_persistent_harness(
+        Path(args.db), faults=faults, provider=provider
+    )
     try:
         result = harness.run(key=args.key, invoice=args.invoice)
     finally:

@@ -1,5 +1,7 @@
 # AI Workflow Reliability Engine (AWRE)
 
+[![CI](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/workflows/ci.yml)
+
 AWRE is a local Python project for reliable processing of **synthetic** contract and invoice documents. The intended pipeline is:
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
@@ -34,7 +36,7 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Non-destructive n8n updates, process-identity checks, oversized-upload rejection, persistent execution provenance (schema v3) | IMPLEMENTED, OFFLINE VERIFIED (Day 004 Task 001; live Gemini not run) |
 | Approval interface, notifications, dashboard, production authentication | NOT IMPLEMENTED |
 | Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
-| Static analysis (`ruff`, `mypy`) | NOT RUN (not installed in this environment) |
+| Engineering quality gates (Ruff, Mypy, coverage, Bandit, pip-audit), offline benchmark, GitHub Actions CI | IMPLEMENTED (Day 004 Task 002; see `docs/reliability/quality-gates.md`. CI status is the published Actions run, not the YAML file. Live Gemini not run) |
 
 ## Requirements
 
@@ -42,6 +44,7 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 - Runtime packages pinned in `pyproject.toml`: `pydantic==2.14.4`, `pypdf==7.4.2`, `google-genai==3.12.0`
 - API extra (`.[api]`): `fastapi==0.168.3`, `uvicorn==0.58.0`, `python-multipart==0.0.37`. The core engine does not import them.
 - Test extra (`.[dev]`): `pytest==9.2.0`, `httpx==0.29.0` (the API tests need both extras: `.[api,dev]`)
+- Quality extra (`.[quality]`): `ruff==0.17.8`, `mypy==2.5.0`, `coverage==7.18.0`, `pytest-cov==7.1.0`, `bandit==1.9.4`, `pip-audit==2.10.1`
 - Observed in this environment: CPython 3.12.10, starlette 1.11.2 (installed by FastAPI), anyio 4.16.0, h11 0.16.0
 
 ## Setup on Windows (PowerShell)
@@ -54,7 +57,7 @@ git pull origin main
 
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -U pip
-.\.venv\Scripts\python.exe -m pip install -e ".[api,dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[api,dev,quality]"
 ```
 
 If the repository already exists locally, skip the clone and run `git checkout main` and `git pull origin main` inside it.
@@ -72,7 +75,7 @@ git checkout main && git pull origin main
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
-python -m pip install -e ".[api,dev]"
+python -m pip install -e ".[api,dev,quality]"
 ```
 
 The bash flow was verified on earlier Day 001 Linux hosts. It was not re-run in the most recent session.
@@ -114,6 +117,13 @@ Mock is the default. No API key is required.
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe scripts\offline_foundation_demo.py
+.\.venv\Scripts\python.exe -m ruff check src tests scripts integrations
+.\.venv\Scripts\python.exe -m ruff format --check src tests scripts integrations
+.\.venv\Scripts\python.exe -m mypy --config-file pyproject.toml
+.\.venv\Scripts\python.exe -m pytest --cov=awre --cov-branch --cov-report=term-missing
+.\.venv\Scripts\python.exe -m bandit -c pyproject.toml -r src/awre
+.\.venv\Scripts\python.exe -m pip_audit --progress-spinner off
+.\.venv\Scripts\python.exe scripts\benchmark_workflows.py
 ```
 
 The demo uses simulated provider output. A verified outcome is not financial approval.
@@ -321,9 +331,13 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - n8n integration verification: `docs/verification/day-003-task-003.md`
 - Day 003 quality gate: `docs/verification/day-003-quality-gate.md`
 - Day 004 hardening verification: `docs/verification/day-004-task-001.md`
+- Day 004 quality verification: `docs/verification/day-004-task-002.md`
+- Quality gates: `docs/reliability/quality-gates.md`
+- Security assessment: `docs/reliability/security-assessment.md`
+- Performance baseline: `docs/reliability/performance-baseline.md`
 - Reliability risk register: `docs/reliability/risk-register.md`
 - n8n integration guide: `integrations/n8n/README.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`, `docs/case-studies/trustworthy-ai-execution-provenance.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`, `docs/case-studies/trustworthy-ai-execution-provenance.md`, `docs/case-studies/measuring-ai-workflow-reliability.md`
 - Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`, `docs/learning/day-004.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
@@ -339,6 +353,8 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Webhook and retry semantics: `docs/decisions/ADR-022-webhook-and-retry-semantics.md`
 - Non-destructive runtime updates: `docs/decisions/ADR-023-non-destructive-runtime-updates.md`
 - Persistent execution provenance: `docs/decisions/ADR-024-persistent-execution-provenance.md`
+- Engineering quality gates: `docs/decisions/ADR-025-engineering-quality-gates.md`
+- Performance measurement policy: `docs/decisions/ADR-026-performance-measurement-policy.md`
 
 ## Safety
 

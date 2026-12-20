@@ -97,12 +97,16 @@ def new_service() -> tuple[DeduplicationService, InMemoryRegistry]:
     return DeduplicationService(registry), registry
 
 
-def stored_record(registry: InMemoryRegistry, identity_digest: str) -> InvoiceRecord | None:
+def stored_record(
+    registry: InMemoryRegistry, identity_digest: str
+) -> InvoiceRecord | None:
     with registry.transaction() as tx:
         return tx.find_record_by_identity(identity_digest)
 
 
-def record_for(report: DeduplicationReport, registry: InMemoryRegistry) -> InvoiceRecord:
+def record_for(
+    report: DeduplicationReport, registry: InMemoryRegistry
+) -> InvoiceRecord:
     assert report.business_identity is not None
     record = stored_record(registry, report.business_identity.digest)
     assert record is not None
@@ -143,7 +147,11 @@ class _ProxyTransaction(RegistryTransaction):
 
 
 class _ProxyContext(AbstractContextManager[RegistryTransaction]):
-    def __init__(self, inner: AbstractContextManager[RegistryTransaction], hook: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        inner: AbstractContextManager[RegistryTransaction],
+        hook: Callable[[str], None],
+    ) -> None:
         self._inner = inner
         self._hook = hook
 
@@ -175,10 +183,14 @@ class HookedRegistry(InMemoryRegistry):
 
     def __init__(self, hook: Callable[[str], None] | None = None) -> None:
         super().__init__()
-        self.hook: Callable[[str], None] = (lambda operation: None) if hook is None else hook
+        self.hook: Callable[[str], None] = (
+            (lambda operation: None) if hook is None else hook
+        )
 
     def transaction(self) -> AbstractContextManager[RegistryTransaction]:
-        return _ProxyContext(super().transaction(), lambda operation: self.hook(operation))
+        return _ProxyContext(
+            super().transaction(), lambda operation: self.hook(operation)
+        )
 
 
 def failing_on(operation: str, error: Exception | None = None) -> Callable[[str], None]:
@@ -201,7 +213,10 @@ def report_signature(report: DeduplicationReport) -> tuple[Any, ...]:
         None if report.business_identity is None else report.business_identity.digest,
         report.candidate_facts,
         report.content_sha256,
-        tuple((item.field_name, item.existing_value, item.candidate_value) for item in report.conflicts),
+        tuple(
+            (item.field_name, item.existing_value, item.candidate_value)
+            for item in report.conflicts
+        ),
     )
 
 

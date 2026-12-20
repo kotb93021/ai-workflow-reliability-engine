@@ -26,7 +26,9 @@ MAX_NOTE_CHARS = 500
 
 #: No identity provider exists. A decision is recorded as coming from an unauthenticated local
 #: request, and nothing in the system treats it as a verified person.
-UNAUTHENTICATED_ACTOR = "UNAUTHENTICATED_LOCAL_REQUEST"
+UNAUTHENTICATED_ACTOR: Literal["UNAUTHENTICATED_LOCAL_REQUEST"] = (
+    "UNAUTHENTICATED_LOCAL_REQUEST"
+)
 
 INITIAL_VERSION = 1
 
@@ -49,12 +51,24 @@ class ReviewDisposition(str, Enum):
 #: The single definition of permitted transitions. Anything not listed is refused.
 TRANSITIONS: dict[tuple[ReviewState, ReviewDisposition], ReviewState] = {
     (ReviewState.OPEN, ReviewDisposition.ACKNOWLEDGE): ReviewState.ACKNOWLEDGED,
-    (ReviewState.OPEN, ReviewDisposition.REQUEST_CORRECTION): ReviewState.CORRECTION_REQUESTED,
+    (
+        ReviewState.OPEN,
+        ReviewDisposition.REQUEST_CORRECTION,
+    ): ReviewState.CORRECTION_REQUESTED,
     (ReviewState.OPEN, ReviewDisposition.CLOSE_CASE): ReviewState.CLOSED,
-    (ReviewState.ACKNOWLEDGED, ReviewDisposition.REQUEST_CORRECTION): ReviewState.CORRECTION_REQUESTED,
+    (
+        ReviewState.ACKNOWLEDGED,
+        ReviewDisposition.REQUEST_CORRECTION,
+    ): ReviewState.CORRECTION_REQUESTED,
     (ReviewState.ACKNOWLEDGED, ReviewDisposition.CLOSE_CASE): ReviewState.CLOSED,
-    (ReviewState.CORRECTION_REQUESTED, ReviewDisposition.ACKNOWLEDGE): ReviewState.ACKNOWLEDGED,
-    (ReviewState.CORRECTION_REQUESTED, ReviewDisposition.CLOSE_CASE): ReviewState.CLOSED,
+    (
+        ReviewState.CORRECTION_REQUESTED,
+        ReviewDisposition.ACKNOWLEDGE,
+    ): ReviewState.ACKNOWLEDGED,
+    (
+        ReviewState.CORRECTION_REQUESTED,
+        ReviewDisposition.CLOSE_CASE,
+    ): ReviewState.CLOSED,
 }
 
 
@@ -69,7 +83,9 @@ class ReviewNotFoundError(ReviewError):
 class StaleReviewVersionError(ReviewError):
     """The caller decided on an out-of-date view of the review."""
 
-    def __init__(self, expected: int, current_version: int, current_state: ReviewState) -> None:
+    def __init__(
+        self, expected: int, current_version: int, current_state: ReviewState
+    ) -> None:
         self.expected = expected
         self.current_version = current_version
         self.current_state = current_state
@@ -140,12 +156,18 @@ def validate_note(note: object) -> str | None:
     if not isinstance(note, str):
         raise InvalidReviewNoteError("the reviewer note must be text")
     if note.strip() == "":
-        raise InvalidReviewNoteError("the reviewer note must not be blank; omit it instead")
+        raise InvalidReviewNoteError(
+            "the reviewer note must not be blank; omit it instead"
+        )
     if len(note) > MAX_NOTE_CHARS:
-        raise InvalidReviewNoteError(f"the reviewer note is limited to {MAX_NOTE_CHARS} characters")
+        raise InvalidReviewNoteError(
+            f"the reviewer note is limited to {MAX_NOTE_CHARS} characters"
+        )
     for character in note:
         if (ord(character) < 32 and character not in "\n\t") or ord(character) == 127:
-            raise InvalidReviewNoteError("the reviewer note contains a control character")
+            raise InvalidReviewNoteError(
+                "the reviewer note contains a control character"
+            )
     return note
 
 

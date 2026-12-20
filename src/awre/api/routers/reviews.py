@@ -6,7 +6,7 @@ changes the stored workflow evidence and never triggers a payment or a notificat
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 
@@ -23,11 +23,18 @@ from awre.api.schemas import (
     ReviewDetailOut,
     ReviewItemOut,
 )
-from awre.api.views import decision_out, review_detail_out, review_item_out, review_state_out
+from awre.api.views import (
+    decision_out,
+    review_detail_out,
+    review_item_out,
+    review_state_out,
+)
+from awre.persistence import PersistentStores, StoredReview
 from awre.reviews import (
     TRANSITIONS,
     InvalidReviewNoteError,
     InvalidReviewTransitionError,
+    ReviewDecision,
     ReviewNotFoundError,
     ReviewState,
     ReviewStorageError,
@@ -44,8 +51,12 @@ ReviewOutcome = Literal[
     "DUPLICATE_CONFLICT",
 ]
 
-_DB_ERRORS = {
-    503: {"model": ErrorEnvelope, "description": "DATABASE_BUSY or DATABASE_UNAVAILABLE. Nothing was changed."}
+# FastAPI types the responses mapping as dict[int | str, dict[str, Any]].
+_DB_ERRORS: dict[int | str, dict[str, Any]] = {
+    503: {
+        "model": ErrorEnvelope,
+        "description": "DATABASE_BUSY or DATABASE_UNAVAILABLE. Nothing was changed.",
+    }
 }
 
 
@@ -58,14 +69,21 @@ _DB_ERRORS = {
         "creation order. Filter by `state` and `routing_outcome`. A review item is a recommendation for a "
         "person to look at a case. It is not an approval."
     ),
-    responses={422: {"model": ErrorEnvelope, "description": "REQUEST_VALIDATION_FAILED"}, **_DB_ERRORS},
+    responses={
+        422: {"model": ErrorEnvelope, "description": "REQUEST_VALIDATION_FAILED"},
+        **_DB_ERRORS,
+    },
 )
 async def list_reviews(
     runtime: Annotated[AppRuntime, Depends(get_runtime)],
     limit: Annotated[int, Query(ge=1, le=200, description="Page size, 1 to 200.")] = 50,
     offset: Annotated[int, Query(ge=0, description="Rows to skip.")] = 0,
-    state: Annotated[ReviewState | None, Query(description="Filter by review state.")] = None,
-    routing_outcome: Annotated[ReviewOutcome | None, Query(description="Filter by the workflow outcome.")] = None,
+    state: Annotated[
+        ReviewState | None, Query(description="Filter by review state.")
+    ] = None,
+    routing_outcome: Annotated[
+        ReviewOutcome | None, Query(description="Filter by the workflow outcome.")
+    ] = None,
 ) -> ListEnvelope[ReviewItemOut]:
     page = await with_stores(
         runtime,
@@ -75,7 +93,12 @@ async def list_reviews(
     )
     return ListEnvelope[ReviewItemOut](
         data=[review_item_out(item) for item in page.items],
-        page=PageInfo(limit=page.limit, offset=page.offset, total=page.total, next_offset=page.next_offset),
+        page=PageInfo(
+            limit=page.limit,
+            offset=page.offset,
+            total=page.total,
+            next_offset=page.next_offset,
+        ),
     )
 
 
@@ -87,13 +110,18 @@ async def list_reviews(
         "The original review item (immutable evidence), its current state and version, and the ordered "
         "history of recorded decisions with previous and new states."
     ),
-    responses={404: {"model": ErrorEnvelope, "description": "RESOURCE_NOT_FOUND"}, **_DB_ERRORS},
+    responses={
+        404: {"model": ErrorEnvelope, "description": "RESOURCE_NOT_FOUND"},
+        **_DB_ERRORS,
+    },
 )
 async def get_review(
     review_item_id: Annotated[str, Path(min_length=1, max_length=128)],
     runtime: Annotated[AppRuntime, Depends(get_runtime)],
 ) -> Envelope[ReviewDetailOut]:
-    def read(stores):  # type: ignore[no-untyped-def]
+    def read(
+        stores: PersistentStores,
+    ) -> tuple[StoredReview, tuple[ReviewDecision, ...]] | None:
         stored = stores.reads.get_review(review_item_id)
         if stored is None:
             return None
@@ -126,7 +154,10 @@ async def get_review(
             "description": "REVIEW_VERSION_CONFLICT or REVIEW_TRANSITION_INVALID",
             "content": json_example(VERSION_CONFLICT_EXAMPLE),
         },
-        422: {"model": ErrorEnvelope, "description": "REQUEST_VALIDATION_FAILED or REVIEW_NOTE_INVALID"},
+        422: {
+            "model": ErrorEnvelope,
+            "description": "REQUEST_VALIDATION_FAILED or REVIEW_NOTE_INVALID",
+        },
         **_DB_ERRORS,
     },
 )
@@ -157,7 +188,9 @@ async def decide_review(
         ) from error
     except InvalidReviewTransitionError as error:
         allowed = sorted(
-            disposition.value for (state, disposition) in TRANSITIONS if state is error.state
+            disposition.value
+            for (state, disposition) in TRANSITIONS
+            if state is error.state
         )
         raise ApiError(
             409,
@@ -178,5 +211,8 @@ async def decide_review(
     except (ReviewStoreBusyError, ReviewStorageError) as error:
         raise database_error(error) from error
     return Envelope[DecisionResult](
-        data=DecisionResult(decision=decision_out(outcome.decision), review=review_state_out(outcome.status))
+        data=DecisionResult(
+            decision=decision_out(outcome.decision),
+            review=review_state_out(outcome.status),
+        )
     )

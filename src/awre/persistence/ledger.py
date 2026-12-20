@@ -19,8 +19,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from awre.deduplication.models import TERMINAL_CLASSIFICATIONS
-from awre.persistence.errors import IntegrityViolationError, PersistenceError, StoredDataError
-from awre.persistence.faults import AFTER_REVIEW_ITEM, AFTER_WORKFLOW_RESULT, InjectedFault
+from awre.persistence.errors import (
+    IntegrityViolationError,
+    PersistenceError,
+    StoredDataError,
+)
+from awre.persistence.faults import (
+    AFTER_REVIEW_ITEM,
+    AFTER_WORKFLOW_RESULT,
+    InjectedFault,
+)
 from awre.persistence.serialization import (
     attach_stored_provenance,
     event_to_row,
@@ -32,7 +40,12 @@ from awre.persistence.serialization import (
     workflow_execution_to_row,
 )
 from awre.persistence.unit_of_work import SqliteSession
-from awre.workflows.ledger import CommitOutcome, LedgerEntry, LedgerError, WorkflowLedger
+from awre.workflows.ledger import (
+    CommitOutcome,
+    LedgerEntry,
+    LedgerError,
+    WorkflowLedger,
+)
 from awre.workflows.models import ReviewItem
 from awre.workflows.states import STORED_TERMINAL_OUTCOMES
 
@@ -95,7 +108,8 @@ class SqliteWorkflowLedger(WorkflowLedger):
 
     def _load(self, idempotency_key: str) -> LedgerEntry | None:
         row = self._session.execute(
-            "SELECT * FROM workflow_executions WHERE idempotency_key = ?", (idempotency_key,)
+            "SELECT * FROM workflow_executions WHERE idempotency_key = ?",
+            (idempotency_key,),
         ).fetchone()
         if row is None:
             return None
@@ -108,7 +122,9 @@ class SqliteWorkflowLedger(WorkflowLedger):
             (row["workflow_execution_id"],),
         ).fetchone()
         try:
-            entry = ledger_entry_from_row(row, events, None if review is None else review["review_item_id"])
+            entry = ledger_entry_from_row(
+                row, events, None if review is None else review["review_item_id"]
+            )
             return self._with_provenance(entry)
         except StoredDataError as error:
             raise LedgerError(f"stored workflow data rejected: {error}") from error
@@ -127,11 +143,15 @@ class SqliteWorkflowLedger(WorkflowLedger):
 
     def review_item_count(self) -> int:
         with _ledger_errors():
-            return int(self._session.execute("SELECT COUNT(*) FROM review_items").fetchone()[0])
+            return int(
+                self._session.execute("SELECT COUNT(*) FROM review_items").fetchone()[0]
+            )
 
     def review_items(self) -> tuple[ReviewItem, ...]:
         with _ledger_errors():
-            rows = self._session.execute("SELECT * FROM review_items ORDER BY rowid").fetchall()
+            rows = self._session.execute(
+                "SELECT * FROM review_items ORDER BY rowid"
+            ).fetchall()
             try:
                 return tuple(review_item_from_row(row) for row in rows)
             except StoredDataError as error:
@@ -139,15 +159,26 @@ class SqliteWorkflowLedger(WorkflowLedger):
 
     def entry_count(self) -> int:
         with _ledger_errors():
-            return int(self._session.execute("SELECT COUNT(*) FROM workflow_executions").fetchone()[0])
+            return int(
+                self._session.execute(
+                    "SELECT COUNT(*) FROM workflow_executions"
+                ).fetchone()[0]
+            )
 
     # ------------------------------------------------------------------ commit
 
-    def commit(self, entry: LedgerEntry, review_item: ReviewItem | None) -> CommitOutcome:
+    def commit(
+        self, entry: LedgerEntry, review_item: ReviewItem | None
+    ) -> CommitOutcome:
         result = entry.result
         if result.routing_outcome not in STORED_TERMINAL_OUTCOMES:
-            raise LedgerError("only stored terminal outcomes can be committed to the ledger")
-        if entry.idempotency_key != result.idempotency_key or entry.request_fingerprint != result.request_fingerprint:
+            raise LedgerError(
+                "only stored terminal outcomes can be committed to the ledger"
+            )
+        if (
+            entry.idempotency_key != result.idempotency_key
+            or entry.request_fingerprint != result.request_fingerprint
+        ):
             raise LedgerError("the ledger entry disagrees with its result")
         if (review_item is None) != (result.review_item_id is None) or (
             review_item is not None
@@ -169,23 +200,38 @@ class SqliteWorkflowLedger(WorkflowLedger):
                     existing = self._load(entry.idempotency_key)
                     if existing is not None:
                         return CommitOutcome(entry=existing, created=False)
-                    self._session.execute(_INSERT_EXECUTION, workflow_execution_to_row(result, dedup_id))
+                    self._session.execute(
+                        _INSERT_EXECUTION, workflow_execution_to_row(result, dedup_id)
+                    )
                     for event in result.events:
-                        self._session.execute(_INSERT_EVENT, event_to_row(result.workflow_execution_id, event))
+                        self._session.execute(
+                            _INSERT_EVENT,
+                            event_to_row(result.workflow_execution_id, event),
+                        )
                     self._session.faults.hit(AFTER_WORKFLOW_RESULT)
                     if review_item is not None:
-                        self._session.execute(_INSERT_REVIEW, review_item_to_row(review_item))
+                        self._session.execute(
+                            _INSERT_REVIEW, review_item_to_row(review_item)
+                        )
                     self._session.faults.hit(AFTER_REVIEW_ITEM)
                     # Version 1 databases used by migration fixtures have no provenance table.
                     # A current database always has it; the insert shares this transaction.
                     if provenance_table_present(self._session.execute):
                         self._session.execute(
                             _INSERT_PROVENANCE,
-                            provenance_to_row(result.workflow_execution_id, "contract", result.contract_provenance),
+                            provenance_to_row(
+                                result.workflow_execution_id,
+                                "contract",
+                                result.contract_provenance,
+                            ),
                         )
                         self._session.execute(
                             _INSERT_PROVENANCE,
-                            provenance_to_row(result.workflow_execution_id, "invoice", result.invoice_provenance),
+                            provenance_to_row(
+                                result.workflow_execution_id,
+                                "invoice",
+                                result.invoice_provenance,
+                            ),
                         )
                     return CommitOutcome(entry=entry, created=True)
             except IntegrityViolationError as error:
@@ -193,4 +239,6 @@ class SqliteWorkflowLedger(WorkflowLedger):
                 existing = self._load(entry.idempotency_key)
                 if existing is not None:
                     return CommitOutcome(entry=existing, created=False)
-                raise LedgerError(f"the database rejected the workflow result: {error}") from error
+                raise LedgerError(
+                    f"the database rejected the workflow result: {error}"
+                ) from error

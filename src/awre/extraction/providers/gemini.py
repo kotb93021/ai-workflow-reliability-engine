@@ -19,7 +19,6 @@ from awre.extraction.errors import (
     InvalidResponseError,
     PermissionDeniedError,
     RateLimitError,
-    RefusedOrBlockedError,
     ServiceUnavailableError,
     TimeoutError_,
     UnknownProviderError,
@@ -58,8 +57,12 @@ class GeminiExtractionProvider:
         if not self._enable_live:
             raise ConfigurationError("live Gemini execution is disabled")
         if self.model is None or self.model.strip() == "":
-            raise ConfigurationError("GEMINI_MODEL is required for live Gemini execution")
-        if self._client is None and (self._api_key is None or self._api_key.strip() == ""):
+            raise ConfigurationError(
+                "GEMINI_MODEL is required for live Gemini execution"
+            )
+        if self._client is None and (
+            self._api_key is None or self._api_key.strip() == ""
+        ):
             raise AuthenticationError("Gemini credentials are not configured")
 
     def _get_client(self) -> Any:
@@ -80,7 +83,9 @@ class GeminiExtractionProvider:
     def generate(self, request: ProviderRequest) -> ProviderResponse:
         self._require_live_configuration()
         if len(request.document_text) > MAX_DOCUMENT_CHARS:
-            raise ConfigurationError("document text exceeds the configured extraction limit")
+            raise ConfigurationError(
+                "document text exceeds the configured extraction limit"
+            )
 
         client = self._get_client()
         try:
@@ -124,12 +129,16 @@ def _map_sdk_error(exc: Exception) -> Exception:
 
 def _parse_sdk_response(response: Any, *, model: str | None) -> ProviderResponse:
     feedback = getattr(response, "prompt_feedback", None)
-    block_reason = getattr(feedback, "block_reason", None) if feedback is not None else None
+    block_reason = (
+        getattr(feedback, "block_reason", None) if feedback is not None else None
+    )
     candidates = getattr(response, "candidates", None) or []
     finish_reason = ""
     if candidates:
         finish_reason = str(getattr(candidates[0], "finish_reason", "") or "")
-    blocked = bool(block_reason) or "SAFETY" in finish_reason or "BLOCK" in finish_reason
+    blocked = (
+        bool(block_reason) or "SAFETY" in finish_reason or "BLOCK" in finish_reason
+    )
     refused = blocked or "REFUSE" in finish_reason
     text = getattr(response, "text", None)
     if blocked or refused:

@@ -38,7 +38,9 @@ def _load_demo():  # noqa: ANN202
     spec = importlib.util.spec_from_file_location("persistence_demo_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses resolve string annotations through sys.modules
+    sys.modules[spec.name] = (
+        module  # dataclasses resolve string annotations through sys.modules
+    )
     try:
         spec.loader.exec_module(module)
     except BaseException:
@@ -92,7 +94,9 @@ def test_per_041_demo_runs_offline_is_labeled_simulated_and_matches_independent_
     assert "payment_action=True" not in output
 
 
-def test_per_041_demo_cleans_up_its_temporary_database(capsys: pytest.CaptureFixture[str]) -> None:
+def test_per_041_demo_cleans_up_its_temporary_database(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     temp_root = Path(tempfile.gettempdir())
     before = {p.name for p in temp_root.glob("awre-persistence-demo-*")}
     code, output = _run(capsys)
@@ -103,7 +107,9 @@ def test_per_041_demo_cleans_up_its_temporary_database(capsys: pytest.CaptureFix
     assert after == before  # nothing the demo created is left behind
 
 
-def test_per_041_demo_output_is_reproducible_apart_from_ids(capsys: pytest.CaptureFixture[str]) -> None:
+def test_per_041_demo_output_is_reproducible_apart_from_ids(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     first_code, first = _run(capsys)
     second_code, second = _run(capsys)
 
@@ -113,9 +119,15 @@ def test_per_041_demo_output_is_reproducible_apart_from_ids(capsys: pytest.Captu
 
 
 def test_per_041_demo_makes_no_live_provider_dependency() -> None:
-    source = (REPO_ROOT / "scripts" / "offline_persistence_demo.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "offline_persistence_demo.py").read_text(
+        encoding="utf-8"
+    )
     assert "gemini" not in source.lower().replace("not gemini output", "")
     assert "environ" not in source
     assert "getenv" not in source
     assert "socket" not in source
-    assert "urllib" not in source and "requests" not in source and "http" not in source.replace("https", "")
+    assert (
+        "urllib" not in source
+        and "requests" not in source
+        and "http" not in source.replace("https", "")
+    )

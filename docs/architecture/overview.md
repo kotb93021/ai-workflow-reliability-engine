@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 004 Task 001.
+Status: Day 004 Task 002.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -250,3 +250,5 @@ The exported workflow is `integrations/n8n/workflows/awre-document-processing.js
 - A review decision is a recorded case event. It cannot approve or pay, and the database enforces both flags as 0.
 - The n8n workflow is not a second decision engine. An unknown backend outcome fails closed and is not reported as ready for human review.
 - Secrets stay out of version control.
+- Quality gates (Ruff, Mypy, coverage, Bandit, pip-audit) and the offline benchmark measure engineering evidence. They do not prove factual accuracy or production security.
+- Operational workflow logs record execution id, outcome, reason code, duration, retry eligibility and provider mode. They do not record document text.

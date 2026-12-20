@@ -27,7 +27,9 @@ class PageInfo(BaseModel):
     limit: int
     offset: int
     total: int
-    next_offset: int | None = Field(description="Offset of the next page, or null on the last page.")
+    next_offset: int | None = Field(
+        description="Offset of the next page, or null on the last page."
+    )
 
 
 class Envelope(BaseModel, Generic[T]):
@@ -46,8 +48,12 @@ class ListEnvelope(BaseModel, Generic[T]):
 class ErrorBody(BaseModel):
     model_config = _OUT
     code: str = Field(description="Stable machine-readable error code.")
-    message: str = Field(description="Fixed human-readable message. Never contains exception text or paths.")
-    retryable: bool = Field(description="True only when retrying the same request may succeed.")
+    message: str = Field(
+        description="Fixed human-readable message. Never contains exception text or paths."
+    )
+    retryable: bool = Field(
+        description="True only when retrying the same request may succeed."
+    )
     details: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -68,7 +74,9 @@ class HealthData(BaseModel):
     model_config = _OUT
     status: Literal["ok"]
     mode: Literal["offline", "gemini"]
-    simulated: bool = Field(description="True when extraction is the labeled offline simulation, not a model.")
+    simulated: bool = Field(
+        description="True when extraction is the labeled offline simulation, not a model."
+    )
     provider: str
     schema_version: int
     live_provider_called: Literal[False] = Field(
@@ -83,7 +91,10 @@ class ReviewStateOut(BaseModel):
     model_config = _OUT
     review_item_id: str
     state: ReviewState
-    version: int = Field(ge=1, description="Increases by 1 with every recorded decision. Send it back as expected_version.")
+    version: int = Field(
+        ge=1,
+        description="Increases by 1 with every recorded decision. Send it back as expected_version.",
+    )
     updated_at: str
 
 
@@ -137,16 +148,27 @@ class DecisionRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
-            "examples": [{"disposition": "ACKNOWLEDGE", "expected_version": 1, "note": "Seen; checking the contract."}]
+            "examples": [
+                {
+                    "disposition": "ACKNOWLEDGE",
+                    "expected_version": 1,
+                    "note": "Seen; checking the contract.",
+                }
+            ]
         },
     )
 
-    disposition: ReviewDisposition = Field(description="ACKNOWLEDGE, REQUEST_CORRECTION or CLOSE_CASE.")
+    disposition: ReviewDisposition = Field(
+        description="ACKNOWLEDGE, REQUEST_CORRECTION or CLOSE_CASE."
+    )
     expected_version: StrictInt = Field(
-        ge=1, description="The review version the caller last saw. A stale version is rejected with 409."
+        ge=1,
+        description="The review version the caller last saw. A stale version is rejected with 409.",
     )
     note: str | None = Field(
-        default=None, description="Optional note, 1 to 500 characters, no control characters.", max_length=500
+        default=None,
+        description="Optional note, 1 to 500 characters, no control characters.",
+        max_length=500,
     )
 
 
@@ -187,7 +209,9 @@ class ExecutionProvenanceOut(BaseModel):
 class WorkflowSummary(BaseModel):
     model_config = _OUT
     workflow_execution_id: str
-    outcome: str = Field(description="Routing outcome. HTTP 200 does not mean the invoice is correct.")
+    outcome: str = Field(
+        description="Routing outcome. HTTP 200 does not mean the invoice is correct."
+    )
     final_state: str
     idempotency_key: str
     idempotency_outcome: str
@@ -287,7 +311,9 @@ class MetricsData(BaseModel):
     review_items_total: int
     review_items_by_state: dict[str, int]
     review_decisions_total: int
-    open_review_cases: int = Field(description="Review items whose state is not CLOSED.")
+    open_review_cases: int = Field(
+        description="Review items whose state is not CLOSED."
+    )
     definitions: dict[str, str]
     not_reported: list[str] = Field(
         description="Statistics that are deliberately absent because they are not persisted."

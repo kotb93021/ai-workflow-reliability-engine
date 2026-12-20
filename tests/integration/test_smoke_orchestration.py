@@ -57,7 +57,9 @@ def test_smoke_orchestration_requires_semantic_verification() -> None:
     assert result.outcome is FoundationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     assert result.verification is not None
     assert result.extraction_evidence is not None
-    assert result.extraction_evidence.response_model_version == "simulated-response-model"
+    assert (
+        result.extraction_evidence.response_model_version == "simulated-response-model"
+    )
     assert result.evidence.financial_approval is False
 
 

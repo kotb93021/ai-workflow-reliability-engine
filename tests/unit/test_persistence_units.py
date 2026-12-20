@@ -15,7 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from awre.deduplication.registry import IdempotencyKeyExistsError, RecordExistsError, RegistryError
+from awre.deduplication.registry import (
+    IdempotencyKeyExistsError,
+    RecordExistsError,
+    RegistryError,
+)
 from awre.persistence import (
     Database,
     NotAnAwreDatabaseError,
@@ -63,7 +67,10 @@ EXPECTED_INDEXES = {
 
 
 def tables(path: Path) -> set[str]:
-    rows = query(path, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+    rows = query(
+        path,
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+    )
     return {row[0] for row in rows}
 
 
@@ -78,7 +85,9 @@ def rw(path: Path) -> sqlite3.Connection:
 # ------------------------------------------------------------------ PER-001 to PER-003
 
 
-def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_path: Path) -> None:
+def test_per_001_new_database_has_the_documented_tables_indexes_and_version(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     assert not path.exists()
     assert Database(path).initialize() == 3
@@ -86,7 +95,10 @@ def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_
     assert tables(path) == EXPECTED_TABLES
     indexes = {
         row[0]
-        for row in query(path, "SELECT name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%'")
+        for row in query(
+            path,
+            "SELECT name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%'",
+        )
     }
     assert indexes == EXPECTED_INDEXES
     rows = query(path, "SELECT version, name FROM schema_migrations")
@@ -110,12 +122,20 @@ def test_per_002_repeated_initialization_changes_nothing(tmp_path: Path) -> None
         tx.store_execution(make_execution(record))
     stores.close()
 
-    schema_before = [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")]
+    schema_before = [
+        tuple(r)
+        for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")
+    ]
     applied_before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")]
     for _ in range(3):
         assert Database(path).initialize() == 3
-    assert [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")] == schema_before
-    assert [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")] == applied_before
+    assert [
+        tuple(r)
+        for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")
+    ] == schema_before
+    assert [
+        tuple(r) for r in query(path, "SELECT * FROM schema_migrations")
+    ] == applied_before
     assert count(path, "invoice_records") == 1
     assert Database(path).schema_version() == 3
 
@@ -124,13 +144,22 @@ def test_per_003_newer_schema_is_rejected_without_modification(tmp_path: Path) -
     path = tmp_path / "awre.db"
     Database(path).initialize()
     conn = rw(path)
-    conn.execute("INSERT INTO schema_migrations VALUES (4, 'future', ?, '2030-01-01T00:00:00+00:00')", ("b" * 64,))
+    conn.execute(
+        "INSERT INTO schema_migrations VALUES (4, 'future', ?, '2030-01-01T00:00:00+00:00')",
+        ("b" * 64,),
+    )
     conn.close()
-    before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")]
+    before = [
+        tuple(r)
+        for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")
+    ]
 
     with pytest.raises(SchemaVersionError, match="newer"):
         Database(path).initialize()
-    assert [tuple(r) for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")] == before
+    assert [
+        tuple(r)
+        for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")
+    ] == before
     assert tables(path) == EXPECTED_TABLES
 
 
@@ -138,12 +167,16 @@ def test_per_003_tampered_migration_record_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     Database(path).initialize()
     conn = rw(path)
-    conn.execute("UPDATE schema_migrations SET checksum = ? WHERE version = 1", ("c" * 64,))
+    conn.execute(
+        "UPDATE schema_migrations SET checksum = ? WHERE version = 1", ("c" * 64,)
+    )
     conn.close()
 
     with pytest.raises(SchemaVersionError, match="checksum"):
         Database(path).initialize()
-    assert query(path, "SELECT checksum FROM schema_migrations")[0][0] == "c" * 64  # untouched, not "repaired"
+    assert (
+        query(path, "SELECT checksum FROM schema_migrations")[0][0] == "c" * 64
+    )  # untouched, not "repaired"
 
 
 def test_per_003_foreign_database_is_rejected_and_left_alone(tmp_path: Path) -> None:
@@ -159,7 +192,9 @@ def test_per_003_foreign_database_is_rejected_and_left_alone(tmp_path: Path) -> 
     assert [tuple(r) for r in query(path, "SELECT body FROM notes")] == [("keep me",)]
 
 
-def test_per_003_a_file_that_is_not_a_database_is_rejected_and_not_overwritten(tmp_path: Path) -> None:
+def test_per_003_a_file_that_is_not_a_database_is_rejected_and_not_overwritten(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "not-a-db.db"
     payload = b"this is plainly not a sqlite database file " * 10
     path.write_bytes(payload)
@@ -171,7 +206,11 @@ def test_per_003_a_file_that_is_not_a_database_is_rejected_and_not_overwritten(t
 
 def test_per_003_a_failing_migration_rolls_back_completely(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
-    broken = (Migration(1, "broken", ("CREATE TABLE first_table (x INTEGER)", "THIS IS NOT SQL")),)
+    broken = (
+        Migration(
+            1, "broken", ("CREATE TABLE first_table (x INTEGER)", "THIS IS NOT SQL")
+        ),
+    )
     conn = Database(path).connect()
     try:
         with pytest.raises(DatabaseOperationError, match="rolled back"):
@@ -216,11 +255,25 @@ def test_per_004_a_registered_invoice_survives_close_and_reopen(tmp_path: Path) 
     finally:
         reopened.close()
 
-    rows = query(path, "SELECT record_id, invoice_id, currency, total_amount FROM invoice_records")
+    rows = query(
+        path,
+        "SELECT record_id, invoice_id, currency, total_amount FROM invoice_records",
+    )
     assert [tuple(r) for r in rows] == [("rec-1", "INV-1", "USD", "1250.00")]
 
 
-@pytest.mark.parametrize("text", ["1250.00", "1250.0", "1250", "0.10", "1250.123456", "0.000001", "99999999999999999999.99"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1250.00",
+        "1250.0",
+        "1250",
+        "0.10",
+        "1250.123456",
+        "0.000001",
+        "99999999999999999999.99",
+    ],
+)
 def test_per_008_decimal_values_round_trip_exactly(tmp_path: Path, text: str) -> None:
     path = tmp_path / "awre.db"
     record = make_record(1, amount=Decimal(text))
@@ -231,7 +284,9 @@ def test_per_008_decimal_values_round_trip_exactly(tmp_path: Path, text: str) ->
     stores.close()
 
     # The stored text is the exact decimal text, not a float rendering.
-    row = query(path, "SELECT total_amount, typeof(total_amount) FROM invoice_records")[0]
+    row = query(path, "SELECT total_amount, typeof(total_amount) FROM invoice_records")[
+        0
+    ]
     assert (row[0], row[1]) == (text, "text")
     reopened = open_stores(path)
     try:
@@ -324,7 +379,9 @@ def test_per_009_a_deferred_foreign_key_is_checked_at_commit(tmp_path: Path) -> 
     assert count(path, "invoice_records") == 0
 
 
-def test_per_010_the_database_rejects_a_second_record_with_the_same_business_identity(tmp_path: Path) -> None:
+def test_per_010_the_database_rejects_a_second_record_with_the_same_business_identity(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     stores = open_stores(path)
     first = make_record(1)
@@ -346,7 +403,9 @@ def test_per_010_the_database_rejects_a_second_record_with_the_same_business_ide
 
     conn = Database(path).connect()
     try:
-        conn.execute("BEGIN")  # inside a transaction the deferred foreign key cannot interfere
+        conn.execute(
+            "BEGIN"
+        )  # inside a transaction the deferred foreign key cannot interfere
         with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
             conn.execute(
                 "INSERT INTO invoice_records VALUES ('r2', ?, ?, 'd', 'v', 'i', 'n', 'i', 'c', 'USD', '1.00', "
@@ -358,7 +417,9 @@ def test_per_010_the_database_rejects_a_second_record_with_the_same_business_ide
         conn.close()
 
 
-def test_per_011_the_database_rejects_a_second_record_with_the_same_content_hash(tmp_path: Path) -> None:
+def test_per_011_the_database_rejects_a_second_record_with_the_same_content_hash(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     stores = open_stores(path)
     first = make_record(1)
@@ -403,7 +464,9 @@ def test_a_second_result_under_one_invoice_level_key_is_refused(tmp_path: Path) 
     assert count(path, "deduplication_executions") == 1
 
 
-def test_registry_transaction_rolls_back_everything_on_an_exception(tmp_path: Path) -> None:
+def test_registry_transaction_rolls_back_everything_on_an_exception(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     stores = open_stores(path)
     record = make_record(1)
@@ -418,7 +481,9 @@ def test_registry_transaction_rolls_back_everything_on_an_exception(tmp_path: Pa
     assert count(path, "deduplication_executions") == 0
 
 
-def test_the_database_rejects_a_dedup_result_that_contradicts_its_classification(tmp_path: Path) -> None:
+def test_the_database_rejects_a_dedup_result_that_contradicts_its_classification(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     Database(path).initialize()
     conn = Database(path).connect()
@@ -456,22 +521,74 @@ def _populated(tmp_path: Path) -> Path:
 
 
 TAMPERS = [
-    ("invoice total is not a number", "UPDATE invoice_records SET total_amount = 'not-a-number'", "registry"),
-    ("invoice evidence is not JSON", "UPDATE invoice_records SET evidence_json = '{broken'", "registry"),
-    ("invoice identity digest disagrees with its keys", "UPDATE invoice_records SET identity_digest = '" + "f" * 64 + "' WHERE rowid = (SELECT MIN(rowid) FROM invoice_records)", "registry"),
-    ("invoice exponent notation", "UPDATE invoice_records SET total_amount = '1.25E+3'", "registry"),
-    ("dedup report is empty", "UPDATE deduplication_executions SET report_json = '{}'", "registry-exec"),
-    ("workflow result is not JSON", "UPDATE workflow_executions SET result_json = 'not json'", "ledger"),
-    ("workflow outcome column disagrees with its result", "UPDATE workflow_executions SET routing_outcome = 'BUSINESS_EXCEPTION' WHERE routing_outcome = 'READY_FOR_HUMAN_REVIEW'", "ledger"),
-    ("workflow fingerprint column disagrees with its result", "UPDATE workflow_executions SET request_fingerprint = '" + "0" * 64 + "'", "ledger"),
-    ("workflow event sequence has a gap", "UPDATE workflow_events SET sequence = 99 WHERE sequence = 9", "ledger"),
-    ("a workflow event is missing", "DELETE FROM workflow_events WHERE sequence = 3", "ledger"),
-    ("review item is not JSON", "UPDATE review_items SET item_json = '[1, 2'", "review"),
-    ("review item disagrees with its column", "UPDATE review_items SET exception_category = 'MISSING_INFORMATION' WHERE exception_category IS NULL OR exception_category <> 'MISSING_INFORMATION'", "review"),
+    (
+        "invoice total is not a number",
+        "UPDATE invoice_records SET total_amount = 'not-a-number'",
+        "registry",
+    ),
+    (
+        "invoice evidence is not JSON",
+        "UPDATE invoice_records SET evidence_json = '{broken'",
+        "registry",
+    ),
+    (
+        "invoice identity digest disagrees with its keys",
+        "UPDATE invoice_records SET identity_digest = '"
+        + "f" * 64
+        + "' WHERE rowid = (SELECT MIN(rowid) FROM invoice_records)",
+        "registry",
+    ),
+    (
+        "invoice exponent notation",
+        "UPDATE invoice_records SET total_amount = '1.25E+3'",
+        "registry",
+    ),
+    (
+        "dedup report is empty",
+        "UPDATE deduplication_executions SET report_json = '{}'",
+        "registry-exec",
+    ),
+    (
+        "workflow result is not JSON",
+        "UPDATE workflow_executions SET result_json = 'not json'",
+        "ledger",
+    ),
+    (
+        "workflow outcome column disagrees with its result",
+        "UPDATE workflow_executions SET routing_outcome = 'BUSINESS_EXCEPTION' WHERE routing_outcome = 'READY_FOR_HUMAN_REVIEW'",
+        "ledger",
+    ),
+    (
+        "workflow fingerprint column disagrees with its result",
+        "UPDATE workflow_executions SET request_fingerprint = '" + "0" * 64 + "'",
+        "ledger",
+    ),
+    (
+        "workflow event sequence has a gap",
+        "UPDATE workflow_events SET sequence = 99 WHERE sequence = 9",
+        "ledger",
+    ),
+    (
+        "a workflow event is missing",
+        "DELETE FROM workflow_events WHERE sequence = 3",
+        "ledger",
+    ),
+    (
+        "review item is not JSON",
+        "UPDATE review_items SET item_json = '[1, 2'",
+        "review",
+    ),
+    (
+        "review item disagrees with its column",
+        "UPDATE review_items SET exception_category = 'MISSING_INFORMATION' WHERE exception_category IS NULL OR exception_category <> 'MISSING_INFORMATION'",
+        "review",
+    ),
 ]
 
 
-@pytest.mark.parametrize(("label", "sql", "where"), TAMPERS, ids=[t[0] for t in TAMPERS])
+@pytest.mark.parametrize(
+    ("label", "sql", "where"), TAMPERS, ids=[t[0] for t in TAMPERS]
+)
 def test_per_028_malformed_or_inconsistent_stored_data_is_rejected_on_load(
     tmp_path: Path, label: str, sql: str, where: str
 ) -> None:
@@ -480,7 +597,9 @@ def test_per_028_malformed_or_inconsistent_stored_data_is_rejected_on_load(
     try:
         changed = conn.execute(sql).rowcount
     except sqlite3.IntegrityError:
-        pytest.fail(f"the tamper itself was blocked by a constraint, so it does not test loading: {label}")
+        pytest.fail(
+            f"the tamper itself was blocked by a constraint, so it does not test loading: {label}"
+        )
     finally:
         conn.close()
     assert changed >= 1
@@ -490,12 +609,18 @@ def test_per_028_malformed_or_inconsistent_stored_data_is_rejected_on_load(
         if where == "registry":
             with pytest.raises(RegistryError):
                 with stores.registry.transaction() as tx:
-                    first = query(path, "SELECT content_sha256 FROM invoice_records ORDER BY rowid")[0][0]
+                    first = query(
+                        path,
+                        "SELECT content_sha256 FROM invoice_records ORDER BY rowid",
+                    )[0][0]
                     tx.find_record_by_content_hash(first)
         elif where == "registry-exec":
             with pytest.raises(RegistryError):
                 with stores.registry.transaction() as tx:
-                    key = query(path, "SELECT idempotency_key FROM deduplication_executions ORDER BY rowid")[0][0]
+                    key = query(
+                        path,
+                        "SELECT idempotency_key FROM deduplication_executions ORDER BY rowid",
+                    )[0][0]
                     tx.get_execution(key)
         elif where == "ledger":
             with pytest.raises(LedgerError):
@@ -510,7 +635,9 @@ def test_per_028_malformed_or_inconsistent_stored_data_is_rejected_on_load(
 def test_per_028_a_tampered_row_is_not_treated_as_a_replay(tmp_path: Path) -> None:
     path = _populated(tmp_path)
     conn = rw(path)
-    conn.execute("UPDATE workflow_executions SET result_json = 'not json' WHERE idempotency_key = 'first'")
+    conn.execute(
+        "UPDATE workflow_executions SET result_json = 'not json' WHERE idempotency_key = 'first'"
+    )
     conn.close()
     h, stores = build_persistent_harness(path)
     try:
@@ -522,7 +649,9 @@ def test_per_028_a_tampered_row_is_not_treated_as_a_replay(tmp_path: Path) -> No
     assert h.provider.call_count == 0  # fail closed before any provider call
 
 
-def test_the_database_rejects_a_workflow_row_that_claims_approval_or_payment(tmp_path: Path) -> None:
+def test_the_database_rejects_a_workflow_row_that_claims_approval_or_payment(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     h, stores = build_persistent_harness(path)
     h.run(key="first")
@@ -538,7 +667,9 @@ def test_the_database_rejects_a_workflow_row_that_claims_approval_or_payment(tmp
             conn.execute("UPDATE review_items SET recommendation_only = 0")
     finally:
         conn.close()
-    assert query(path, "SELECT financial_approval, payment_action FROM workflow_executions")[0][:] == (0, 0)
+    assert query(
+        path, "SELECT financial_approval, payment_action FROM workflow_executions"
+    )[0][:] == (0, 0)
 
 
 # ------------------------------------------------------------------ PER-038
@@ -550,7 +681,9 @@ QUOTE = 'He said "pay now"\nline two \u00e9\u4e2d\u6587 \\ backslash; -- comment
 
 def test_per_038_hostile_text_is_stored_and_returned_unchanged(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
-    record = make_record(1, vendor=HOSTILE, invoice_id="INV'; DELETE FROM review_items; --", quote=QUOTE)
+    record = make_record(
+        1, vendor=HOSTILE, invoice_id="INV'; DELETE FROM review_items; --", quote=QUOTE
+    )
     stores = open_stores(path)
     with stores.registry.transaction() as tx:
         tx.add_record(record)
@@ -588,13 +721,34 @@ def test_per_038_hostile_idempotency_keys_are_bound_parameters(tmp_path: Path) -
 
 
 def test_per_039_database_files_journals_and_wal_files_are_ignored_by_git() -> None:
-    lines = {line.strip() for line in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()}
-    for pattern in ("*.db", "*.sqlite", "*.sqlite3", "*.db-journal", "*.db-wal", "*.db-shm"):
+    lines = {
+        line.strip()
+        for line in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    }
+    for pattern in (
+        "*.db",
+        "*.sqlite",
+        "*.sqlite3",
+        "*.db-journal",
+        "*.db-wal",
+        "*.db-shm",
+    ):
         assert pattern in lines, pattern
     if (REPO_ROOT / ".git").exists():
-        names = ["awre.db", "awre.db-wal", "awre.db-shm", "awre.db-journal", "x.sqlite", "x.sqlite3-wal"]
+        names = [
+            "awre.db",
+            "awre.db-wal",
+            "awre.db-shm",
+            "awre.db-journal",
+            "x.sqlite",
+            "x.sqlite3-wal",
+        ]
         done = subprocess.run(
-            ["git", "check-ignore", "--no-index", *names], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+            ["git", "check-ignore", "--no-index", *names],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         assert done.returncode == 0, done.stderr
         assert set(done.stdout.split()) == set(names)
@@ -602,13 +756,26 @@ def test_per_039_database_files_journals_and_wal_files_are_ignored_by_git() -> N
 
 def test_per_039_no_database_artifact_is_tracked_by_git() -> None:
     if not (REPO_ROOT / ".git").exists():
-        pytest.skip("not a git checkout")  # pragma: no cover - environment gate, not a weakened assertion
-    done = subprocess.run(["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
+        pytest.skip(
+            "not a git checkout"
+        )  # pragma: no cover - environment gate, not a weakened assertion
+    done = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    )
     suffixes = (".db", ".sqlite", ".sqlite3", "-wal", "-shm", "-journal")
     assert [name for name in done.stdout.splitlines() if name.endswith(suffixes)] == []
 
 
-DOMAIN_PACKAGES = ("business", "deduplication", "extraction", "ingestion", "pipeline", "schemas", "validation", "workflows")
+DOMAIN_PACKAGES = (
+    "business",
+    "deduplication",
+    "extraction",
+    "ingestion",
+    "pipeline",
+    "schemas",
+    "validation",
+    "workflows",
+)
 
 
 def _imports(path: Path) -> set[str]:
@@ -628,7 +795,9 @@ def test_per_040_domain_routing_and_workflow_modules_do_not_import_sqlite() -> N
         for path in (REPO_ROOT / "src" / "awre" / package).rglob("*.py"):
             scanned += 1
             for name in _imports(path):
-                if name == "sqlite3" or name.startswith(("sqlite3.", "awre.persistence")):
+                if name == "sqlite3" or name.startswith(
+                    ("sqlite3.", "awre.persistence")
+                ):
                     offenders.append((path.name, name))
     assert scanned > 30
     assert offenders == []

@@ -38,7 +38,6 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import httpx  # noqa: E402
 import stack  # noqa: E402
-
 from tests.n8n_support import StubBackend, StubReply, v1_success  # noqa: E402
 
 WORKFLOW = stack.WORKFLOW_FILE
@@ -65,30 +64,42 @@ def sha(path: Path) -> str:
 
 def replace_once(source: str, old: str, new: str) -> str:
     if source.count(old) != 1:
-        raise SystemExit(f"mutation anchor found {source.count(old)} times (expected exactly once): {old!r}")
+        raise SystemExit(
+            f"mutation anchor found {source.count(old)} times (expected exactly once): {old!r}"
+        )
     return source.replace(old, new)
 
 
 def mutate_code(node: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def apply(workflow: dict[str, Any]) -> None:
         target = next(n for n in workflow["nodes"] if n["name"] == node)
-        target["parameters"]["jsCode"] = replace_once(target["parameters"]["jsCode"], old, new)
+        target["parameters"]["jsCode"] = replace_once(
+            target["parameters"]["jsCode"], old, new
+        )
 
     return apply
 
 
 def mutate_key_header(workflow: dict[str, Any]) -> None:
-    target = next(n for n in workflow["nodes"] if n["name"] == "Forward Documents to AWRE")
+    target = next(
+        n for n in workflow["nodes"] if n["name"] == "Forward Documents to AWRE"
+    )
     header = target["parameters"]["headerParameters"]["parameters"][0]
     assert header["value"] == "={{ $json.idempotencyKey }}"
-    header["value"] = "={{ $json.idempotencyKey + '-' + $now.toMillis() }}"  # a NEW key on every submission
+    header["value"] = (
+        "={{ $json.idempotencyKey + '-' + $now.toMillis() }}"  # a NEW key on every submission
+    )
 
 
 MUTATIONS: list[dict[str, Any]] = [
     {
         "id": "A",
         "title": "route every HTTP 200 to the READY_FOR_HUMAN_REVIEW branch",
-        "apply": mutate_code("Normalize AWRE Response", "return make(d.outcome, status, {", "return make('READY_FOR_HUMAN_REVIEW', status, {"),
+        "apply": mutate_code(
+            "Normalize AWRE Response",
+            "return make(d.outcome, status, {",
+            "return make('READY_FOR_HUMAN_REVIEW', status, {",
+        ),
         "must_fail": [
             "test_n8n_008_an_http_200_business_exception_never_enters_the_normal_branch",
             "test_n8n_009_source_verification_required_routes_to_source_correction",
@@ -119,7 +130,10 @@ MUTATIONS: list[dict[str, Any]] = [
             "if (!SUCCESS_OUTCOMES.includes(d.outcome)) return invalid(status, 'UNKNOWN_OUTCOME');",
             "if (!SUCCESS_OUTCOMES.includes(d.outcome)) return make('READY_FOR_HUMAN_REVIEW', status, { outcome: d.outcome });",
         ),
-        "must_fail": ["test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected", "test_n8n_021_a_missing_outcome_is_rejected"],
+        "must_fail": [
+            "test_n8n_021_an_unknown_or_misplaced_outcome_in_an_http_200_is_rejected",
+            "test_n8n_021_a_missing_outcome_is_rejected",
+        ],
     },
     {
         "id": "D",
@@ -146,8 +160,20 @@ MUTATIONS: list[dict[str, Any]] = [
 
 def run_suite(workflow: Path, junit: Path) -> tuple[int, list[str], int, int]:
     env = {**os.environ, "AWRE_N8N_WORKFLOW": str(workflow)}
-    command = [sys.executable, "-m", "pytest", "-m", "n8n_runtime", RUNTIME_TEST, "-p", "no:cacheprovider", f"--junitxml={junit}"]
-    completed = subprocess.run(command, cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False)
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-m",
+        "n8n_runtime",
+        RUNTIME_TEST,
+        "-p",
+        "no:cacheprovider",
+        f"--junitxml={junit}",
+    ]
+    completed = subprocess.run(
+        command, cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
+    )
     tree = ET.parse(junit)
     failed, total = [], 0
     for case in tree.iter("testcase"):
@@ -169,11 +195,20 @@ def read(db: Path, sql: str) -> list[tuple[Any, ...]]:
 
 
 def post(config: Any, key: str, invoice: Path) -> dict[str, Any]:
-    files = {"contract": ("c.txt", CONTRACT.read_bytes(), "text/plain"), "invoice": ("i.txt", invoice.read_bytes(), "text/plain")}
-    response = httpx.post(config.webhook_url, files=files, headers={"Idempotency-Key": key}, timeout=90)
+    files = {
+        "contract": ("c.txt", CONTRACT.read_bytes(), "text/plain"),
+        "invoice": ("i.txt", invoice.read_bytes(), "text/plain"),
+    }
+    response = httpx.post(
+        config.webhook_url, files=files, headers={"Idempotency-Key": key}, timeout=90
+    )
     body = response.json()
-    return {"http": response.status_code, "branch": body.get("branch"), "outcome": (body.get("awre") or {}).get("outcome"),
-            "invalid_reason": (body.get("awre") or {}).get("invalid_reason")}
+    return {
+        "http": response.status_code,
+        "branch": body.get("branch"),
+        "outcome": (body.get("awre") or {}).get("outcome"),
+        "invalid_reason": (body.get("awre") or {}).get("invalid_reason"),
+    }
 
 
 def observe(mutation_id: str, workflow: Path, root: Path) -> dict[str, Any]:
@@ -193,20 +228,41 @@ def observe(mutation_id: str, workflow: Path, root: Path) -> dict[str, Any]:
         if mutation_id == "A":
             result["business_exception_request"] = post(config, "obs-a-1", OVERBILLED)
             result["misread_request"] = post(config, "obs-a-2", MISREAD)
-            result["workflow_rows"] = read(db, "SELECT routing_outcome FROM workflow_executions ORDER BY idempotency_key")
+            result["workflow_rows"] = read(
+                db,
+                "SELECT routing_outcome FROM workflow_executions ORDER BY idempotency_key",
+            )
         elif mutation_id == "B":
             result["first_submission"] = post(config, "obs-b", MATCHING)
             result["second_submission_same_key"] = post(config, "obs-b", MATCHING)
-            result["stored_idempotency_keys"] = [r[0] for r in read(db, "SELECT idempotency_key FROM workflow_executions ORDER BY idempotency_key")]
-            result["stored_outcomes"] = [r[0] for r in read(db, "SELECT routing_outcome FROM workflow_executions ORDER BY idempotency_key")]
-            result["invoice_records"] = read(db, "SELECT COUNT(*) FROM invoice_records")[0][0]
+            result["stored_idempotency_keys"] = [
+                r[0]
+                for r in read(
+                    db,
+                    "SELECT idempotency_key FROM workflow_executions ORDER BY idempotency_key",
+                )
+            ]
+            result["stored_outcomes"] = [
+                r[0]
+                for r in read(
+                    db,
+                    "SELECT routing_outcome FROM workflow_executions ORDER BY idempotency_key",
+                )
+            ]
+            result["invoice_records"] = read(
+                db, "SELECT COUNT(*) FROM invoice_records"
+            )[0][0]
             result["review_items"] = read(db, "SELECT COUNT(*) FROM review_items")[0][0]
         elif mutation_id == "C":
             with StubBackend(StubReply(200, v1_success(outcome="APPROVED"))):
-                result["backend_says_outcome_APPROVED"] = post(config, "obs-c", MATCHING)
+                result["backend_says_outcome_APPROVED"] = post(
+                    config, "obs-c", MATCHING
+                )
         elif mutation_id == "D":
             with StubBackend(StubReply(200, v1_success(financial_approval=True))):
-                result["backend_says_financial_approval_true"] = post(config, "obs-d", MATCHING)
+                result["backend_says_financial_approval_true"] = post(
+                    config, "obs-d", MATCHING
+                )
     finally:
         stack.stop_all(config)
         shutil.rmtree(workdir, ignore_errors=True)
@@ -222,21 +278,29 @@ SAFEGUARDS = {
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--evidence", help="write a JSON record of the experiments to this file")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--evidence", help="write a JSON record of the experiments to this file"
+    )
     parser.add_argument("--only", help="comma-separated mutation ids (default: all)")
     args = parser.parse_args(argv)
 
     before = sha(WORKFLOW)
     root = REPO_ROOT / "runtime" / "n8n" / "mutations"
     root.mkdir(parents=True, exist_ok=True)
-    selected = [m for m in MUTATIONS if not args.only or m["id"] in args.only.split(",")]
+    selected = [
+        m for m in MUTATIONS if not args.only or m["id"] in args.only.split(",")
+    ]
     records: list[dict[str, Any]] = []
     ok = True
 
     print("Control run (unmodified workflow)")
     code, failed, total, passed = run_suite(WORKFLOW, root / "control.xml")
-    print(f"  pytest exit code {code}; {passed} of {total} runtime tests passed; failures: {failed or 'none'}")
+    print(
+        f"  pytest exit code {code}; {passed} of {total} runtime tests passed; failures: {failed or 'none'}"
+    )
     control = {"exit_code": code, "tests": total, "passed": passed, "failed": failed}
     ok &= code == 0
 
@@ -245,36 +309,79 @@ def main(argv: list[str] | None = None) -> int:
         workflow = json.loads(WORKFLOW.read_text(encoding="utf-8"))
         mutation["apply"](workflow)
         path = root / f"mutation-{mutation['id']}.json"
-        path.write_text(json.dumps(workflow, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        code, failed, total, passed = run_suite(path, root / f"mutation-{mutation['id']}.xml")
-        missing = [name for name in mutation["must_fail"] if not any(matches(f, name) for f in failed)]
-        extra = [f for f in failed if not any(matches(f, name) for name in mutation["must_fail"])]
-        print(f"  pytest exit code {code}; {len(failed)} of {total} runtime tests failed")
-        print(f"  expected failures that did fail: {len(mutation['must_fail']) - len(missing)} of {len(mutation['must_fail'])}")
+        path.write_text(
+            json.dumps(workflow, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        code, failed, total, passed = run_suite(
+            path, root / f"mutation-{mutation['id']}.xml"
+        )
+        missing = [
+            name
+            for name in mutation["must_fail"]
+            if not any(matches(f, name) for f in failed)
+        ]
+        extra = [
+            f
+            for f in failed
+            if not any(matches(f, name) for name in mutation["must_fail"])
+        ]
+        print(
+            f"  pytest exit code {code}; {len(failed)} of {total} runtime tests failed"
+        )
+        print(
+            f"  expected failures that did fail: {len(mutation['must_fail']) - len(missing)} of {len(mutation['must_fail'])}"
+        )
         if missing:
             print(f"  NOT DETECTED: {missing}")
         print("  failed tests: " + "; ".join(failed))
         observation = observe(mutation["id"], path, root)
-        print("  observed behavior of the mutated workflow: " + json.dumps(observation, default=str))
+        print(
+            "  observed behavior of the mutated workflow: "
+            + json.dumps(observation, default=str)
+        )
         print("  safeguard: " + SAFEGUARDS[mutation["id"]])
         detected = code != 0 and not missing
         ok &= detected
-        records.append({
-            "id": mutation["id"], "mutation": mutation["title"], "pytest_exit_code": code, "tests_run": total,
-            "failed_tests": failed, "expected_failures": mutation["must_fail"], "expected_but_passed": missing,
-            "other_failures": extra, "observed_behavior": observation, "safeguard": SAFEGUARDS[mutation["id"]],
-            "detected": detected,
-        })
+        records.append(
+            {
+                "id": mutation["id"],
+                "mutation": mutation["title"],
+                "pytest_exit_code": code,
+                "tests_run": total,
+                "failed_tests": failed,
+                "expected_failures": mutation["must_fail"],
+                "expected_but_passed": missing,
+                "other_failures": extra,
+                "observed_behavior": observation,
+                "safeguard": SAFEGUARDS[mutation["id"]],
+                "detected": detected,
+            }
+        )
 
     after = sha(WORKFLOW)
     restored = before == after
-    print(f"\nCommitted workflow SHA-256 before {before[:16]}... after {after[:16]}...  restored/unchanged: {restored}")
+    print(
+        f"\nCommitted workflow SHA-256 before {before[:16]}... after {after[:16]}...  restored/unchanged: {restored}"
+    )
     ok &= restored
     if args.evidence:
         target = Path(args.evidence)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"control": control, "mutations": records, "workflow_sha256_before": before,
-                                      "workflow_sha256_after": after, "workflow_unchanged": restored}, indent=2, default=str) + "\n", encoding="utf-8")
+        target.write_text(
+            json.dumps(
+                {
+                    "control": control,
+                    "mutations": records,
+                    "workflow_sha256_before": before,
+                    "workflow_sha256_after": after,
+                    "workflow_unchanged": restored,
+                },
+                indent=2,
+                default=str,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         print(f"Evidence written to {target}")
     print("RESULT: " + ("every mutation was detected" if ok else "FAILED (see above)"))
     return 0 if ok else 1

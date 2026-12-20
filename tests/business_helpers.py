@@ -44,7 +44,9 @@ def document_fixture(fixture_id: str) -> dict[str, Any]:
     return load_json(f"{fixture_id}.json")
 
 
-def provider_for(fixture_id: str, ai: dict[str, Any] | None = None) -> ScriptedMockProvider:
+def provider_for(
+    fixture_id: str, ai: dict[str, Any] | None = None
+) -> ScriptedMockProvider:
     fixture = document_fixture(fixture_id)
     kind = DocumentKind(fixture["kind"])
     spec = {"mode": "faithful"} if ai is None else ai
@@ -74,7 +76,9 @@ def run_fixture(
 def run_scenario(
     scenario: dict[str, Any],
 ) -> tuple[PipelineResult, PipelineResult, BusinessValidationReport]:
-    contract = run_fixture(scenario["contract"]["fixture"], scenario["contract"].get("ai"))
+    contract = run_fixture(
+        scenario["contract"]["fixture"], scenario["contract"].get("ai")
+    )
     invoice = run_fixture(scenario["invoice"]["fixture"], scenario["invoice"].get("ai"))
     report = BusinessValidationService().validate(contract, invoice)
     return contract, invoice, report

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 
 from awre.api.dependencies import AppRuntime, get_runtime, with_stores
@@ -21,11 +23,18 @@ router = APIRouter(tags=["health"])
         "Reports the configured extraction mode and the database schema version. It reads the local "
         "database only. It never calls an external provider, so it is safe to poll."
     ),
-    responses={503: {"model": ErrorEnvelope, "description": "The database is busy or unavailable."}},
+    responses={
+        503: {
+            "model": ErrorEnvelope,
+            "description": "The database is busy or unavailable.",
+        }
+    },
 )
-async def health(runtime: AppRuntime = Depends(get_runtime)) -> HealthData:
+async def health(runtime: Annotated[AppRuntime, Depends(get_runtime)]) -> HealthData:
     try:
-        version = await with_stores(runtime, lambda stores: stores.reads.schema_version())
+        version = await with_stores(
+            runtime, lambda stores: stores.reads.schema_version()
+        )
     except (PersistenceError, ReadError) as error:
         raise database_error(error) from error
     return HealthData(

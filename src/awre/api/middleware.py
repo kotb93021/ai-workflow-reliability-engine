@@ -27,18 +27,28 @@ class _BodyTooLarge(StarletteHTTPException):
         super().__init__(status_code=413)
 
 
-async def _send_error(send: Send, status: int, code: str, message: str, limit: int) -> None:
+async def _send_error(
+    send: Send, status: int, code: str, message: str, limit: int
+) -> None:
     body = json.dumps(
         {
             "api_version": API_VERSION,
-            "error": {"code": code, "message": message, "retryable": False, "details": {"limit_bytes": limit}},
+            "error": {
+                "code": code,
+                "message": message,
+                "retryable": False,
+                "details": {"limit_bytes": limit},
+            },
         }
     ).encode("utf-8")
     await send(
         {
             "type": "http.response.start",
             "status": status,
-            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode("ascii"))],
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+            ],
         }
     )
     await send({"type": "http.response.body", "body": body})
@@ -62,10 +72,22 @@ class BodyLimitMiddleware:
                 try:
                     declared = int(value)
                 except ValueError:
-                    await _send_error(send, 400, "MALFORMED_REQUEST", "The Content-Length header is invalid.", limit)
+                    await _send_error(
+                        send,
+                        400,
+                        "MALFORMED_REQUEST",
+                        "The Content-Length header is invalid.",
+                        limit,
+                    )
                     return
                 if declared < 0:
-                    await _send_error(send, 400, "MALFORMED_REQUEST", "The Content-Length header is invalid.", limit)
+                    await _send_error(
+                        send,
+                        400,
+                        "MALFORMED_REQUEST",
+                        "The Content-Length header is invalid.",
+                        limit,
+                    )
                     return
         if declared is not None and declared > limit:
             await _send_error(send, 413, "REQUEST_TOO_LARGE", too_large, limit)

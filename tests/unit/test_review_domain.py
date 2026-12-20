@@ -35,14 +35,29 @@ EXPECTED = {
 }
 
 
-def test_rev_001_the_state_and_disposition_vocabulary_is_exactly_the_documented_one() -> None:
-    assert [state.value for state in ReviewState] == ["OPEN", "ACKNOWLEDGED", "CORRECTION_REQUESTED", "CLOSED"]
-    assert [item.value for item in ReviewDisposition] == ["ACKNOWLEDGE", "REQUEST_CORRECTION", "CLOSE_CASE"]
-    assert len(EXPECTED) == len(ReviewState) * len(ReviewDisposition)  # every pair is specified
+def test_rev_001_the_state_and_disposition_vocabulary_is_exactly_the_documented_one() -> (
+    None
+):
+    assert [state.value for state in ReviewState] == [
+        "OPEN",
+        "ACKNOWLEDGED",
+        "CORRECTION_REQUESTED",
+        "CLOSED",
+    ]
+    assert [item.value for item in ReviewDisposition] == [
+        "ACKNOWLEDGE",
+        "REQUEST_CORRECTION",
+        "CLOSE_CASE",
+    ]
+    assert len(EXPECTED) == len(ReviewState) * len(
+        ReviewDisposition
+    )  # every pair is specified
 
 
 @pytest.mark.parametrize(("state", "disposition"), sorted(EXPECTED))
-def test_rev_001_every_transition_matches_the_literal_table(state: str, disposition: str) -> None:
+def test_rev_001_every_transition_matches_the_literal_table(
+    state: str, disposition: str
+) -> None:
     expected = EXPECTED[(state, disposition)]
     if expected is None:
         with pytest.raises(InvalidReviewTransitionError) as raised:
@@ -58,7 +73,11 @@ def test_rev_002_a_stale_version_is_reported_before_an_invalid_transition() -> N
     # CLOSED + ACKNOWLEDGE is invalid AND the version is stale: the stale version wins.
     with pytest.raises(StaleReviewVersionError) as raised:
         plan_decision(ReviewState.CLOSED, 5, ReviewDisposition.ACKNOWLEDGE, 4)
-    assert (raised.value.expected, raised.value.current_version, raised.value.current_state) == (
+    assert (
+        raised.value.expected,
+        raised.value.current_version,
+        raised.value.current_state,
+    ) == (
         4,
         5,
         ReviewState.CLOSED,
@@ -68,14 +87,27 @@ def test_rev_002_a_stale_version_is_reported_before_an_invalid_transition() -> N
         plan_decision(ReviewState.OPEN, 1, ReviewDisposition.ACKNOWLEDGE, 2)
 
 
-@pytest.mark.parametrize("note", [None, "x", "Seen on 2026-12-20.", "line one\nline two\tTabbed", "é" * 500])
+@pytest.mark.parametrize(
+    "note", [None, "x", "Seen on 2026-12-20.", "line one\nline two\tTabbed", "é" * 500]
+)
 def test_rev_003_acceptable_notes_are_returned_unchanged(note: str | None) -> None:
     assert validate_note(note) == note
 
 
 @pytest.mark.parametrize(
     "note",
-    ["", "   ", "\n\t", "x" * 501, "bad\x00byte", "bell\x07", "esc\x1b[31m", "del\x7f", 42, b"bytes"],
+    [
+        "",
+        "   ",
+        "\n\t",
+        "x" * 501,
+        "bad\x00byte",
+        "bell\x07",
+        "esc\x1b[31m",
+        "del\x7f",
+        42,
+        b"bytes",
+    ],
 )
 def test_rev_003_unacceptable_notes_are_refused_not_repaired(note: object) -> None:
     with pytest.raises(InvalidReviewNoteError):

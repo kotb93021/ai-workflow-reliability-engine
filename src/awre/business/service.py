@@ -8,6 +8,7 @@ duplicate field-level semantic verification. It never approves or pays.
 from __future__ import annotations
 
 import uuid
+from typing import TypedDict
 
 from awre.business.gate import GateResult, run_gate
 from awre.business.models import (
@@ -25,6 +26,19 @@ from awre.business.rules import (
     evaluate_rules,
 )
 from awre.pipeline.models import PipelineResult
+
+
+class _CommonReportFields(TypedDict):
+    validation_run_id: str
+    policy_version: str
+    contract_document_id: str | None
+    invoice_document_id: str | None
+    contract_content_sha256: str | None
+    invoice_content_sha256: str | None
+    contract_foundation_outcome: str | None
+    invoice_foundation_outcome: str | None
+    contract_extracted_values: dict[str, str | None]
+    invoice_extracted_values: dict[str, str | None]
 
 
 def _blocked_outcome_for(findings: list[InputFinding]) -> BusinessOutcome:
@@ -48,7 +62,11 @@ class BusinessValidationService:
     def _view_integrity_findings(self, gate: GateResult) -> list[InputFinding]:
         findings: list[InputFinding] = []
         for role, assessment, required in (
-            (DocumentRole.CONTRACT, gate.contract, self._policy.contract_required_fields),
+            (
+                DocumentRole.CONTRACT,
+                gate.contract,
+                self._policy.contract_required_fields,
+            ),
             (DocumentRole.INVOICE, gate.invoice, self._policy.invoice_required_fields),
         ):
             view = assessment.view
@@ -77,7 +95,7 @@ class BusinessValidationService:
 
     @staticmethod
     def _blocked_report(
-        common: dict[str, object], gate: GateResult, findings: list[InputFinding]
+        common: _CommonReportFields, gate: GateResult, findings: list[InputFinding]
     ) -> BusinessValidationReport:
         return BusinessValidationReport(
             **common,
@@ -101,7 +119,7 @@ class BusinessValidationService:
             contract_required=self._policy.contract_required_fields,
             invoice_required=self._policy.invoice_required_fields,
         )
-        common = {
+        common: _CommonReportFields = {
             "validation_run_id": uuid.uuid4().hex,
             "policy_version": self._policy.version,
             "contract_document_id": gate.contract.document_id,
@@ -138,8 +156,12 @@ class BusinessValidationService:
 
         contract_view = gate.contract.view
         invoice_view = gate.invoice.view
-        if contract_view is None or invoice_view is None:  # unreachable after the check above
-            return self._blocked_report(common, gate, self._view_integrity_findings(gate))
+        if (
+            contract_view is None or invoice_view is None
+        ):  # unreachable after the check above
+            return self._blocked_report(
+                common, gate, self._view_integrity_findings(gate)
+            )
         results = evaluate_rules(self._policy, contract_view, invoice_view)
         failed = any(item.status is RuleStatus.FAIL for item in results)
         return BusinessValidationReport(

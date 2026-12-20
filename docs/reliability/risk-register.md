@@ -1,6 +1,6 @@
 # Reliability risk register
 
-Date: 2026-12-20. Scope: Day 004 Task 001 inspection of the local AWRE and n8n stack. Findings below come from the code and from observations recorded in `docs/verification/day-004-task-001.md`. A confirmed defect is something the earlier implementation did, or that this task observed. A potential risk is a remaining weakness that was not shown to fail in this task.
+Date: 2026-12-20. Scope: Day 004 Task 001 inspection of the local AWRE and n8n stack, updated after the Day 004 Task 002 security assessment. Findings below come from the code and from observations recorded in `docs/verification/day-004-task-001.md`. A confirmed defect is something the earlier implementation did, or that this task observed. A potential risk is a remaining weakness that was not shown to fail in this task.
 
 Severity: **high** can destroy local state or mislead a caller about a stored or retryable outcome. **medium** can leave the stack inconsistent or hide a failure. **low** is a bounded local limitation.
 
@@ -28,10 +28,13 @@ Severity: **high** can destroy local state or mislead a caller about a stored or
 | R-106 | medium | Gateway bound | The workflow lower bound uses received file bytes, the multipart boundary, and `fileName` when n8n recorded it. A body can still exceed AWRE's total limit if the extra framing is not visible in those fields. | Not observed after the fix for the long-filename case. AWRE still counts every received byte. |
 | R-107 | low | Alternate file limit | The gateway constants match AWRE's default 1 MiB file limit and 16 KiB framing allowance. Changing `AWRE_MAX_FILE_BYTES` does not rewrite those constants. | Documented. The committed workflow and the default launcher use the default limit. |
 | R-108 | medium | Local backups | Before an update, the launcher copies the n8n data directory under `runtime/n8n/.../backups`. That copy can contain the local account database and encryption state. | The directory is git-ignored. Backups are not committed. They remain on the local disk. |
-| R-109 | high | Exposure | The webhook and editor have no authentication and no TLS. | Unchanged. Both listeners stayed on `127.0.0.1` in the demo. |
+| R-109 | high | Exposure | The webhook and the AWRE API have no authentication and no TLS. The n8n editor owner sign-in is a separate control and does not authenticate those endpoints. | Unchanged. At the start of Day 004 Task 002 both listeners were on `127.0.0.1`. |
 | R-110 | medium | Package support | n8n 2.50.16 prints that the npm package is deprecated since v3 and that 2.x receives security fixes only. Official docs say n8n 3 is not published to npm. | Recorded. This task did not upgrade n8n. |
 | R-111 | low | Status command | `status` does not take the launcher lock. | Start and stop take the lock. Status only reads. |
 | R-112 | medium | Live provider | No live Gemini request was made. Provenance for live mode was not observed in this task. | Live execution remains NOT RUN. |
+| R-113 | medium | Coverage gaps | Persistence branch coverage was 67.3% after the Task 002 suite. Some stored-data failure branches remain untested. | Coverage does not prove those branches are correct. |
+| R-114 | low | Bandit asserts | Four internal `assert` statements remain. | Accepted for this prototype. They were not suppressed. |
+| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published GitHub Actions result is recorded in the Task 002 verification note. |
 
 ## Not findings
 

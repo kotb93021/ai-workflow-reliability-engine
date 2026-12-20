@@ -94,7 +94,9 @@ class BusinessRuleResult(BaseModel):
     def validate_result(self) -> BusinessRuleResult:
         if self.monetary_discrepancy is not None:
             if self.rule_id != "RULE-004" or self.status is not RuleStatus.FAIL:
-                raise ValueError("a monetary discrepancy is only valid on a failed RULE-004")
+                raise ValueError(
+                    "a monetary discrepancy is only valid on a failed RULE-004"
+                )
         if self.status in {RuleStatus.PASS, RuleStatus.FAIL} and not self.evidence:
             raise ValueError("evaluated rule results require evidence references")
         return self
@@ -125,8 +127,12 @@ class BusinessValidationReport(BaseModel):
     def validate_outcome_consistency(self) -> BusinessValidationReport:
         statuses = [item.status for item in self.rule_results]
         if self.outcome is BusinessOutcome.BUSINESS_RULES_PASSED:
-            if self.input_findings or any(status is not RuleStatus.PASS for status in statuses):
-                raise ValueError("BUSINESS_RULES_PASSED requires all rules to pass and no findings")
+            if self.input_findings or any(
+                status is not RuleStatus.PASS for status in statuses
+            ):
+                raise ValueError(
+                    "BUSINESS_RULES_PASSED requires all rules to pass and no findings"
+                )
             if not statuses:
                 raise ValueError("BUSINESS_RULES_PASSED requires evaluated rules")
         elif self.outcome is BusinessOutcome.BUSINESS_EXCEPTION:

@@ -14,7 +14,6 @@ from awre.ingestion.loader import IngestionResult
 from awre.schemas.contract import ContractExtraction
 from awre.schemas.document import DocumentKind
 from awre.schemas.extraction import ExtractionResult
-from awre.schemas.fields import ExtractedField
 from awre.schemas.invoice import InvoiceExtraction
 from awre.schemas.status import ProcessingState
 from awre.validation.models import (
@@ -25,6 +24,7 @@ from awre.validation.models import (
 )
 from awre.validation.rules import DEFAULT_RULES, VerificationRules
 from awre.validation.semantic import (
+    VerifiableField,
     layout_is_supported,
     parse_labeled_values,
     verify_field,
@@ -33,7 +33,7 @@ from awre.validation.semantic import (
 
 def _payload_fields(
     extraction: ExtractionResult,
-) -> tuple[DocumentKind, dict[str, ExtractedField[object]]]:
+) -> tuple[DocumentKind, dict[str, VerifiableField]]:
     if extraction.invoice is not None:
         invoice: InvoiceExtraction = extraction.invoice
         return DocumentKind.INVOICE, {
@@ -60,7 +60,10 @@ def _payload_fields(
 
 def _counts(results: list[FieldVerificationResult]) -> dict[str, int]:
     counter = Counter(item.status.value for item in results)
-    return {status.value: int(counter.get(status.value, 0)) for status in FieldVerificationStatus}
+    return {
+        status.value: int(counter.get(status.value, 0))
+        for status in FieldVerificationStatus
+    }
 
 
 def _failed_report(
@@ -100,9 +103,15 @@ def _identity_failure(
         return "DOCUMENT_TYPE_MISMATCH"
     if extraction.document.kind not in {DocumentKind.INVOICE, DocumentKind.CONTRACT}:
         return "DOCUMENT_TYPE_MISMATCH"
-    if extraction.invoice is not None and extraction.document.kind is not DocumentKind.INVOICE:
+    if (
+        extraction.invoice is not None
+        and extraction.document.kind is not DocumentKind.INVOICE
+    ):
         return "DOCUMENT_TYPE_MISMATCH"
-    if extraction.contract is not None and extraction.document.kind is not DocumentKind.CONTRACT:
+    if (
+        extraction.contract is not None
+        and extraction.document.kind is not DocumentKind.CONTRACT
+    ):
         return "DOCUMENT_TYPE_MISMATCH"
     ingested_pages = ingested.metadata.page_count
     extracted_pages = extraction.document.page_count
@@ -110,7 +119,10 @@ def _identity_failure(
         return "PAGE_BOUNDARY_MISMATCH"
     if ingested_pages != extracted_pages or ingested_pages != len(ingested.pages):
         return "PAGE_BOUNDARY_MISMATCH"
-    if ingested.pages[0].page_number != 1 or ingested.pages[-1].page_number != ingested_pages:
+    if (
+        ingested.pages[0].page_number != 1
+        or ingested.pages[-1].page_number != ingested_pages
+    ):
         return "PAGE_BOUNDARY_MISMATCH"
     return None
 
@@ -172,7 +184,9 @@ class VerificationService:
         ]
 
         required = active_rules.required_fields(kind)
-        required_results = [item for item in field_results if item.field_name in required]
+        required_results = [
+            item for item in field_results if item.field_name in required
+        ]
         review_reasons = [
             f"{item.field_name}:{item.reason_code}"
             for item in field_results
@@ -190,7 +204,11 @@ class VerificationService:
         extraction_blocks_verification = extraction.status.review_required
         if extraction_blocks_verification:
             review_reasons.append("EXTRACTION_REVIEW_REQUIRED")
-        if fully_verified and not optional_blocking and not extraction_blocks_verification:
+        if (
+            fully_verified
+            and not optional_blocking
+            and not extraction_blocks_verification
+        ):
             outcome = DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
         else:
             outcome = DocumentVerificationOutcome.REVIEW_REQUIRED

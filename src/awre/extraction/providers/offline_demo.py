@@ -29,7 +29,9 @@ MODE = "mock"
 def text_digest(document_text: str) -> str:
     """SHA-256 of the document text with Windows line endings normalized to LF."""
 
-    return hashlib.sha256(document_text.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        document_text.replace("\r\n", "\n").encode("utf-8")
+    ).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -121,7 +123,7 @@ class OfflineDemoProvider:
 
     name = PROVIDER_NAME
     mode = MODE
-    model = None
+    model: str | None = None
 
     def __init__(self, catalog: tuple[DemoDocument, ...] = DEMO_CATALOG) -> None:
         self._by_digest = {entry.text_sha256: entry for entry in catalog}
@@ -136,9 +138,13 @@ class OfflineDemoProvider:
                 "documented synthetic sample documents"
             )
         if entry.kind is not request.kind:
-            raise ConfigurationError("the offline demo extractor recognized the document as a different kind")
+            raise ConfigurationError(
+                "the offline demo extractor recognized the document as a different kind"
+            )
         payload = build_mock_payload(
-            entry.kind, entry.true_values, value_overrides=dict(entry.simulated_misreads)
+            entry.kind,
+            entry.true_values,
+            value_overrides=dict(entry.simulated_misreads),
         )
         response = ScriptedMockProvider(payload).generate(request)
         return ProviderResponse(

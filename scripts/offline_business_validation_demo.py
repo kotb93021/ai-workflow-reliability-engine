@@ -21,7 +21,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from awre.business import BusinessOutcome, BusinessValidationReport, BusinessValidationService
+from awre.business import (
+    BusinessOutcome,
+    BusinessValidationReport,
+    BusinessValidationService,
+)
 from awre.extraction.providers.scripted import ScriptedMockProvider, build_mock_payload
 from awre.pipeline.models import PipelineResult
 from awre.pipeline.service import FoundationPipeline
@@ -45,7 +49,10 @@ CLASSIFICATION = {
 
 CONTRAST = (
     ("H", "Scenario 1: the AI extracts the WRONG invoice amount"),
-    ("I", "Scenario 2: the AI extracts the CORRECT amount, but the invoice violates the contract"),
+    (
+        "I",
+        "Scenario 2: the AI extracts the CORRECT amount, but the invoice violates the contract",
+    ),
 )
 
 
@@ -70,19 +77,39 @@ def _run_document(spec: dict[str, Any]) -> tuple[PipelineResult, dict[str, Any]]
 
 def _run_scenario(
     scenario: dict[str, Any],
-) -> tuple[PipelineResult, dict[str, Any], PipelineResult, dict[str, Any], BusinessValidationReport]:
+) -> tuple[
+    PipelineResult,
+    dict[str, Any],
+    PipelineResult,
+    dict[str, Any],
+    BusinessValidationReport,
+]:
     contract, contract_fixture = _run_document(scenario["contract"])
     invoice, invoice_fixture = _run_document(scenario["invoice"])
-    return contract, contract_fixture, invoice, invoice_fixture, BusinessValidationService().validate(contract, invoice)
+    return (
+        contract,
+        contract_fixture,
+        invoice,
+        invoice_fixture,
+        BusinessValidationService().validate(contract, invoice),
+    )
 
 
 def _print_detail(title: str, scenario: dict[str, Any]) -> BusinessValidationReport:
-    contract, contract_fixture, invoice, invoice_fixture, report = _run_scenario(scenario)
+    contract, contract_fixture, invoice, invoice_fixture, report = _run_scenario(
+        scenario
+    )
     print("=" * 78)
     print(title)
     print("=" * 78)
-    print("SIMULATED provider output (not Gemini). provider:", invoice.evidence.provider_name,
-          "| mode:", invoice.evidence.mode, "| mock_generated:", invoice.evidence.mock_generated)
+    print(
+        "SIMULATED provider output (not Gemini). provider:",
+        invoice.evidence.provider_name,
+        "| mode:",
+        invoice.evidence.mode,
+        "| mock_generated:",
+        invoice.evidence.mock_generated,
+    )
     print("contract source:", contract_fixture["source_path"])
     print("invoice source: ", invoice_fixture["source_path"])
     print()
@@ -93,7 +120,11 @@ def _print_detail(title: str, scenario: dict[str, Any]) -> BusinessValidationRep
         for item in invoice.verification.field_results:
             if item.field_name == "total_amount":
                 print("  amount observed in the source:", item.observed_source_value)
-                print("  field verification status:    ", item.status.value, f"({item.reason_code})")
+                print(
+                    "  field verification status:    ",
+                    item.status.value,
+                    f"({item.reason_code})",
+                )
     print("  invoice foundation outcome:   ", invoice.outcome.value)
     print("  contract foundation outcome:  ", contract.outcome.value)
     print()
@@ -108,10 +139,17 @@ def _print_detail(title: str, scenario: dict[str, Any]) -> BusinessValidationRep
         print(line)
     for finding in report.input_findings:
         role = "pair" if finding.document_role is None else finding.document_role.value
-        print(f"  finding [{finding.category.value}] {role} {finding.field_name or '-'}: {finding.reason_code}")
+        print(
+            f"  finding [{finding.category.value}] {role} {finding.field_name or '-'}: {finding.reason_code}"
+        )
     print("  may_continue_workflow:", report.may_continue_workflow)
     print("  human_review_required:", report.human_review_required)
-    print("  financial_approval:", report.financial_approval, "| payment_action:", report.payment_action)
+    print(
+        "  financial_approval:",
+        report.financial_approval,
+        "| payment_action:",
+        report.payment_action,
+    )
     print()
     print("  CLASSIFICATION:", CLASSIFICATION[report.outcome])
     print()
@@ -120,14 +158,22 @@ def _print_detail(title: str, scenario: dict[str, Any]) -> BusinessValidationRep
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Offline business validation demo")
-    parser.add_argument("--all", action="store_true", help="run every synthetic scenario in a table")
+    parser.add_argument(
+        "--all", action="store_true", help="run every synthetic scenario in a table"
+    )
     args = parser.parse_args(argv)
 
     print("AWRE offline business validation demo")
-    print("All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output.")
-    print("Passing business rules is not financial approval. No payment is ever initiated.")
+    print(
+        "All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output."
+    )
+    print(
+        "Passing business rules is not financial approval. No payment is ever initiated."
+    )
     print()
-    scenarios = {item["id"]: item for item in _load("business-scenarios.json")["scenarios"]}
+    scenarios = {
+        item["id"]: item for item in _load("business-scenarios.json")["scenarios"]
+    }
 
     if args.all:
         print(f"{'id':<3} {'outcome':<30} {'failed/blocked rules':<44} title")
@@ -138,7 +184,9 @@ def main(argv: list[str] | None = None) -> int:
                 for item in report.rule_results
                 if item.status.value == "FAIL"
             ) or ("all rules blocked" if report.input_findings else "none")
-            print(f"{scenario_id:<3} {report.outcome.value:<30} {flagged:<44} {scenario['title']}")
+            print(
+                f"{scenario_id:<3} {report.outcome.value:<30} {flagged:<44} {scenario['title']}"
+            )
         return 0
 
     reports: dict[str, BusinessValidationReport] = {}
@@ -150,7 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     print("Contrast")
     print("=" * 78)
     print("  AI extracts the wrong amount ->", wrong_amount.outcome.value)
-    print("  AI extracts the right amount, invoice violates contract ->", genuine.outcome.value)
+    print(
+        "  AI extracts the right amount, invoice violates contract ->",
+        genuine.outcome.value,
+    )
     ok = (
         wrong_amount.outcome is BusinessOutcome.SOURCE_VERIFICATION_REQUIRED
         and genuine.outcome is BusinessOutcome.BUSINESS_EXCEPTION

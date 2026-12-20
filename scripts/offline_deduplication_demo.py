@@ -54,14 +54,78 @@ class Step:
 
 
 STEPS = (
-    Step("1. First invoice submission", "matching-invoice-001", "demo-key-001", None, C.NEW_INVOICE, I.FIRST_EXECUTION, 1),
-    Step("2. Identical file replay (new key)", "matching-invoice-001", "demo-key-002", None, C.EXACT_FILE_DUPLICATE, I.FIRST_EXECUTION, 1),
-    Step("3. Renamed duplicate (same bytes, new filename)", "matching-invoice-001", "demo-key-003", "scanned-copy-final.txt", C.EXACT_FILE_DUPLICATE, I.FIRST_EXECUTION, 1),
-    Step("4. Same invoice exported as PDF (different bytes)", "matching-invoice-001-pdf", "demo-key-004", None, C.BUSINESS_DUPLICATE, I.FIRST_EXECUTION, 1),
-    Step("5. Conflicting duplicate (same identity, different amount)", "conflicting-amount-invoice-001", "demo-key-005", None, C.CONFLICTING_DUPLICATE, I.FIRST_EXECUTION, 1),
-    Step("6. Safe idempotent replay (same key, same request)", "matching-invoice-001", "demo-key-001", None, C.NEW_INVOICE, I.REPLAYED, 1),
-    Step("7. Idempotency key conflict (same key, different request)", "conflicting-amount-invoice-001", "demo-key-001", None, C.IDEMPOTENCY_CONFLICT, I.KEY_CONFLICT, 1),
-    Step("8. A different invoice from the same vendor", "amount-discrepancy-invoice-001", "demo-key-008", None, C.NEW_INVOICE, I.FIRST_EXECUTION, 2),
+    Step(
+        "1. First invoice submission",
+        "matching-invoice-001",
+        "demo-key-001",
+        None,
+        C.NEW_INVOICE,
+        I.FIRST_EXECUTION,
+        1,
+    ),
+    Step(
+        "2. Identical file replay (new key)",
+        "matching-invoice-001",
+        "demo-key-002",
+        None,
+        C.EXACT_FILE_DUPLICATE,
+        I.FIRST_EXECUTION,
+        1,
+    ),
+    Step(
+        "3. Renamed duplicate (same bytes, new filename)",
+        "matching-invoice-001",
+        "demo-key-003",
+        "scanned-copy-final.txt",
+        C.EXACT_FILE_DUPLICATE,
+        I.FIRST_EXECUTION,
+        1,
+    ),
+    Step(
+        "4. Same invoice exported as PDF (different bytes)",
+        "matching-invoice-001-pdf",
+        "demo-key-004",
+        None,
+        C.BUSINESS_DUPLICATE,
+        I.FIRST_EXECUTION,
+        1,
+    ),
+    Step(
+        "5. Conflicting duplicate (same identity, different amount)",
+        "conflicting-amount-invoice-001",
+        "demo-key-005",
+        None,
+        C.CONFLICTING_DUPLICATE,
+        I.FIRST_EXECUTION,
+        1,
+    ),
+    Step(
+        "6. Safe idempotent replay (same key, same request)",
+        "matching-invoice-001",
+        "demo-key-001",
+        None,
+        C.NEW_INVOICE,
+        I.REPLAYED,
+        1,
+    ),
+    Step(
+        "7. Idempotency key conflict (same key, different request)",
+        "conflicting-amount-invoice-001",
+        "demo-key-001",
+        None,
+        C.IDEMPOTENCY_CONFLICT,
+        I.KEY_CONFLICT,
+        1,
+    ),
+    Step(
+        "8. A different invoice from the same vendor",
+        "amount-discrepancy-invoice-001",
+        "demo-key-008",
+        None,
+        C.NEW_INVOICE,
+        I.FIRST_EXECUTION,
+        2,
+    ),
 )
 
 
@@ -71,7 +135,9 @@ def _fixture(name: str) -> dict[str, Any]:
 
 def _run_pipeline(fixture: dict[str, Any], path: Path):
     payload = build_mock_payload(DocumentKind.INVOICE, fixture["fields"])
-    return FoundationPipeline(ScriptedMockProvider(payload)).run(path, kind=DocumentKind.INVOICE)
+    return FoundationPipeline(ScriptedMockProvider(payload)).run(
+        path, kind=DocumentKind.INVOICE
+    )
 
 
 def _describe(report: DeduplicationReport) -> list[str]:
@@ -97,15 +163,21 @@ def _describe(report: DeduplicationReport) -> list[str]:
     if report.original_execution_id is not None:
         lines.append(f"  original execution:  {report.original_execution_id[:12]}...")
     lines.append(f"  registered now:      {report.registered}")
-    lines.append(f"  financial_approval={report.financial_approval} payment_action={report.payment_action}")
+    lines.append(
+        f"  financial_approval={report.financial_approval} payment_action={report.payment_action}"
+    )
     return lines
 
 
 def main() -> int:
     print("AWRE offline deduplication and idempotency demo")
-    print("All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output.")
+    print(
+        "All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output."
+    )
     print("The registry is in memory only and is discarded when this process exits.")
-    print("Registering an invoice means 'seen', not approved. No payment is ever initiated.")
+    print(
+        "Registering an invoice means 'seen', not approved. No payment is ever initiated."
+    )
     print()
 
     registry = InMemoryRegistry()
@@ -130,8 +202,10 @@ def main() -> int:
             print("=" * 78)
             print(f"  file:                {source.name}")
             print(f"  idempotency key:     {step.key}")
-            print(f"  simulated provider:  {result.evidence.provider_name} (mode={result.evidence.mode}, "
-                  f"mock_generated={result.evidence.mock_generated})")
+            print(
+                f"  simulated provider:  {result.evidence.provider_name} (mode={result.evidence.mode}, "
+                f"mock_generated={result.evidence.mock_generated})"
+            )
             for line in _describe(report):
                 print(line)
             print(f"  REGISTRY SIZE AFTER: {size}")
@@ -143,7 +217,14 @@ def main() -> int:
             all_as_expected = all_as_expected and matches
             print(f"  as expected:         {'yes' if matches else 'NO'}")
             print()
-            summary.append((step.title.split(".")[0], report.classification.value, report.idempotency_outcome.value, size))
+            summary.append(
+                (
+                    step.title.split(".")[0],
+                    report.classification.value,
+                    report.idempotency_outcome.value,
+                    size,
+                )
+            )
 
     print("=" * 78)
     print("Summary")
@@ -152,7 +233,10 @@ def main() -> int:
     for number, classification, idempotency, size in summary:
         print(f"{number:<5}{classification:<24}{idempotency:<18}{size}")
     print()
-    print("All steps matched the independently written expectations:", "yes" if all_as_expected else "NO")
+    print(
+        "All steps matched the independently written expectations:",
+        "yes" if all_as_expected else "NO",
+    )
     return 0 if all_as_expected else 1
 
 

@@ -65,8 +65,15 @@ class DemoProvider:
         self._scripts: dict[DocumentKind, ScriptedMockProvider] = {}
         self._errors: dict[DocumentKind, Exception] = {}
 
-    def script(self, kind: DocumentKind, fixture_name: str, value_overrides: dict[str, str] | None) -> None:
-        payload = build_mock_payload(kind, _fixture(fixture_name)["fields"], value_overrides=value_overrides)
+    def script(
+        self,
+        kind: DocumentKind,
+        fixture_name: str,
+        value_overrides: dict[str, str] | None,
+    ) -> None:
+        payload = build_mock_payload(
+            kind, _fixture(fixture_name)["fields"], value_overrides=value_overrides
+        )
         self._scripts[kind] = ScriptedMockProvider(payload)
         self._errors.pop(kind, None)
 
@@ -100,29 +107,138 @@ class Step:
 
 
 STEPS = (
-    Step("1. Valid new invoice", CONTRACT, "matching-invoice-001", "demo-1",
-         R.READY_FOR_HUMAN_REVIEW, W.FIRST_EXECUTION, False, None, 1, 1, 2),
-    Step("2. Incorrect AI extraction (simulated invoice total 9999.00)", CONTRACT, "matching-invoice-001", "demo-2",
-         R.SOURCE_VERIFICATION_REQUIRED, W.FIRST_EXECUTION, False,
-         ExceptionCategory.UNSUPPORTED_OR_CONTRADICTED_EXTRACTION, 1, 2, 2,
-         invoice_overrides={"total_amount": "9999.00"}),
-    Step("3. Genuine business discrepancy (invoice overbills the contract)", CONTRACT, "amount-discrepancy-invoice-001",
-         "demo-3", R.BUSINESS_EXCEPTION, W.FIRST_EXECUTION, False, ExceptionCategory.BUSINESS_RULE_VIOLATION, 2, 3, 2),
-    Step("4. Exact duplicate of step 1 under a new key", CONTRACT, "matching-invoice-001", "demo-4",
-         R.DUPLICATE_BLOCKED, W.FIRST_EXECUTION, False, ExceptionCategory.DUPLICATE_INVOICE, 2, 3, 2),
-    Step("5. Business duplicate (reissued document, same invoice identity)", CONTRACT, "reissued-invoice-001", "demo-5",
-         R.DUPLICATE_BLOCKED, W.FIRST_EXECUTION, False, ExceptionCategory.DUPLICATE_INVOICE, 2, 3, 2),
-    Step("6. Conflicting duplicate (same identity, different amount)", CONTRACT, "conflicting-amount-invoice-001",
-         "demo-6", R.DUPLICATE_CONFLICT, W.FIRST_EXECUTION, False, ExceptionCategory.CONFLICTING_DUPLICATE, 2, 4, 2),
-    Step("7. Provider timeout on the invoice (simulated)", CONTRACT, "matching-invoice-001", "demo-7",
-         R.RETRYABLE_FAILURE, W.NOT_RECORDED, True, ExceptionCategory.PROVIDER_TIMEOUT, 2, 4, 2,
-         timeout_on_invoice=True),
-    Step("8. Idempotent replay of step 1 (same key, same request)", CONTRACT, "matching-invoice-001", "demo-1",
-         R.IDEMPOTENT_REPLAY, W.REPLAYED, False, None, 2, 4, 0),
-    Step("9. Idempotency conflict (step 1 key, different invoice)", CONTRACT, "amount-discrepancy-invoice-001", "demo-1",
-         R.IDEMPOTENCY_CONFLICT, W.KEY_CONFLICT, False, ExceptionCategory.IDEMPOTENCY_CONFLICT, 2, 4, 0),
-    Step("10. Changed contract under the step 1 key", UNVERIFIED_CONTRACT, "matching-invoice-001", "demo-1",
-         R.IDEMPOTENCY_CONFLICT, W.KEY_CONFLICT, False, ExceptionCategory.IDEMPOTENCY_CONFLICT, 2, 4, 0),
+    Step(
+        "1. Valid new invoice",
+        CONTRACT,
+        "matching-invoice-001",
+        "demo-1",
+        R.READY_FOR_HUMAN_REVIEW,
+        W.FIRST_EXECUTION,
+        False,
+        None,
+        1,
+        1,
+        2,
+    ),
+    Step(
+        "2. Incorrect AI extraction (simulated invoice total 9999.00)",
+        CONTRACT,
+        "matching-invoice-001",
+        "demo-2",
+        R.SOURCE_VERIFICATION_REQUIRED,
+        W.FIRST_EXECUTION,
+        False,
+        ExceptionCategory.UNSUPPORTED_OR_CONTRADICTED_EXTRACTION,
+        1,
+        2,
+        2,
+        invoice_overrides={"total_amount": "9999.00"},
+    ),
+    Step(
+        "3. Genuine business discrepancy (invoice overbills the contract)",
+        CONTRACT,
+        "amount-discrepancy-invoice-001",
+        "demo-3",
+        R.BUSINESS_EXCEPTION,
+        W.FIRST_EXECUTION,
+        False,
+        ExceptionCategory.BUSINESS_RULE_VIOLATION,
+        2,
+        3,
+        2,
+    ),
+    Step(
+        "4. Exact duplicate of step 1 under a new key",
+        CONTRACT,
+        "matching-invoice-001",
+        "demo-4",
+        R.DUPLICATE_BLOCKED,
+        W.FIRST_EXECUTION,
+        False,
+        ExceptionCategory.DUPLICATE_INVOICE,
+        2,
+        3,
+        2,
+    ),
+    Step(
+        "5. Business duplicate (reissued document, same invoice identity)",
+        CONTRACT,
+        "reissued-invoice-001",
+        "demo-5",
+        R.DUPLICATE_BLOCKED,
+        W.FIRST_EXECUTION,
+        False,
+        ExceptionCategory.DUPLICATE_INVOICE,
+        2,
+        3,
+        2,
+    ),
+    Step(
+        "6. Conflicting duplicate (same identity, different amount)",
+        CONTRACT,
+        "conflicting-amount-invoice-001",
+        "demo-6",
+        R.DUPLICATE_CONFLICT,
+        W.FIRST_EXECUTION,
+        False,
+        ExceptionCategory.CONFLICTING_DUPLICATE,
+        2,
+        4,
+        2,
+    ),
+    Step(
+        "7. Provider timeout on the invoice (simulated)",
+        CONTRACT,
+        "matching-invoice-001",
+        "demo-7",
+        R.RETRYABLE_FAILURE,
+        W.NOT_RECORDED,
+        True,
+        ExceptionCategory.PROVIDER_TIMEOUT,
+        2,
+        4,
+        2,
+        timeout_on_invoice=True,
+    ),
+    Step(
+        "8. Idempotent replay of step 1 (same key, same request)",
+        CONTRACT,
+        "matching-invoice-001",
+        "demo-1",
+        R.IDEMPOTENT_REPLAY,
+        W.REPLAYED,
+        False,
+        None,
+        2,
+        4,
+        0,
+    ),
+    Step(
+        "9. Idempotency conflict (step 1 key, different invoice)",
+        CONTRACT,
+        "amount-discrepancy-invoice-001",
+        "demo-1",
+        R.IDEMPOTENCY_CONFLICT,
+        W.KEY_CONFLICT,
+        False,
+        ExceptionCategory.IDEMPOTENCY_CONFLICT,
+        2,
+        4,
+        0,
+    ),
+    Step(
+        "10. Changed contract under the step 1 key",
+        UNVERIFIED_CONTRACT,
+        "matching-invoice-001",
+        "demo-1",
+        R.IDEMPOTENCY_CONFLICT,
+        W.KEY_CONFLICT,
+        False,
+        ExceptionCategory.IDEMPOTENCY_CONFLICT,
+        2,
+        4,
+        0,
+    ),
 )
 
 
@@ -147,19 +263,33 @@ def _describe(result: WorkflowResult) -> list[str]:
         subject = "-" if item.subject is None else item.subject.value
         lines.append(f"    {item.stage.value:<22}{subject:<10}{item.status.value}")
     if result.original_workflow_execution_id is not None:
-        lines.append(f"  replay reference:    original execution {result.original_workflow_execution_id[:12]}...")
+        lines.append(
+            f"  replay reference:    original execution {result.original_workflow_execution_id[:12]}..."
+        )
     lines.append(f"  final state:         {result.final_state.value}")
-    lines.append(f"  events recorded:     {len(result.events)}   duration: {result.duration_ms} ms")
-    lines.append(f"  review item id:     {result.review_item_id[:12] + '...' if result.review_item_id else 'none'}")
-    lines.append(f"  financial_approval={result.financial_approval} payment_action={result.payment_action}")
+    lines.append(
+        f"  events recorded:     {len(result.events)}   duration: {result.duration_ms} ms"
+    )
+    lines.append(
+        f"  review item id:     {result.review_item_id[:12] + '...' if result.review_item_id else 'none'}"
+    )
+    lines.append(
+        f"  financial_approval={result.financial_approval} payment_action={result.payment_action}"
+    )
     return lines
 
 
 def main() -> int:
     print("AWRE offline workflow orchestration demo")
-    print("All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output.")
-    print("No API key is used. The registry and ledger are in memory only and are discarded on exit.")
-    print("Registering an invoice means 'seen', not approved. No payment is ever initiated.")
+    print(
+        "All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output."
+    )
+    print(
+        "No API key is used. The registry and ledger are in memory only and are discarded on exit."
+    )
+    print(
+        "Registering an invoice means 'seen', not approved. No payment is ever initiated."
+    )
     print()
 
     provider = DemoProvider()
@@ -180,7 +310,9 @@ def main() -> int:
         provider.script(DocumentKind.CONTRACT, step.contract, None)
         provider.script(DocumentKind.INVOICE, step.invoice, step.invoice_overrides)
         if step.timeout_on_invoice:
-            provider.fail(DocumentKind.INVOICE, TimeoutError_("simulated provider timeout"))
+            provider.fail(
+                DocumentKind.INVOICE, TimeoutError_("simulated provider timeout")
+            )
         calls_before = provider.calls
 
         result = service.run(_source(step.contract), _source(step.invoice), step.key)
@@ -221,17 +353,33 @@ def main() -> int:
         all_as_expected = all_as_expected and matches
         print(f"  as expected:         {'yes' if matches else 'NO'}")
         print()
-        summary.append((step.title.split(".")[0], result.routing_outcome.value, result.idempotency_outcome.value,
-                        result.retry_eligible, size, reviews, calls))
+        summary.append(
+            (
+                step.title.split(".")[0],
+                result.routing_outcome.value,
+                result.idempotency_outcome.value,
+                result.retry_eligible,
+                size,
+                reviews,
+                calls,
+            )
+        )
 
     print("=" * 78)
     print("Summary")
     print("=" * 78)
-    print(f"{'step':<5}{'routing outcome':<30}{'idempotency':<18}{'retry':<7}{'registry':<10}{'reviews':<9}calls")
+    print(
+        f"{'step':<5}{'routing outcome':<30}{'idempotency':<18}{'retry':<7}{'registry':<10}{'reviews':<9}calls"
+    )
     for number, outcome, idempotency, retry, size, reviews, calls in summary:
-        print(f"{number:<5}{outcome:<30}{idempotency:<18}{str(retry):<7}{size:<10}{reviews:<9}{calls}")
+        print(
+            f"{number:<5}{outcome:<30}{idempotency:<18}{str(retry):<7}{size:<10}{reviews:<9}{calls}"
+        )
     print()
-    print("All steps matched the independently written expectations:", "yes" if all_as_expected else "NO")
+    print(
+        "All steps matched the independently written expectations:",
+        "yes" if all_as_expected else "NO",
+    )
     return 0 if all_as_expected else 1
 
 

@@ -14,11 +14,11 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
+from tests.business_helpers import run_scenario, scenario_by_id, verified_pair
 
 from awre.business import BusinessOutcome, BusinessValidationService, RuleStatus
 from awre.business import service as service_module
 from awre.business.models import DocumentRole, FindingCategory
-from tests.business_helpers import run_scenario, scenario_by_id, verified_pair
 
 ALL_RULES = ("RULE-001", "RULE-002", "RULE-003", "RULE-004", "RULE-005")
 
@@ -59,10 +59,18 @@ def test_bus_025_invalid_source_verification_returns_explicit_blocked_report(
     scenario = scenario_by_id(scenario_id)
     _, _, report = run_scenario(scenario)
 
-    _assert_explicit_blocked(report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED)
-    named = {(item.document_role, item.field_name, item.reason_code) for item in report.input_findings}
+    _assert_explicit_blocked(
+        report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED
+    )
+    named = {
+        (item.document_role, item.field_name, item.reason_code)
+        for item in report.input_findings
+    }
     assert (role, field_name, reason_code) in named
-    assert all(item.category is FindingCategory.SOURCE_VERIFICATION for item in report.input_findings)
+    assert all(
+        item.category is FindingCategory.SOURCE_VERIFICATION
+        for item in report.input_findings
+    )
 
 
 def _gate_without_findings(monkeypatch: pytest.MonkeyPatch, *, mutate_view) -> None:
@@ -115,8 +123,13 @@ def test_bus_025_incomplete_verified_view_is_blocked_not_a_key_error(
 
     report = BusinessValidationService().validate(contract, invoice)
 
-    _assert_explicit_blocked(report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED)
-    named = {(item.document_role, item.field_name, item.reason_code) for item in report.input_findings}
+    _assert_explicit_blocked(
+        report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED
+    )
+    named = {
+        (item.document_role, item.field_name, item.reason_code)
+        for item in report.input_findings
+    }
     assert (role, field_name, "VERIFIED_VIEW_INCOMPLETE") in named
 
 
@@ -134,11 +147,17 @@ def test_bus_025_gate_with_neither_findings_nor_views_is_blocked_not_a_pass_or_c
 
     report = BusinessValidationService().validate(contract, invoice)
 
-    _assert_explicit_blocked(report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED)
-    assert {item.reason_code for item in report.input_findings} == {"VERIFIED_VIEW_INCOMPLETE"}
+    _assert_explicit_blocked(
+        report, outcome=BusinessOutcome.SOURCE_VERIFICATION_REQUIRED
+    )
+    assert {item.reason_code for item in report.input_findings} == {
+        "VERIFIED_VIEW_INCOMPLETE"
+    }
 
 
-def test_bus_025_blocked_reports_never_contain_a_rule_pass_or_fail_for_invalid_sources() -> None:
+def test_bus_025_blocked_reports_never_contain_a_rule_pass_or_fail_for_invalid_sources() -> (
+    None
+):
     """Invalid sources never yield PASS or FAIL rule results, so no business conclusion leaks."""
 
     for scenario_id in ("G", "H", "J"):

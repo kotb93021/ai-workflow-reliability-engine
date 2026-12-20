@@ -37,14 +37,22 @@ from awre.persistence import FaultInjector, open_stores
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = REPO_ROOT / "samples"
-WORKFLOW_FILE = REPO_ROOT / "integrations" / "n8n" / "workflows" / "awre-document-processing.json"
+WORKFLOW_FILE = (
+    REPO_ROOT / "integrations" / "n8n" / "workflows" / "awre-document-processing.json"
+)
 STACK_FILE = REPO_ROOT / "integrations" / "n8n" / "stack.py"
 
 CONTRACT = SAMPLES / "contracts" / "valid-contract-001.txt"
 MATCHING = SAMPLES / "invoices" / "matching-invoice-001.txt"  # INV-2001, 1250.00
-OVERBILLED = SAMPLES / "invoices" / "amount-discrepancy-invoice-001.txt"  # INV-2002, 1400.00
-CONFLICT = SAMPLES / "invoices" / "conflicting-amount-invoice-001.txt"  # INV-2001, 1300.00
-MISREAD = SAMPLES / "invoices" / "api-demo-misread-total-001.txt"  # INV-2090, simulated misread
+OVERBILLED = (
+    SAMPLES / "invoices" / "amount-discrepancy-invoice-001.txt"
+)  # INV-2002, 1400.00
+CONFLICT = (
+    SAMPLES / "invoices" / "conflicting-amount-invoice-001.txt"
+)  # INV-2001, 1300.00
+MISREAD = (
+    SAMPLES / "invoices" / "api-demo-misread-total-001.txt"
+)  # INV-2090, simulated misread
 
 AWRE_HOST = "127.0.0.1"
 AWRE_PORT = 8000  # the workflow's fixed, trusted target
@@ -66,7 +74,11 @@ stack = _load_stack()
 
 def n8n_installed() -> bool:
     config = stack.StackConfig()
-    return config.node_exe.is_file() and config.n8n_bin.is_file() and (config.runtime_dir / "versions.json").is_file()
+    return (
+        config.node_exe.is_file()
+        and config.n8n_bin.is_file()
+        and (config.runtime_dir / "versions.json").is_file()
+    )
 
 
 def free_port(start: int = 15678) -> int:
@@ -140,17 +152,23 @@ class LiveAwre:
             options["max_file_bytes"] = max_file_bytes
         if busy_timeout_ms is not None:
             options["busy_timeout_ms"] = busy_timeout_ms
-        self.settings = ApiSettings(database_path=self.db, upload_temp_root=workdir / "uploads", **options)
+        self.settings = ApiSettings(
+            database_path=self.db, upload_temp_root=workdir / "uploads", **options
+        )
         kwargs: dict[str, Any] = {"provider_factory": lambda settings: self.provider}
         if faults is not None:
-            kwargs["store_factory"] = lambda: open_stores(self.db, faults=faults, initialize=False)
+            kwargs["store_factory"] = lambda: open_stores(
+                self.db, faults=faults, initialize=False
+            )
         self.app = create_app(self.settings, **kwargs)
         self.server: uvicorn.Server | None = None
         self.thread: threading.Thread | None = None
 
     def __enter__(self) -> LiveAwre:
         require_port_free(AWRE_PORT, "AWRE")
-        config = uvicorn.Config(self.app, host=AWRE_HOST, port=AWRE_PORT, log_level="warning", lifespan="on")
+        config = uvicorn.Config(
+            self.app, host=AWRE_HOST, port=AWRE_PORT, log_level="warning", lifespan="on"
+        )
         self.server = uvicorn.Server(config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
@@ -200,7 +218,12 @@ class StubBackend:
             def do_POST(self) -> None:  # noqa: N802
                 length = int(self.headers.get("Content-Length", "0"))
                 body = self.rfile.read(length)
-                captured = Captured("POST", self.path, {k.lower(): v for k, v in self.headers.items()}, body)
+                captured = Captured(
+                    "POST",
+                    self.path,
+                    {k.lower(): v for k, v in self.headers.items()},
+                    body,
+                )
                 outer.requests.append(captured)
                 reply = outer.reply(captured) if callable(outer.reply) else outer.reply
                 if reply.delay:
@@ -290,7 +313,9 @@ class N8nRuntime:
 
     def log_text(self) -> str:
         log = self.config.state_dir / "logs" / "n8n.log"
-        return log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        return (
+            log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        )
 
 
 def file_part(source: Path | bytes, name: str) -> tuple[str, bytes, str]:

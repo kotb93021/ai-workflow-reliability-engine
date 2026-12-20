@@ -9,7 +9,6 @@ from awre.extraction.errors import (
     AuthenticationError,
     PermissionDeniedError,
     RateLimitError,
-    RefusedOrBlockedError,
     ServiceUnavailableError,
     TimeoutError_,
     UnsupportedModelError,
@@ -38,7 +37,7 @@ class MockExtractionProvider:
 
     name = "mock"
     mode = "mock"
-    model = None
+    model: str | None = None
 
     def __init__(self, scenario: str = "success_invoice") -> None:
         self.scenario = scenario

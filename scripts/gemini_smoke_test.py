@@ -64,7 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     print("configured_model:", settings.gemini_model)
     extraction_evidence = result.extraction_evidence
     response_model_version = (
-        None if extraction_evidence is None else extraction_evidence.response_model_version
+        None
+        if extraction_evidence is None
+        else extraction_evidence.response_model_version
     )
     print("response_model_version:", response_model_version)
     print("mode:", evidence.mode)

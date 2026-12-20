@@ -38,20 +38,38 @@ SUBMISSION_SUCCESS: dict[str, Any] = {
         "deduplication_classification": "NEW_INVOICE",
         "invoice_registered_by_this_execution": True,
         "registered_record_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
-        "review": {"review_item_id": "9a8b7c6d5e4f30211203f4e5d6c7b8a9", "state": "OPEN", "version": 1},
+        "review": {
+            "review_item_id": "9a8b7c6d5e4f30211203f4e5d6c7b8a9",
+            "state": "OPEN",
+            "version": 1,
+        },
         "provider_mode": "offline",
         "simulated": True,
-        "submitted_filenames": {"contract": "valid-contract-001.txt", "invoice": "matching-invoice-001.txt"},
+        "submitted_filenames": {
+            "contract": "valid-contract-001.txt",
+            "invoice": "matching-invoice-001.txt",
+        },
         "financial_approval": False,
         "payment_action": False,
     },
 }
 
 
-def error_example(code: str, message: str, *, retryable: bool = False, details: dict[str, Any] | None = None) -> dict[str, Any]:
+def error_example(
+    code: str,
+    message: str,
+    *,
+    retryable: bool = False,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         "api_version": "v1",
-        "error": {"code": code, "message": message, "retryable": retryable, "details": {} if details is None else details},
+        "error": {
+            "code": code,
+            "message": message,
+            "retryable": retryable,
+            "details": {} if details is None else details,
+        },
     }
 
 
@@ -73,7 +91,13 @@ UNCERTAIN_EXAMPLE = error_example(
 VERSION_CONFLICT_EXAMPLE = error_example(
     "REVIEW_VERSION_CONFLICT",
     "The review changed since it was read. Nothing was recorded. Read it again and retry.",
-    details={"expected_version": 1, "current_version": 2, "current_state": "ACKNOWLEDGED"},
+    details={
+        "expected_version": 1,
+        "current_version": 2,
+        "current_state": "ACKNOWLEDGED",
+    },
 )
+
+
 def json_example(value: dict[str, Any]) -> dict[str, Any]:
     return {"application/json": {"example": value}}

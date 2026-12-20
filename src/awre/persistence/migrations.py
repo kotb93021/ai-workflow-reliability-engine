@@ -226,7 +226,9 @@ class Migration:
 
     @property
     def checksum(self) -> str:
-        joined = "\n;\n".join(" ".join(statement.split()) for statement in self.statements)
+        joined = "\n;\n".join(
+            " ".join(statement.split()) for statement in self.statements
+        )
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
@@ -326,7 +328,9 @@ def _check_history(
         return {}
     applied = {
         row[0]: row[1]
-        for row in conn.execute("SELECT version, checksum FROM schema_migrations").fetchall()
+        for row in conn.execute(
+            "SELECT version, checksum FROM schema_migrations"
+        ).fetchall()
     }
     newest = max(applied, default=0)
     if newest > latest:
@@ -362,7 +366,9 @@ def apply_migrations(
     try:
         conn.execute("BEGIN")
     except sqlite3.Error as error:
-        raise DatabaseOperationError(f"cannot start the schema check: {error}") from error
+        raise DatabaseOperationError(
+            f"cannot start the schema check: {error}"
+        ) from error
     try:
         up_to_date = set(_check_history(conn, known, latest)) == set(known)
     except BaseException as error:
@@ -377,7 +383,9 @@ def apply_migrations(
     try:
         conn.execute("BEGIN IMMEDIATE")
     except sqlite3.Error as error:
-        raise DatabaseOperationError(f"cannot start the migration transaction: {error}") from error
+        raise DatabaseOperationError(
+            f"cannot start the migration transaction: {error}"
+        ) from error
     try:
         # Checked again under the write lock: another process may have migrated in between.
         applied = _check_history(conn, known, latest)
@@ -402,7 +410,9 @@ def apply_migrations(
     except BaseException as error:
         _rollback_quietly(conn)
         if isinstance(error, sqlite3.Error):
-            raise DatabaseOperationError(f"migration failed and was rolled back: {error}") from error
+            raise DatabaseOperationError(
+                f"migration failed and was rolled back: {error}"
+            ) from error
         raise
     return latest
 
@@ -420,21 +430,31 @@ def _backfill_provenance_already_in_result_json(conn: sqlite3.Connection) -> Non
 
     from awre.workflows.provenance import DocumentExecutionProvenance
 
-    rows = conn.execute("SELECT workflow_execution_id, result_json FROM workflow_executions").fetchall()
+    rows = conn.execute(
+        "SELECT workflow_execution_id, result_json FROM workflow_executions"
+    ).fetchall()
     for execution_id, result_json in rows:
         try:
             payload = json.loads(result_json)
         except (TypeError, ValueError) as error:
-            raise SchemaVersionError("a stored workflow result is not valid JSON") from error
+            raise SchemaVersionError(
+                "a stored workflow result is not valid JSON"
+            ) from error
         if not isinstance(payload, dict):
             raise SchemaVersionError("a stored workflow result is not a JSON object")
         if "contract_provenance" not in payload and "invoice_provenance" not in payload:
             continue
         try:
-            contract = DocumentExecutionProvenance.model_validate(payload["contract_provenance"])
-            invoice = DocumentExecutionProvenance.model_validate(payload["invoice_provenance"])
+            contract = DocumentExecutionProvenance.model_validate(
+                payload["contract_provenance"]
+            )
+            invoice = DocumentExecutionProvenance.model_validate(
+                payload["invoice_provenance"]
+            )
         except (KeyError, ValueError) as error:
-            raise SchemaVersionError("stored provenance in a workflow result failed validation") from error
+            raise SchemaVersionError(
+                "stored provenance in a workflow result failed validation"
+            ) from error
         for role, provenance in (("contract", contract), ("invoice", invoice)):
             simulated = provenance.simulated
             if simulated is True:

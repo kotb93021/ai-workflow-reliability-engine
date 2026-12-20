@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from awre.config import DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PDF_PAGES, load_settings
+from awre.config import load_settings
 from awre.ingestion.errors import (
     EmptyFileError,
     FileTooLargeError,
@@ -134,6 +134,7 @@ def ingest_document(
     data = _read_bounded(file_path, max_file_bytes=size_limit, filename=filename)
     content_sha256 = document_identity_hash(data=data, filename=filename)
 
+    pages: tuple[ExtractedPage, ...]
     if document_format is DocumentFormat.TXT:
         extracted_text = extract_txt(data, filename=filename)
         pages = (

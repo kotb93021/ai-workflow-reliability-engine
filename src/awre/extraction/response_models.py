@@ -26,9 +26,13 @@ class CandidateField(BaseModel):
             raise ValueError("quote must be a non-empty string when provided")
         if self.uncertain:
             if self.uncertainty_reason is None or self.uncertainty_reason.strip() == "":
-                raise ValueError("uncertain fields require a non-empty uncertainty_reason")
+                raise ValueError(
+                    "uncertain fields require a non-empty uncertainty_reason"
+                )
         elif self.uncertainty_reason is not None:
-            raise ValueError("uncertainty_reason is allowed only when uncertain is true")
+            raise ValueError(
+                "uncertainty_reason is allowed only when uncertain is true"
+            )
         return self
 
 

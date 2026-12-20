@@ -43,7 +43,9 @@ if sys.platform == "win32":
     import msvcrt
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW_FILE = REPO_ROOT / "integrations" / "n8n" / "workflows" / "awre-document-processing.json"
+WORKFLOW_FILE = (
+    REPO_ROOT / "integrations" / "n8n" / "workflows" / "awre-document-processing.json"
+)
 WEBHOOK_PATH = "/webhook/awre-submit"
 LOOPBACK = "127.0.0.1"
 DEFAULT_AWRE_PORT = 8000
@@ -86,7 +88,11 @@ class StackConfig:
     n8n_data_dir: Path = field(init=False)
 
     def __post_init__(self) -> None:
-        self.state_dir = self.state_root if self.state_root is not None else self.runtime_dir / "stack"
+        self.state_dir = (
+            self.state_root
+            if self.state_root is not None
+            else self.runtime_dir / "stack"
+        )
         self.n8n_data_dir = self.state_dir / "n8n-data"
         if self.awre_database is None:
             self.awre_database = self.state_dir / "awre-stack.db"
@@ -145,10 +151,17 @@ def validate_ports(config: StackConfig) -> None:
         "n8n task broker": config.broker_port,
     }
     for name, port in ports.items():
-        if isinstance(port, bool) or not isinstance(port, int) or port < 1024 or port > 65535:
+        if (
+            isinstance(port, bool)
+            or not isinstance(port, int)
+            or port < 1024
+            or port > 65535
+        ):
             raise StackError(f"{name} port must be an integer from 1024 to 65535")
     if len(set(ports.values())) != 3:
-        raise StackError("AWRE, n8n and the n8n task broker must use three different ports")
+        raise StackError(
+            "AWRE, n8n and the n8n task broker must use three different ports"
+        )
 
 
 # --------------------------------------------------------------------------- prerequisites
@@ -168,7 +181,9 @@ def check_prerequisites(config: StackConfig) -> dict[str, str]:
     versions = installed_versions(config)
     for path in (config.node_exe, config.n8n_bin):
         if not path.is_file():
-            raise StackError(f"missing {path.relative_to(REPO_ROOT)}; run scripts\\install_local_n8n.ps1")
+            raise StackError(
+                f"missing {path.relative_to(REPO_ROOT)}; run scripts\\install_local_n8n.ps1"
+            )
     if not WORKFLOW_FILE.is_file():
         raise StackError(f"missing {WORKFLOW_FILE.relative_to(REPO_ROOT)}")
     probe = subprocess.run(
@@ -177,7 +192,9 @@ def check_prerequisites(config: StackConfig) -> dict[str, str]:
         check=False,
     )
     if probe.returncode != 0:
-        raise StackError('the API dependencies are missing; run: pip install -e ".[api,dev]"')
+        raise StackError(
+            'the API dependencies are missing; run: pip install -e ".[api,dev]"'
+        )
     return versions
 
 
@@ -204,7 +221,16 @@ def require_free_port(port: int, what: str) -> None:
 def _system_environment() -> dict[str, str]:
     """The few Windows variables a child process needs. Nothing else is inherited."""
 
-    keep = ("SystemRoot", "SYSTEMROOT", "windir", "ComSpec", "PATHEXT", "OS", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS")
+    keep = (
+        "SystemRoot",
+        "SYSTEMROOT",
+        "windir",
+        "ComSpec",
+        "PATHEXT",
+        "OS",
+        "PROCESSOR_ARCHITECTURE",
+        "NUMBER_OF_PROCESSORS",
+    )
     return {key: os.environ[key] for key in keep if key in os.environ}
 
 
@@ -283,7 +309,9 @@ def n8n_environment(config: StackConfig) -> dict[str, str]:
 # ----------------------------------------------------------------------------- processes
 
 
-def _spawn(command: list[str], env: dict[str, str], log: Path, cwd: Path) -> subprocess.Popen[bytes]:
+def _spawn(
+    command: list[str], env: dict[str, str], log: Path, cwd: Path
+) -> subprocess.Popen[bytes]:
     log.parent.mkdir(parents=True, exist_ok=True)
     handle = log.open("wb")
     try:
@@ -294,7 +322,9 @@ def _spawn(command: list[str], env: dict[str, str], log: Path, cwd: Path) -> sub
             stdout=handle,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+            if sys.platform == "win32"
+            else 0,
         )
     finally:
         handle.close()  # the child keeps its own duplicate of the handle
@@ -304,7 +334,9 @@ def _kill_tree(pid: int) -> None:
     """Stop one process we started and its children. Never called for any other pid."""
 
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False
+        )
     else:  # pragma: no cover - the project targets Windows for this integration
         try:
             os.kill(pid, 15)
@@ -314,7 +346,12 @@ def _kill_tree(pid: int) -> None:
 
 def _pid_alive(pid: int) -> bool:
     if sys.platform == "win32":
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=False)
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         return f'"{pid}"' in out.stdout
     try:  # pragma: no cover
         os.kill(pid, 0)
@@ -340,7 +377,9 @@ def wait_until(check: Any, what: str, timeout: float) -> None:
     raise StackError(f"{what} did not become ready within {int(timeout)} seconds")
 
 
-def run_n8n_cli(config: StackConfig, args: list[str], timeout: float = 180) -> subprocess.CompletedProcess[str]:
+def run_n8n_cli(
+    config: StackConfig, args: list[str], timeout: float = 180
+) -> subprocess.CompletedProcess[str]:
     """Run an n8n CLI command with the same restricted environment as the server."""
 
     return subprocess.run(
@@ -356,7 +395,10 @@ def run_n8n_cli(config: StackConfig, args: list[str], timeout: float = 180) -> s
 def list_workflows(config: StackConfig) -> list[tuple[str, str]]:
     result = run_n8n_cli(config, ["list:workflow"])
     if result.returncode != 0:
-        raise StackError("n8n list:workflow failed: " + (result.stderr or result.stdout).strip()[-600:])
+        raise StackError(
+            "n8n list:workflow failed: "
+            + (result.stderr or result.stdout).strip()[-600:]
+        )
     rows = []
     for line in result.stdout.splitlines():
         if "|" in line and not line.startswith("["):
@@ -369,7 +411,9 @@ def _require_data_dir_inside_runtime(config: StackConfig) -> Path:
     data_dir = config.n8n_data_dir.resolve()
     runtime = config.runtime_dir.resolve()
     if data_dir != runtime and runtime not in data_dir.parents:
-        raise StackError("refusing to modify an n8n data folder outside the runtime directory")
+        raise StackError(
+            "refusing to modify an n8n data folder outside the runtime directory"
+        )
     return data_dir
 
 
@@ -390,7 +434,9 @@ def materialize_workflow(config: StackConfig, workflow: Path = WORKFLOW_FILE) ->
         if node.get("name") == "Forward Documents to AWRE":
             parameters = node.get("parameters") or {}
             if parameters.get("url") != TRUSTED_AWRE_URL:
-                raise StackError("the workflow destination is not the trusted loopback URL")
+                raise StackError(
+                    "the workflow destination is not the trusted loopback URL"
+                )
             parameters["url"] = f"http://{LOOPBACK}:{config.awre_port}/api/v1/workflows"
             found += 1
     if found != 1:
@@ -431,7 +477,10 @@ def _published_forward_url(config: StackConfig, workflow_id: str) -> str:
         ["export:workflow", f"--id={workflow_id}", "--published", f"--output={output}"],
     )
     if exported.returncode != 0:
-        raise StackError("n8n export of the published workflow failed: " + (exported.stderr or exported.stdout).strip()[-600:])
+        raise StackError(
+            "n8n export of the published workflow failed: "
+            + (exported.stderr or exported.stdout).strip()[-600:]
+        )
     raw = json.loads(output.read_text(encoding="utf-8"))
     item = raw[0] if isinstance(raw, list) else raw
     for node in item.get("nodes", []):
@@ -452,21 +501,33 @@ def import_workflow(config: StackConfig, workflow: Path = WORKFLOW_FILE) -> str:
     name = json.loads(workflow.read_text(encoding="utf-8"))["name"]
     result = run_n8n_cli(config, ["import:workflow", f"--input={workflow}"])
     if result.returncode != 0:
-        raise StackError("n8n import:workflow failed: " + (result.stderr or result.stdout).strip()[-600:])
-    matches = [identifier for identifier, title in list_workflows(config) if title == name]
+        raise StackError(
+            "n8n import:workflow failed: "
+            + (result.stderr or result.stdout).strip()[-600:]
+        )
+    matches = [
+        identifier for identifier, title in list_workflows(config) if title == name
+    ]
     if len(matches) != 1:
-        raise StackError(f"expected exactly one imported workflow named {name!r}, found {len(matches)}")
+        raise StackError(
+            f"expected exactly one imported workflow named {name!r}, found {len(matches)}"
+        )
     unpublished = run_n8n_cli(config, ["unpublish:workflow", f"--id={matches[0]}"])
     if unpublished.returncode != 0:
         # A workflow that was never published can refuse unpublish. Publication is checked next.
         pass
     published = run_n8n_cli(config, ["publish:workflow", f"--id={matches[0]}"])
     if published.returncode != 0:
-        raise StackError("n8n publish:workflow failed: " + (published.stderr or published.stdout).strip()[-600:])
+        raise StackError(
+            "n8n publish:workflow failed: "
+            + (published.stderr or published.stdout).strip()[-600:]
+        )
     expected = f"http://{LOOPBACK}:{config.awre_port}/api/v1/workflows"
     observed = _published_forward_url(config, matches[0])
     if observed != expected:
-        raise StackError("the published workflow does not call the trusted local AWRE URL")
+        raise StackError(
+            "the published workflow does not call the trusted local AWRE URL"
+        )
     return matches[0]
 
 
@@ -481,13 +542,29 @@ def prepare_workflow(config: StackConfig, workflow: Path = WORKFLOW_FILE) -> str
     _require_data_dir_inside_runtime(config)
     materialized = materialize_workflow(config, workflow)
     digest = _workflow_digest(materialized)
-    previous = config.workflow_marker.read_text(encoding="utf-8").strip() if config.workflow_marker.is_file() else None
+    previous = (
+        config.workflow_marker.read_text(encoding="utf-8").strip()
+        if config.workflow_marker.is_file()
+        else None
+    )
     if previous == digest and not config.update_flag.is_file():
-        matches = [identifier for identifier, title in list_workflows(config) if title == WORKFLOW_NAME]
-        if len(matches) == 1 and _published_forward_url(config, matches[0]) == f"http://{LOOPBACK}:{config.awre_port}/api/v1/workflows":
+        matches = [
+            identifier
+            for identifier, title in list_workflows(config)
+            if title == WORKFLOW_NAME
+        ]
+        if (
+            len(matches) == 1
+            and _published_forward_url(config, matches[0])
+            == f"http://{LOOPBACK}:{config.awre_port}/api/v1/workflows"
+        ):
             return matches[0]
     if config.update_flag.is_file():
-        backups = sorted((config.state_dir / "backups").glob("*")) if (config.state_dir / "backups").is_dir() else []
+        backups = (
+            sorted((config.state_dir / "backups").glob("*"))
+            if (config.state_dir / "backups").is_dir()
+            else []
+        )
         if backups:
             _restore_n8n_data(config, backups[-1])
     backup = _backup_n8n_data(config)
@@ -500,7 +577,9 @@ def prepare_workflow(config: StackConfig, workflow: Path = WORKFLOW_FILE) -> str
             _restore_n8n_data(config, backup)
         config.update_flag.unlink(missing_ok=True)
         raise
-    config.state_dir.joinpath("pending-workflow.sha256").write_text(digest, encoding="utf-8")
+    config.state_dir.joinpath("pending-workflow.sha256").write_text(
+        digest, encoding="utf-8"
+    )
     return identifier
 
 
@@ -509,7 +588,9 @@ def confirm_workflow_marker(config: StackConfig) -> None:
 
     pending = config.state_dir / "pending-workflow.sha256"
     if pending.is_file():
-        config.workflow_marker.write_text(pending.read_text(encoding="utf-8").strip(), encoding="utf-8")
+        config.workflow_marker.write_text(
+            pending.read_text(encoding="utf-8").strip(), encoding="utf-8"
+        )
         pending.unlink()
     config.update_flag.unlink(missing_ok=True)
 
@@ -524,11 +605,18 @@ def recorded_pid(config: StackConfig, name: str) -> int | None:
 def listening_addresses(pid: int) -> list[str]:
     """Local ``address:port`` pairs that process ``pid`` is listening on (TCP, from ``netstat``)."""
 
-    result = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        ["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, check=False
+    )
     found = []
     for line in result.stdout.splitlines():
         parts = line.split()
-        if len(parts) >= 5 and parts[0] == "TCP" and parts[3] == "LISTENING" and parts[4] == str(pid):
+        if (
+            len(parts) >= 5
+            and parts[0] == "TCP"
+            and parts[3] == "LISTENING"
+            and parts[4] == str(pid)
+        ):
             found.append(parts[1])
     return sorted(found)
 
@@ -536,11 +624,18 @@ def listening_addresses(pid: int) -> list[str]:
 def listening_on_port(port: int) -> list[str]:
     """Every local address that is listening on ``port``, whichever process owns it."""
 
-    result = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        ["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, check=False
+    )
     found = []
     for line in result.stdout.splitlines():
         parts = line.split()
-        if len(parts) >= 5 and parts[0] == "TCP" and parts[3] == "LISTENING" and parts[1].rsplit(":", 1)[-1] == str(port):
+        if (
+            len(parts) >= 5
+            and parts[0] == "TCP"
+            and parts[3] == "LISTENING"
+            and parts[1].rsplit(":", 1)[-1] == str(port)
+        ):
             found.append(parts[1])
     return sorted(found)
 
@@ -553,9 +648,9 @@ def observe_process(pid: int) -> dict[str, str] | None:
     if sys.platform != "win32":  # pragma: no cover - this integration targets Windows
         return None
     script = (
-        "$p = Get-CimInstance Win32_Process -Filter \"ProcessId="
+        '$p = Get-CimInstance Win32_Process -Filter "ProcessId='
         + str(int(pid))
-        + "\"; if ($p) { $p | Select-Object ProcessId,CreationDate,ExecutablePath,CommandLine | ConvertTo-Json -Compress }"
+        + '"; if ($p) { $p | Select-Object ProcessId,CreationDate,ExecutablePath,CommandLine | ConvertTo-Json -Compress }'
     )
     result = subprocess.run(
         ["powershell", "-NoProfile", "-Command", script],
@@ -580,7 +675,9 @@ def observe_process(pid: int) -> dict[str, str] | None:
     }
 
 
-def _identity_matches(name: str, recorded: dict[str, str], observed: dict[str, str]) -> bool:
+def _identity_matches(
+    name: str, recorded: dict[str, str], observed: dict[str, str]
+) -> bool:
     marker = _PROCESS_MARKERS[name]
     if marker not in observed["command"]:
         return False
@@ -667,7 +764,9 @@ class _StackLock:
             except OSError as error:
                 self.handle.close()
                 self.handle = None
-                raise StackError("another launcher operation holds the stack lock") from error
+                raise StackError(
+                    "another launcher operation holds the stack lock"
+                ) from error
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -689,7 +788,15 @@ def start_awre(config: StackConfig) -> subprocess.Popen[bytes]:
     assert config.awre_database is not None
     config.awre_database.parent.mkdir(parents=True, exist_ok=True)
     process = _spawn(
-        [sys.executable, "-m", "awre.api", "--host", LOOPBACK, "--port", str(config.awre_port)],
+        [
+            sys.executable,
+            "-m",
+            "awre.api",
+            "--host",
+            LOOPBACK,
+            "--port",
+            str(config.awre_port),
+        ],
         awre_environment(config),
         config.state_dir / "logs" / "awre.log",
         REPO_ROOT,
@@ -711,7 +818,9 @@ def _stop_recorded(config: StackConfig, name: str) -> None:
     try:
         pid = int(record["pid"])
     except (KeyError, ValueError) as error:
-        raise StackError(f"the recorded {name} process identity is invalid; nothing was stopped") from error
+        raise StackError(
+            f"the recorded {name} process identity is invalid; nothing was stopped"
+        ) from error
     observed = observe_process(pid)
     if observed is not None and not _identity_matches(name, record, observed):
         raise StackError(
@@ -732,7 +841,9 @@ def stop_awre(config: StackConfig) -> None:
         time.sleep(0.2)
 
 
-def start_n8n(config: StackConfig, *, import_first: bool = True, workflow: Path = WORKFLOW_FILE) -> subprocess.Popen[bytes]:
+def start_n8n(
+    config: StackConfig, *, import_first: bool = True, workflow: Path = WORKFLOW_FILE
+) -> subprocess.Popen[bytes]:
     validate_ports(config)
     require_free_port(config.n8n_port, "n8n")
     require_free_port(config.broker_port, "n8n task broker")
@@ -786,8 +897,16 @@ def stop_all(config: StackConfig) -> None:
 def status(config: StackConfig) -> dict[str, Any]:
     pids = _read_pids(config)
     return {
-        "awre": {"url": config.awre_url, "recorded_pid": pids.get("awre"), "responding": _http_ok(f"{config.awre_url}/health")},
-        "n8n": {"url": config.n8n_url, "recorded_pid": pids.get("n8n"), "responding": _http_ok(f"{config.n8n_url}/healthz")},
+        "awre": {
+            "url": config.awre_url,
+            "recorded_pid": pids.get("awre"),
+            "responding": _http_ok(f"{config.awre_url}/health"),
+        },
+        "n8n": {
+            "url": config.n8n_url,
+            "recorded_pid": pids.get("n8n"),
+            "responding": _http_ok(f"{config.n8n_url}/healthz"),
+        },
     }
 
 
@@ -803,32 +922,46 @@ def _config_from(args: argparse.Namespace) -> StackConfig:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Isolated local AWRE + n8n stack (loopback only).")
+    parser = argparse.ArgumentParser(
+        description="Isolated local AWRE + n8n stack (loopback only)."
+    )
     parser.add_argument("command", choices=["start", "stop", "status"])
     parser.add_argument("--awre-port", type=int, default=DEFAULT_AWRE_PORT)
     parser.add_argument("--n8n-port", type=int, default=DEFAULT_N8N_PORT)
-    parser.add_argument("--database", help="AWRE SQLite file (default: runtime/n8n/stack/awre-stack.db)")
+    parser.add_argument(
+        "--database", help="AWRE SQLite file (default: runtime/n8n/stack/awre-stack.db)"
+    )
     args = parser.parse_args(argv)
     config = _config_from(args)
     try:
         if args.command == "start":
             validate_ports(config)
             versions = check_prerequisites(config)
-            print(f"Node.js {versions['node']}, npm {versions['npm']}, n8n {versions['n8n']} (isolated under runtime/n8n)")
+            print(
+                f"Node.js {versions['node']}, npm {versions['npm']}, n8n {versions['n8n']} (isolated under runtime/n8n)"
+            )
             with _StackLock(config):
                 start_awre(config)
-                print(f"AWRE ready (offline, SIMULATED extraction): {config.awre_url}/docs")
+                print(
+                    f"AWRE ready (offline, SIMULATED extraction): {config.awre_url}/docs"
+                )
                 try:
                     start_n8n(config)
                 except StackError:
                     stop_awre(config)
                     raise
-            print(f"n8n ready: editor {config.n8n_url}  |  webhook (POST) {config.webhook_url}")
-            print("Both services are bound to 127.0.0.1 only. Stop them with: python integrations/n8n/stack.py stop")
+            print(
+                f"n8n ready: editor {config.n8n_url}  |  webhook (POST) {config.webhook_url}"
+            )
+            print(
+                "Both services are bound to 127.0.0.1 only. Stop them with: python integrations/n8n/stack.py stop"
+            )
         elif args.command == "stop":
             with _StackLock(config):
                 stop_all(config)
-            print("Stopped the AWRE and n8n processes recorded by this launcher (if any were running).")
+            print(
+                "Stopped the AWRE and n8n processes recorded by this launcher (if any were running)."
+            )
         else:
             print(json.dumps(status(config), indent=2))
     except StackError as error:

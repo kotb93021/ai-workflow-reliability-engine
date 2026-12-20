@@ -26,6 +26,15 @@ dev = [
     "pytest==9.2.0",
     "httpx==0.29.0",
 ]
+# Quality gates. Not required to run the engine. Install with: pip install -e ".[api,dev,quality]"
+quality = [
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+    "coverage==7.18.0",
+    "pytest-cov==7.1.0",
+    "bandit==1.9.4",
+    "pip-audit==2.10.1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -37,3 +46,44 @@ addopts = ["-q", "--strict-markers", "-m", "not n8n_runtime"]
 markers = [
     "n8n_runtime: runs the real isolated n8n (needs scripts/install_local_n8n.ps1); excluded from the default run, select with -m n8n_runtime",
 ]
+
+[tool.ruff]
+target-version = "py312"
+src = ["src", "tests", "scripts", "integrations"]
+extend-exclude = ["runtime", ".venv", "dist", "build"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "B", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["awre"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+files = ["src/awre"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+show_error_codes = true
+pretty = false
+
+[tool.coverage.run]
+branch = true
+source = ["awre"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+]
+# Observed combined line+branch coverage after the Task 002 suite was 91.44%.
+# The threshold is the integer floor of that baseline, not a correctness claim.
+fail_under = 90
+
+[tool.bandit]
+exclude_dirs = ["tests", "runtime", ".venv", "dist", "build"]
+

@@ -1,0 +1,79 @@
+{
+  "before_sha256": {
+    "src\\awre\\workflows\\routing.py": "b5157e7cb0abf133ab3fbb886727e876d92d1e3b9d1b1595bf13eb16533c78c6",
+    "src\\awre\\workflows\\models.py": "d2e0317722e7ed96e2458194ef4206179b4ca20d8e508d1abace49837296a185",
+    "src\\awre\\persistence\\reviews.py": "7fc7be749d6b086087bf4e1e970222ab3be73cf80ec0dcf96560c94528825d02"
+  },
+  "after_sha256": {
+    "src\\awre\\workflows\\routing.py": "b5157e7cb0abf133ab3fbb886727e876d92d1e3b9d1b1595bf13eb16533c78c6",
+    "src\\awre\\workflows\\models.py": "d2e0317722e7ed96e2458194ef4206179b4ca20d8e508d1abace49837296a185",
+    "src\\awre\\persistence\\reviews.py": "7fc7be749d6b086087bf4e1e970222ab3be73cf80ec0dcf96560c94528825d02"
+  },
+  "working_tree_unchanged": true,
+  "results": {
+    "control": {
+      "exit_code": 0,
+      "stdout": "{\"router_outcome\": \"BUSINESS_EXCEPTION\", \"workflow_outcome\": \"BUSINESS_EXCEPTION\", \"invariant_rejected_forged_ready\": true, \"invariant_error\": \"ValidationError\", \"decide_after_intervening_version_bump\": \"stale\", \"state_after_decide\": [\"OPEN\", 1], \"decision_count\": 0}",
+      "stderr": "",
+      "parsed": {
+        "router_outcome": "BUSINESS_EXCEPTION",
+        "workflow_outcome": "BUSINESS_EXCEPTION",
+        "invariant_rejected_forged_ready": true,
+        "invariant_error": "ValidationError",
+        "decide_after_intervening_version_bump": "stale",
+        "state_after_decide": [
+          "OPEN",
+          1
+        ],
+        "decision_count": 0
+      }
+    },
+    "routing": {
+      "exit_code": 0,
+      "stdout": "{\"router_outcome\": \"READY_FOR_HUMAN_REVIEW\", \"workflow_outcome\": \"PROCESSING_FAILED\", \"invariant_rejected_forged_ready\": true, \"invariant_error\": \"ValidationError\"}",
+      "stderr": "",
+      "parsed": {
+        "router_outcome": "READY_FOR_HUMAN_REVIEW",
+        "workflow_outcome": "PROCESSING_FAILED",
+        "invariant_rejected_forged_ready": true,
+        "invariant_error": "ValidationError"
+      },
+      "mutation": "routing"
+    },
+    "invariants": {
+      "exit_code": 0,
+      "stdout": "{\"router_outcome\": \"BUSINESS_EXCEPTION\", \"workflow_outcome\": \"BUSINESS_EXCEPTION\", \"invariant_rejected_forged_ready\": false}",
+      "stderr": "",
+      "parsed": {
+        "router_outcome": "BUSINESS_EXCEPTION",
+        "workflow_outcome": "BUSINESS_EXCEPTION",
+        "invariant_rejected_forged_ready": false
+      },
+      "mutation": "invariants"
+    },
+    "sql_update": {
+      "exit_code": 0,
+      "stdout": "{\"decide_after_intervening_version_bump\": \"recorded\", \"state_after_decide\": [\"ACKNOWLEDGED\", 2], \"decision_count\": 1}",
+      "stderr": "",
+      "parsed": {
+        "decide_after_intervening_version_bump": "recorded",
+        "state_after_decide": [
+          "ACKNOWLEDGED",
+          2
+        ],
+        "decision_count": 1
+      },
+      "mutation": "sql_update"
+    },
+    "combined_routing_and_invariants": {
+      "exit_code": 0,
+      "stdout": "{\"router_outcome\": \"READY_FOR_HUMAN_REVIEW\", \"workflow_outcome\": \"READY_FOR_HUMAN_REVIEW\", \"invariant_rejected_forged_ready\": false}",
+      "stderr": "",
+      "parsed": {
+        "router_outcome": "READY_FOR_HUMAN_REVIEW",
+        "workflow_outcome": "READY_FOR_HUMAN_REVIEW",
+        "invariant_rejected_forged_ready": false
+      }
+    }
+  }
+}

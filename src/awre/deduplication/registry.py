@@ -36,7 +36,9 @@ class RegistryTransaction(ABC):
     def get_execution(self, idempotency_key: str) -> StoredExecution | None: ...
 
     @abstractmethod
-    def find_record_by_content_hash(self, content_sha256: str) -> InvoiceRecord | None: ...
+    def find_record_by_content_hash(
+        self, content_sha256: str
+    ) -> InvoiceRecord | None: ...
 
     @abstractmethod
     def find_record_by_identity(self, identity_digest: str) -> InvoiceRecord | None: ...
@@ -92,12 +94,16 @@ class _InMemoryTransaction(RegistryTransaction):
             self.find_record_by_identity(record.identity.digest) is not None
             or self.find_record_by_content_hash(record.content_sha256) is not None
         ):
-            raise RecordExistsError("a record with this business identity or content hash already exists")
+            raise RecordExistsError(
+                "a record with this business identity or content hash already exists"
+            )
         self._staged_records.append(record)
 
     def store_execution(self, execution: StoredExecution) -> None:
         if self.get_execution(execution.idempotency_key) is not None:
-            raise IdempotencyKeyExistsError("a result is already stored under this idempotency key")
+            raise IdempotencyKeyExistsError(
+                "a result is already stored under this idempotency key"
+            )
         self._staged_executions.append(execution)
 
     def record_count(self) -> int:

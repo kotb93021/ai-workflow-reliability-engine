@@ -27,8 +27,10 @@ from awre.business.models import (
     VerifiedDocument,
 )
 from awre.pipeline.models import FoundationOutcome, PipelineResult
+from awre.schemas.contract import ContractExtraction
 from awre.schemas.document import DocumentKind
 from awre.schemas.fields import ExtractedField, FieldPresence
+from awre.schemas.invoice import InvoiceExtraction
 from awre.schemas.status import ProcessingState
 from awre.validation.models import (
     DocumentVerificationOutcome,
@@ -66,7 +68,11 @@ class GateResult:
 
     @property
     def passed(self) -> bool:
-        return not self.findings and self.contract.view is not None and self.invoice.view is not None
+        return (
+            not self.findings
+            and self.contract.view is not None
+            and self.invoice.view is not None
+        )
 
 
 def _canonical(value: object) -> str:
@@ -75,21 +81,27 @@ def _canonical(value: object) -> str:
     return str(value)
 
 
-def _payload(result: PipelineResult, kind: DocumentKind) -> object | None:
+def _payload(
+    result: PipelineResult, kind: DocumentKind
+) -> ContractExtraction | InvoiceExtraction | None:
     extraction = result.extraction
     if extraction is None:
         return None
     return extraction.contract if kind is DocumentKind.CONTRACT else extraction.invoice
 
 
-def _extracted_values(payload: object | None) -> dict[str, str | None]:
+def _extracted_values(
+    payload: ContractExtraction | InvoiceExtraction | None,
+) -> dict[str, str | None]:
     """Original extracted values, as text, for every payload field."""
 
     if payload is None:
         return {}
     values: dict[str, str | None] = {}
     for name in type(payload).model_fields:
-        extracted: ExtractedField[object] = getattr(payload, name)
+        extracted = getattr(payload, name)
+        if not isinstance(extracted, ExtractedField):
+            continue
         values[name] = None if extracted.value is None else _canonical(extracted.value)
     return values
 
@@ -121,10 +133,14 @@ class _Collector:
             )
         )
 
-    def structural(self, code: str, explanation: str, field_name: str | None = None) -> None:
+    def structural(
+        self, code: str, explanation: str, field_name: str | None = None
+    ) -> None:
         self.add(FindingCategory.STRUCTURAL, code, explanation, field_name)
 
-    def source(self, code: str, explanation: str, field_name: str | None = None) -> None:
+    def source(
+        self, code: str, explanation: str, field_name: str | None = None
+    ) -> None:
         self.add(FindingCategory.SOURCE_VERIFICATION, code, explanation, field_name)
 
 
@@ -163,7 +179,7 @@ def _check_required_fields(
     collector: _Collector,
     *,
     role: DocumentRole,
-    payload: object,
+    payload: ContractExtraction | InvoiceExtraction,
     required_fields: tuple[str, ...],
     verification: VerificationReport | None,
     document_id: str,
@@ -172,16 +188,29 @@ def _check_required_fields(
     values: dict[str, str | Decimal] = {}
     evidence: dict[str, EvidenceReference] = {}
     for name in required_fields:
-        extracted: ExtractedField[object] | None = getattr(payload, name, None)
+        candidate = getattr(payload, name, None)
+        extracted = candidate if isinstance(candidate, ExtractedField) else None
         if extracted is None:
-            collector.source("REQUIRED_FIELD_MISSING", "required field is absent from the extraction", name)
+            collector.source(
+                "REQUIRED_FIELD_MISSING",
+                "required field is absent from the extraction",
+                name,
+            )
             continue
         usable = True
         if extracted.presence is FieldPresence.MISSING or extracted.value is None:
-            collector.source("REQUIRED_FIELD_MISSING", "required field is missing from the extraction", name)
+            collector.source(
+                "REQUIRED_FIELD_MISSING",
+                "required field is missing from the extraction",
+                name,
+            )
             usable = False
         elif extracted.presence is FieldPresence.UNCERTAIN:
-            collector.source("FIELD_UNCERTAIN", "required field is marked uncertain by the extraction", name)
+            collector.source(
+                "FIELD_UNCERTAIN",
+                "required field is marked uncertain by the extraction",
+                name,
+            )
             usable = False
         if verification is None:
             continue
@@ -225,7 +254,10 @@ def _check_required_fields(
                 name,
             )
             continue
-        if located.document_id != document_id or located.content_sha256 != content_sha256:
+        if (
+            located.document_id != document_id
+            or located.content_sha256 != content_sha256
+        ):
             collector.structural(
                 "DOCUMENT_IDENTITY_INCONSISTENT",
                 "located evidence belongs to a different document or content hash",
@@ -241,7 +273,11 @@ def _check_required_fields(
                 name,
             )
             continue
-        values[name] = extracted.value if isinstance(extracted.value, Decimal) else _canonical(extracted.value)
+        values[name] = (
+            extracted.value
+            if isinstance(extracted.value, Decimal)
+            else _canonical(extracted.value)
+        )
         evidence[name] = EvidenceReference(
             document_role=role,
             document_id=document_id,
@@ -250,7 +286,8 @@ def _check_required_fields(
             verification_run_id=verification.verification_run_id,
             verification_rule_id=result.rule_id,
             verification_status=result.status.value,
-            original_extracted_value=result.original_extracted_value or _canonical(extracted.value),
+            original_extracted_value=result.original_extracted_value
+            or _canonical(extracted.value),
             page_number=located.page_number,
             source_start_offset=located.span.start_offset,
             source_end_offset=located.span.end_offset,
@@ -290,13 +327,15 @@ def assess_document(
         )
 
     extraction = result.extraction
-    payload: object | None = None
+    payload: ContractExtraction | InvoiceExtraction | None = None
     if extraction is None:
         collector.source("EXTRACTION_FAILED", "no extraction result is present")
     else:
-        if extraction.document.kind is not kind or (
-            extraction.invoice is not None and kind is not DocumentKind.INVOICE
-        ) or (extraction.contract is not None and kind is not DocumentKind.CONTRACT):
+        if (
+            extraction.document.kind is not kind
+            or (extraction.invoice is not None and kind is not DocumentKind.INVOICE)
+            or (extraction.contract is not None and kind is not DocumentKind.CONTRACT)
+        ):
             collector.structural(
                 "DOCUMENT_TYPE_MISMATCH",
                 f"the extraction in the {role.value} slot is not a {role.value} extraction",
@@ -314,19 +353,27 @@ def assess_document(
                 "EXTRACTION_FAILED",
                 f"extraction failed (error code: {extraction.status.error_code})",
             )
-        elif extraction.status.state is not ProcessingState.SUCCEEDED or extraction.status.review_required:
+        elif (
+            extraction.status.state is not ProcessingState.SUCCEEDED
+            or extraction.status.review_required
+        ):
             collector.source(
                 "EXTRACTION_INCOMPLETE",
                 f"extraction state is {extraction.status.state.value} and requires review",
             )
         payload = _payload(result, kind)
         if payload is None and extraction.status.state is not ProcessingState.FAILED:
-            collector.source("EXTRACTION_FAILED", f"extraction carries no {role.value} payload")
+            collector.source(
+                "EXTRACTION_FAILED", f"extraction carries no {role.value} payload"
+            )
 
     evidence_record = result.extraction_evidence
     if extraction is not None and extraction.status.state is not ProcessingState.FAILED:
         if evidence_record is None:
-            collector.source("EXTRACTION_EVIDENCE_MISSING", "extraction execution evidence is missing")
+            collector.source(
+                "EXTRACTION_EVIDENCE_MISSING",
+                "extraction execution evidence is missing",
+            )
     if evidence_record is not None:
         _check_identity(
             collector,
@@ -368,7 +415,10 @@ def assess_document(
                 "VERIFICATION_LINK_MISMATCH",
                 "the verification report does not belong to this extraction execution",
             )
-        if verification.outcome is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE:
+        if (
+            verification.outcome
+            is not DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+        ):
             collector.source(
                 "VERIFICATION_NOT_VERIFIED",
                 f"verification outcome is {verification.outcome.value}",
@@ -382,7 +432,8 @@ def assess_document(
         )
     evidence_verified = (
         verification is not None
-        and verification.outcome is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
+        and verification.outcome
+        is DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
     )
     if verified_flag != evidence_verified:
         collector.source(
@@ -424,7 +475,9 @@ def run_gate(
     contract_required: tuple[str, ...],
     invoice_required: tuple[str, ...],
 ) -> GateResult:
-    contract = assess_document(DocumentRole.CONTRACT, contract_result, contract_required)
+    contract = assess_document(
+        DocumentRole.CONTRACT, contract_result, contract_required
+    )
     invoice = assess_document(DocumentRole.INVOICE, invoice_result, invoice_required)
     pair: list[InputFinding] = []
     if contract.document_id is not None and invoice.document_id is not None:

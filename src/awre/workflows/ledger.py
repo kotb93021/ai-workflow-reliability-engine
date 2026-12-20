@@ -49,7 +49,9 @@ class WorkflowLedger(ABC):
         """Return the stored entry for the key, or None."""
 
     @abstractmethod
-    def commit(self, entry: LedgerEntry, review_item: ReviewItem | None) -> CommitOutcome:
+    def commit(
+        self, entry: LedgerEntry, review_item: ReviewItem | None
+    ) -> CommitOutcome:
         """Store the entry and its review item together unless the key already holds an entry.
 
         If the key already holds an entry, nothing is stored and that entry is returned
@@ -79,7 +81,9 @@ class InMemoryWorkflowLedger(WorkflowLedger):
         with self._lock:
             return self._entries.get(idempotency_key)
 
-    def commit(self, entry: LedgerEntry, review_item: ReviewItem | None) -> CommitOutcome:
+    def commit(
+        self, entry: LedgerEntry, review_item: ReviewItem | None
+    ) -> CommitOutcome:
         with self._lock:
             existing = self._entries.get(entry.idempotency_key)
             if existing is not None:

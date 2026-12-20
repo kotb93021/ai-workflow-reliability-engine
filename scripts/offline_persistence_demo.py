@@ -79,7 +79,10 @@ class DemoProvider:
         self._scripts: dict[DocumentKind, ScriptedMockProvider] = {}
 
     def script(self, contract: str, invoice: str) -> None:
-        for kind, name in ((DocumentKind.CONTRACT, contract), (DocumentKind.INVOICE, invoice)):
+        for kind, name in (
+            (DocumentKind.CONTRACT, contract),
+            (DocumentKind.INVOICE, invoice),
+        ):
             payload = build_mock_payload(kind, _fixture(name)["fields"])
             self._scripts[kind] = ScriptedMockProvider(payload)
 
@@ -94,7 +97,9 @@ def build_service(
 ) -> tuple[WorkflowService, PersistentStores]:
     """New connection, new stores, new services: everything a restarted process would build."""
 
-    stores = open_stores(path, faults=faults) if faults is not None else open_stores(path)
+    stores = (
+        open_stores(path, faults=faults) if faults is not None else open_stores(path)
+    )
     service = WorkflowService(
         FoundationPipeline(provider),
         BusinessValidationService(),
@@ -158,10 +163,16 @@ EXPECTED = {
 
 def main() -> int:
     print("AWRE offline persistence demo")
-    print("All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output.")
+    print(
+        "All extraction results are SIMULATED by an offline scripted provider. They are not Gemini output."
+    )
     print("No API key is used and no network connection is made.")
-    print("The SQLite database is in a temporary directory and is deleted before this script exits.")
-    print("Registering an invoice means 'seen', not approved. No payment is ever initiated.")
+    print(
+        "The SQLite database is in a temporary directory and is deleted before this script exits."
+    )
+    print(
+        "Registering an invoice means 'seen', not approved. No payment is ever initiated."
+    )
     print()
 
     workdir = Path(tempfile.mkdtemp(prefix="awre-persistence-demo-"))
@@ -170,7 +181,15 @@ def main() -> int:
     provider = DemoProvider()
     ok = True
 
-    def show(step: str, title: str, lines: list[str], outcome: str, idem: str, retry: str, calls: int) -> None:
+    def show(
+        step: str,
+        title: str,
+        lines: list[str],
+        outcome: str,
+        idem: str,
+        retry: str,
+        calls: int,
+    ) -> None:
         nonlocal ok
         counts = row_counts(db_path)
         expected = EXPECTED[step]
@@ -188,7 +207,12 @@ def main() -> int:
         rows.append(Row(step, outcome, idem, retry, counts, calls))
 
     def run(
-        step: str, title: str, key: str, invoice: str, faults: FaultInjector | None = None, extra: str = ""
+        step: str,
+        title: str,
+        key: str,
+        invoice: str,
+        faults: FaultInjector | None = None,
+        extra: str = "",
     ) -> WorkflowResult:
         provider.script(CONTRACT, invoice)
         before = provider.calls
@@ -213,8 +237,15 @@ def main() -> int:
         return result
 
     try:
-        first = run("1", "Valid invoice into a brand-new database (schema created on first open)", "demo-1", VALID)
-        print(f"  (database schema version after first open: {Database(db_path).schema_version()})\n")
+        first = run(
+            "1",
+            "Valid invoice into a brand-new database (schema created on first open)",
+            "demo-1",
+            VALID,
+        )
+        print(
+            f"  (database schema version after first open: {Database(db_path).schema_version()})\n"
+        )
 
         # 2. A restart: nothing in memory survives, only the file.
         _, stores = build_service(db_path, provider)
@@ -233,9 +264,24 @@ def main() -> int:
             0,
         )
 
-        run("3", "Exact duplicate of step 1 under a new key, after the restart", "demo-3", VALID)
-        run("4", "Idempotent replay of step 1 after the restart (no provider call)", "demo-1", VALID)
-        run("5", "Idempotency conflict: the step 1 key with a different invoice", "demo-1", OVERBILLED)
+        run(
+            "3",
+            "Exact duplicate of step 1 under a new key, after the restart",
+            "demo-3",
+            VALID,
+        )
+        run(
+            "4",
+            "Idempotent replay of step 1 after the restart (no provider call)",
+            "demo-1",
+            VALID,
+        )
+        run(
+            "5",
+            "Idempotency conflict: the step 1 key with a different invoice",
+            "demo-1",
+            OVERBILLED,
+        )
 
         faults = FaultInjector()
         faults.arm(AFTER_REVIEW_ITEM)
@@ -247,7 +293,12 @@ def main() -> int:
             faults,
             "the registration, result, events and review item were all rolled back",
         )
-        run("7", "Retry of step 6 with the same key (completes normally)", "demo-6", OVERBILLED)
+        run(
+            "7",
+            "Retry of step 6 with the same key (completes normally)",
+            "demo-6",
+            OVERBILLED,
+        )
 
         faults = FaultInjector()
         faults.arm(AFTER_COMMIT)
@@ -259,7 +310,12 @@ def main() -> int:
             faults,
             "the caller cannot know; the rows below show the commit actually happened",
         )
-        run("9", "Retry of step 8 with the same key (discovers the committed result)", "demo-8", PENNY)
+        run(
+            "9",
+            "Retry of step 8 with the same key (discovers the committed result)",
+            "demo-8",
+            PENNY,
+        )
 
         # 10. Four threads, four connections, four different keys, one new invoice.
         provider.script(CONTRACT, UNDERBILLED)
@@ -268,16 +324,28 @@ def main() -> int:
         def worker(index: int) -> WorkflowResult:
             service, stores = build_service(db_path, provider)
             try:
-                return service.run(_source(CONTRACT), _source(UNDERBILLED), f"demo-10-{index}")
+                return service.run(
+                    _source(CONTRACT), _source(UNDERBILLED), f"demo-10-{index}"
+                )
             finally:
                 stores.close()
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            results = [future.result() for future in [pool.submit(worker, i) for i in range(4)]]
+            results = [
+                future.result() for future in [pool.submit(worker, i) for i in range(4)]
+            ]
         names = sorted(r.routing_outcome.value for r in results)
-        registered = sum(1 for r in results if r.routing_outcome.value == "BUSINESS_EXCEPTION")
-        blocked = sum(1 for r in results if r.routing_outcome.value == "DUPLICATE_BLOCKED")
-        shape = "ONE_REGISTERED_THREE_BLOCKED" if (registered, blocked) == (1, 3) else "UNEXPECTED"
+        registered = sum(
+            1 for r in results if r.routing_outcome.value == "BUSINESS_EXCEPTION"
+        )
+        blocked = sum(
+            1 for r in results if r.routing_outcome.value == "DUPLICATE_BLOCKED"
+        )
+        shape = (
+            "ONE_REGISTERED_THREE_BLOCKED"
+            if (registered, blocked) == (1, 3)
+            else "UNEXPECTED"
+        )
         show(
             "10",
             "Four concurrent submissions of the same new invoice under four keys",
@@ -305,12 +373,17 @@ def main() -> int:
     print("=" * 78)
     print(f"{'step':<5}{'outcome':<32}{'idempotency':<17}{'retry':<7}{'rows':<14}calls")
     for row in rows:
-        print(f"{row.step:<5}{row.outcome:<32}{row.idempotency:<17}{row.retry:<7}{str(row.counts):<14}{row.calls}")
+        print(
+            f"{row.step:<5}{row.outcome:<32}{row.idempotency:<17}{row.retry:<7}{str(row.counts):<14}{row.calls}"
+        )
     print()
     cleaned = not workdir.exists()
     print(f"Temporary database removed: {'yes' if cleaned else 'NO'}")
     ok = ok and cleaned
-    print("All steps matched the independently written expectations:", "yes" if ok else "NO")
+    print(
+        "All steps matched the independently written expectations:",
+        "yes" if ok else "NO",
+    )
     return 0 if ok else 1
 
 

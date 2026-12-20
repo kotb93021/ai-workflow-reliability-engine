@@ -23,6 +23,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Literal
 
 from awre.persistence.database import Database, translate_sqlite_error
 from awre.persistence.errors import (
@@ -33,7 +34,13 @@ from awre.persistence.errors import (
     TransactionNotStartedError,
     TransactionRolledBackError,
 )
-from awre.persistence.faults import AFTER_COMMIT, BEFORE_COMMIT, NO_FAULTS, FaultInjector, InjectedFault
+from awre.persistence.faults import (
+    AFTER_COMMIT,
+    BEFORE_COMMIT,
+    NO_FAULTS,
+    FaultInjector,
+    InjectedFault,
+)
 from awre.workflows.finalization import FinalizationBoundary, FinalizationTransaction
 
 
@@ -189,10 +196,14 @@ class _FinalizationContext:
             self._session.begin()
         except PersistenceError as error:
             self._tx.close()
-            raise TransactionNotStartedError(f"the write transaction could not be started: {error}") from error
+            raise TransactionNotStartedError(
+                f"the write transaction could not be started: {error}"
+            ) from error
         return self._tx
 
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> bool:
+    def __exit__(
+        self, exc_type: object, exc: object, traceback: object
+    ) -> Literal[False]:
         session = self._session
         try:
             if exc_type is not None or self._tx.rollback_requested:
@@ -202,7 +213,9 @@ class _FinalizationContext:
                 session.faults.hit(BEFORE_COMMIT)
             except InjectedFault as fault:
                 session.rollback()
-                raise TransactionRolledBackError(f"rolled back before commit: {fault}") from fault
+                raise TransactionRolledBackError(
+                    f"rolled back before commit: {fault}"
+                ) from fault
             try:
                 session.commit()
             except PersistenceError as error:
@@ -212,7 +225,9 @@ class _FinalizationContext:
                     raise CommitOutcomeUncertainError(
                         "the commit failed and the rollback could not be confirmed"
                     ) from rollback_error
-                raise TransactionRolledBackError(f"the commit failed and was rolled back: {error}") from error
+                raise TransactionRolledBackError(
+                    f"the commit failed and was rolled back: {error}"
+                ) from error
             try:
                 session.faults.hit(AFTER_COMMIT)
             except InjectedFault as fault:

@@ -6,11 +6,11 @@ facts stay ``NOT_RECORDED``. Current server settings are never used to fill a ga
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-NOT_RECORDED = "NOT_RECORDED"
+NOT_RECORDED: Final = "NOT_RECORDED"
 
 _FROZEN = ConfigDict(strict=True, extra="forbid", frozen=True)
 

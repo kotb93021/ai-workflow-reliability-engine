@@ -11,6 +11,14 @@ import threading
 from pathlib import Path
 
 import pytest
+from tests.persistence_helpers import (
+    build_persistent_harness,
+    dump_v1_tables,
+    make_v1_database_with_cases,
+    query,
+    raw_reader,
+)
+from tests.workflow_helpers import MATCHING, OVERBILLED
 
 from awre.persistence import (
     AFTER_REVIEW_DECISION_INSERT,
@@ -28,19 +36,14 @@ from awre.reviews import (
     ReviewStorageError,
     StaleReviewVersionError,
 )
-from tests.persistence_helpers import (
-    build_persistent_harness,
-    dump_v1_tables,
-    make_v1_database_with_cases,
-    query,
-    raw_reader,
-)
-from tests.workflow_helpers import MATCHING, OTHER_INVOICE, OVERBILLED
 
 #: The published checksum of migration 1, written as a literal. Computed once from the committed
 #: version 1 statements (git HEAD of Day 003 Task 001); changing the version 1 statements would
 #: change it and make every existing database look tampered with.
-PUBLISHED_V1_CHECKSUM = "adc2db137bda5292c8cae7d02c3086da12357be4cd8bc647250b477b8edf6b88"
+PUBLISHED_V1_CHECKSUM = (
+    "adc2db137bda5292c8cae7d02c3086da12357be4cd8bc647250b477b8edf6b88"
+)
+
 
 def _create_case(path: Path, *, key: str = "k1", invoice: str = MATCHING) -> str:
     harness, stores = build_persistent_harness(path)
@@ -53,32 +56,44 @@ def _create_case(path: Path, *, key: str = "k1", invoice: str = MATCHING) -> str
 
 
 def _state(path: Path, review_item_id: str) -> tuple[str, int]:
-    row = query(path, "SELECT state, version FROM review_states WHERE review_item_id = ?", (review_item_id,))[0]
+    row = query(
+        path,
+        "SELECT state, version FROM review_states WHERE review_item_id = ?",
+        (review_item_id,),
+    )[0]
     return row[0], row[1]
 
 
 # ------------------------------------------------------------------------------- REV-004, REV-005
 
 
-def test_rev_004_a_decision_for_an_unknown_review_item_is_an_explicit_not_found(tmp_path: Path) -> None:
+def test_rev_004_a_decision_for_an_unknown_review_item_is_an_explicit_not_found(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     stores = open_stores(path)
     try:
         with pytest.raises(ReviewNotFoundError):
-            stores.reviews.decide("no-such-item", ReviewDisposition.ACKNOWLEDGE, None, 1)
+            stores.reviews.decide(
+                "no-such-item", ReviewDisposition.ACKNOWLEDGE, None, 1
+            )
     finally:
         stores.close()
     assert query(path, "SELECT COUNT(*) FROM review_decisions")[0][0] == 0
 
 
-def test_rev_005_a_decision_updates_the_state_and_appends_one_event_together(tmp_path: Path) -> None:
+def test_rev_005_a_decision_updates_the_state_and_appends_one_event_together(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     assert _state(path, item) == ("OPEN", 1)
 
     stores = open_stores(path)
     try:
-        outcome = stores.reviews.decide(item, ReviewDisposition.ACKNOWLEDGE, "Looked at it.", 1)
+        outcome = stores.reviews.decide(
+            item, ReviewDisposition.ACKNOWLEDGE, "Looked at it.", 1
+        )
     finally:
         stores.close()
 
@@ -91,11 +106,22 @@ def test_rev_005_a_decision_updates_the_state_and_appends_one_event_together(tmp
         (item,),
     )
     assert [tuple(row) for row in rows] == [
-        (2, "ACKNOWLEDGE", "OPEN", "ACKNOWLEDGED", "Looked at it.", "UNAUTHENTICATED_LOCAL_REQUEST", 0, 0)
+        (
+            2,
+            "ACKNOWLEDGE",
+            "OPEN",
+            "ACKNOWLEDGED",
+            "Looked at it.",
+            "UNAUTHENTICATED_LOCAL_REQUEST",
+            0,
+            0,
+        )
     ]
 
 
-def test_rev_005_stale_invalid_and_bad_note_decisions_record_nothing(tmp_path: Path) -> None:
+def test_rev_005_stale_invalid_and_bad_note_decisions_record_nothing(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     stores = open_stores(path)
@@ -104,7 +130,9 @@ def test_rev_005_stale_invalid_and_bad_note_decisions_record_nothing(tmp_path: P
         with pytest.raises(StaleReviewVersionError):
             stores.reviews.decide(item, ReviewDisposition.ACKNOWLEDGE, None, 1)
         with pytest.raises(InvalidReviewTransitionError):
-            stores.reviews.decide(item, ReviewDisposition.ACKNOWLEDGE, None, 2)  # CLOSED is terminal
+            stores.reviews.decide(
+                item, ReviewDisposition.ACKNOWLEDGE, None, 2
+            )  # CLOSED is terminal
         with pytest.raises(InvalidReviewNoteError):
             stores.reviews.decide(item, ReviewDisposition.ACKNOWLEDGE, "   ", 2)
     finally:
@@ -113,8 +141,12 @@ def test_rev_005_stale_invalid_and_bad_note_decisions_record_nothing(tmp_path: P
     assert query(path, "SELECT COUNT(*) FROM review_decisions")[0][0] == 1
 
 
-@pytest.mark.parametrize("point", [AFTER_REVIEW_DECISION_INSERT, AFTER_REVIEW_STATE_UPDATE])
-def test_api_036_a_failure_between_the_insert_and_the_update_rolls_back_both(tmp_path: Path, point: str) -> None:
+@pytest.mark.parametrize(
+    "point", [AFTER_REVIEW_DECISION_INSERT, AFTER_REVIEW_STATE_UPDATE]
+)
+def test_api_036_a_failure_between_the_insert_and_the_update_rolls_back_both(
+    tmp_path: Path, point: str
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     faults = FaultInjector()
@@ -130,9 +162,16 @@ def test_api_036_a_failure_between_the_insert_and_the_update_rolls_back_both(tmp
     assert _state(path, item) == ("OPEN", 1)
     assert query(path, "SELECT COUNT(*) FROM review_decisions")[0][0] == 0
 
-    retry = open_stores(path)  # the same decision then succeeds: nothing was half-recorded
+    retry = open_stores(
+        path
+    )  # the same decision then succeeds: nothing was half-recorded
     try:
-        assert retry.reviews.decide(item, ReviewDisposition.ACKNOWLEDGE, None, 1).status.version == 2
+        assert (
+            retry.reviews.decide(
+                item, ReviewDisposition.ACKNOWLEDGE, None, 1
+            ).status.version
+            == 2
+        )
     finally:
         retry.close()
 
@@ -140,7 +179,9 @@ def test_api_036_a_failure_between_the_insert_and_the_update_rolls_back_both(tmp
 # ----------------------------------------------------------------------------------------- REV-006
 
 
-def test_rev_006_decision_history_is_append_only_in_the_database_itself(tmp_path: Path) -> None:
+def test_rev_006_decision_history_is_append_only_in_the_database_itself(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     stores = open_stores(path)
@@ -201,11 +242,17 @@ def test_rev_007_the_database_refuses_an_identity_claim_or_an_approval_flag(
 # ----------------------------------------------------------------------------------------- REV-008
 
 
-def test_rev_008_decisions_leave_the_workflow_evidence_byte_identical(tmp_path: Path) -> None:
+def test_rev_008_decisions_leave_the_workflow_evidence_byte_identical(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     before = dump_v1_tables(path)
-    assert before["review_items"] and before["workflow_executions"] and before["invoice_records"]
+    assert (
+        before["review_items"]
+        and before["workflow_executions"]
+        and before["invoice_records"]
+    )
 
     stores = open_stores(path)
     try:
@@ -220,7 +267,10 @@ def test_rev_008_decisions_leave_the_workflow_evidence_byte_identical(tmp_path: 
 
     assert dump_v1_tables(path) == before
     assert _state(path, item) == ("CLOSED", 4)
-    assert [r[0] for r in query(path, "SELECT new_state FROM review_decisions ORDER BY version")] == [
+    assert [
+        r[0]
+        for r in query(path, "SELECT new_state FROM review_decisions ORDER BY version")
+    ] == [
         "ACKNOWLEDGED",
         "CORRECTION_REQUESTED",
         "CLOSED",
@@ -239,25 +289,45 @@ def test_rev_009_the_published_version_1_migration_is_unchanged() -> None:
 # ------------------------------------------------------------------------------ REV-010, REV-011
 
 
-def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(tmp_path: Path) -> None:
+def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     outcomes = make_v1_database_with_cases(path)
-    assert outcomes == ["READY_FOR_HUMAN_REVIEW", "BUSINESS_EXCEPTION", "DUPLICATE_CONFLICT"]
-    assert query(path, "SELECT MAX(version) FROM schema_migrations")[0][0] == 1  # still version 1
-    assert "review_states" not in {r[0] for r in query(path, "SELECT name FROM sqlite_master WHERE type='table'")}
+    assert outcomes == [
+        "READY_FOR_HUMAN_REVIEW",
+        "BUSINESS_EXCEPTION",
+        "DUPLICATE_CONFLICT",
+    ]
+    assert (
+        query(path, "SELECT MAX(version) FROM schema_migrations")[0][0] == 1
+    )  # still version 1
+    assert "review_states" not in {
+        r[0] for r in query(path, "SELECT name FROM sqlite_master WHERE type='table'")
+    }
     before = dump_v1_tables(path)
     assert len(before["review_items"]) == 3
 
     assert Database(path).initialize() == 3  # upgrade in place
 
     assert dump_v1_tables(path) == before  # nothing lost, nothing changed
-    assert [tuple(r) for r in query(path, "SELECT version, name FROM schema_migrations ORDER BY version")] == [
+    assert [
+        tuple(r)
+        for r in query(
+            path, "SELECT version, name FROM schema_migrations ORDER BY version"
+        )
+    ] == [
         (1, "initial persistence schema"),
         (2, "review state and decision history"),
         (3, "extraction provenance"),
     ]
-    item_ids = [r[0] for r in query(path, "SELECT review_item_id FROM review_items ORDER BY rowid")]
-    states = query(path, "SELECT review_item_id, state, version FROM review_states ORDER BY rowid")
+    item_ids = [
+        r[0]
+        for r in query(path, "SELECT review_item_id FROM review_items ORDER BY rowid")
+    ]
+    states = query(
+        path, "SELECT review_item_id, state, version FROM review_states ORDER BY rowid"
+    )
     assert [tuple(r) for r in states] == [(item_id, "OPEN", 1) for item_id in item_ids]
     assert query(path, "SELECT COUNT(*) FROM review_decisions")[0][0] == 0
     with raw_reader(path) as conn:
@@ -268,29 +338,42 @@ def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(
     assert Database(path).initialize() == 3
     stores = open_stores(path)
     try:
-        assert stores.reviews.decide(item_ids[1], ReviewDisposition.CLOSE_CASE, None, 1).status.version == 2
+        assert (
+            stores.reviews.decide(
+                item_ids[1], ReviewDisposition.CLOSE_CASE, None, 1
+            ).status.version
+            == 2
+        )
     finally:
         stores.close()
 
 
-def test_rev_011_a_review_item_created_after_the_upgrade_starts_open_at_version_1(tmp_path: Path) -> None:
+def test_rev_011_a_review_item_created_after_the_upgrade_starts_open_at_version_1(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     make_v1_database_with_cases(path)
     assert Database(path).initialize() == 3
     old_items = {r[0] for r in query(path, "SELECT review_item_id FROM review_items")}
 
-    new_item = _create_case(path, key="after-upgrade", invoice=OVERBILLED)  # a new case: BUSINESS_EXCEPTION
+    new_item = _create_case(
+        path, key="after-upgrade", invoice=OVERBILLED
+    )  # a new case: BUSINESS_EXCEPTION
     assert new_item not in old_items
     assert _state(path, new_item) == ("OPEN", 1)
     assert query(path, "SELECT COUNT(*) FROM review_states")[0][0] == len(old_items) + 1
-    assert query(path, "SELECT COUNT(*) FROM review_states")[0][0] == query(
-        path, "SELECT COUNT(*) FROM review_items"
-    )[0][0]
+    assert (
+        query(path, "SELECT COUNT(*) FROM review_states")[0][0]
+        == query(path, "SELECT COUNT(*) FROM review_items")[0][0]
+    )
+
 
 # ------------------------------------------------------------------------------------- concurrency
 
 
-def test_api_035_concurrent_decisions_with_the_same_expected_version_record_exactly_one(tmp_path: Path) -> None:
+def test_api_035_concurrent_decisions_with_the_same_expected_version_record_exactly_one(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     item = _create_case(path)
     workers = 8
@@ -302,7 +385,11 @@ def test_api_035_concurrent_decisions_with_the_same_expected_version_record_exac
         stores = open_stores(path)  # each thread owns its own session
         try:
             barrier.wait()
-            disposition = ReviewDisposition.ACKNOWLEDGE if index % 2 else ReviewDisposition.REQUEST_CORRECTION
+            disposition = (
+                ReviewDisposition.ACKNOWLEDGE
+                if index % 2
+                else ReviewDisposition.REQUEST_CORRECTION
+            )
             try:
                 stores.reviews.decide(item, disposition, None, 1)
                 outcome = "recorded"

@@ -18,9 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from awre.persistence import Database
-from awre.workflows.states import RoutingOutcome as R
 from tests.dedup_helpers import independent_sha256
 from tests.persistence_helpers import build_persistent_harness, query, table_counts
 from tests.workflow_helpers import (
@@ -32,11 +29,16 @@ from tests.workflow_helpers import (
     SwitchableProvider,
 )
 
+from awre.persistence import Database
+from awre.workflows.states import RoutingOutcome as R
+
 WORKERS = 4
 ROUNDS = 3
 
 
-def race(path: Path, jobs: list[dict[str, Any]]) -> tuple[list[Any], list[SwitchableProvider]]:
+def race(
+    path: Path, jobs: list[dict[str, Any]]
+) -> tuple[list[Any], list[SwitchableProvider]]:
     """Run each job (kwargs for ``Harness.run``) on its own thread, connection and provider."""
 
     Database(path).initialize()  # migrations run once, before the race
@@ -62,14 +64,28 @@ def race(path: Path, jobs: list[dict[str, Any]]) -> tuple[list[Any], list[Switch
 
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         futures = [pool.submit(work, i) for i in range(len(jobs))]
-        results = [future.result(timeout=120) for future in futures]  # an exception here fails the test
+        results = [
+            future.result(timeout=120) for future in futures
+        ]  # an exception here fails the test
     return results, providers
 
 
 def assert_database_is_sound(path: Path) -> None:
     assert Database(path).check_integrity().clean
-    assert query(path, "SELECT COUNT(*) FROM (SELECT identity_digest FROM invoice_records GROUP BY identity_digest HAVING COUNT(*) > 1)")[0][0] == 0
-    assert query(path, "SELECT COUNT(*) FROM (SELECT workflow_execution_id FROM review_items GROUP BY workflow_execution_id HAVING COUNT(*) > 1)")[0][0] == 0
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM (SELECT identity_digest FROM invoice_records GROUP BY identity_digest HAVING COUNT(*) > 1)",
+        )[0][0]
+        == 0
+    )
+    assert (
+        query(
+            path,
+            "SELECT COUNT(*) FROM (SELECT workflow_execution_id FROM review_items GROUP BY workflow_execution_id HAVING COUNT(*) > 1)",
+        )[0][0]
+        == 0
+    )
 
 
 @pytest.mark.parametrize("round_number", range(ROUNDS))
@@ -80,7 +96,9 @@ def test_per_024_concurrent_identical_requests_with_one_key_store_one_of_everyth
     results, providers = race(path, [{"key": "same-key"} for _ in range(WORKERS)])
 
     outcomes = sorted(r.routing_outcome.value for r in results)
-    assert outcomes == sorted(["READY_FOR_HUMAN_REVIEW"] + ["IDEMPOTENT_REPLAY"] * (WORKERS - 1))
+    assert outcomes == sorted(
+        ["READY_FOR_HUMAN_REVIEW"] + ["IDEMPOTENT_REPLAY"] * (WORKERS - 1)
+    )
     winner = next(r for r in results if r.routing_outcome is R.READY_FOR_HUMAN_REVIEW)
     assert winner.idempotency_outcome.value == "FIRST_EXECUTION"
     for replay in (r for r in results if r.routing_outcome is R.IDEMPOTENT_REPLAY):
@@ -94,7 +112,10 @@ def test_per_024_concurrent_identical_requests_with_one_key_store_one_of_everyth
         "workflow_events": 9,
         "review_items": 1,
     }
-    assert query(path, "SELECT workflow_execution_id FROM workflow_executions")[0][0] == winner.workflow_execution_id
+    assert (
+        query(path, "SELECT workflow_execution_id FROM workflow_executions")[0][0]
+        == winner.workflow_execution_id
+    )
     # Known limitation, observed rather than hidden: the barrier forced every worker past the
     # first idempotency read, so every worker called the provider (2 calls each). Durable
     # idempotency makes the *result* single, it does not prevent concurrent provider calls.
@@ -114,7 +135,11 @@ def test_per_025_concurrent_different_requests_with_one_key_store_one_and_confli
     results, _ = race(path, jobs)
 
     stored_outcomes = {R.READY_FOR_HUMAN_REVIEW, R.BUSINESS_EXCEPTION}
-    winners = [(job, r) for job, r in zip(jobs, results) if r.routing_outcome in stored_outcomes]
+    winners = [
+        (job, r)
+        for job, r in zip(jobs, results, strict=True)
+        if r.routing_outcome in stored_outcomes
+    ]
     losers = [r for r in results if r.routing_outcome is R.IDEMPOTENCY_CONFLICT]
     assert len(winners) == 1
     assert len(losers) == WORKERS - 1
@@ -126,13 +151,20 @@ def test_per_025_concurrent_different_requests_with_one_key_store_one_and_confli
         assert loser.review_item_created is False
 
     # Exactly the winner's request is stored, and only the winner's invoice is registered.
-    rows = query(path, "SELECT workflow_execution_id, invoice_sha256, contract_sha256 FROM workflow_executions")
+    rows = query(
+        path,
+        "SELECT workflow_execution_id, invoice_sha256, contract_sha256 FROM workflow_executions",
+    )
     assert len(rows) == 1
     assert rows[0]["workflow_execution_id"] == winner.workflow_execution_id
     assert rows[0]["invoice_sha256"] == independent_sha256(winner_job["invoice"])
     assert rows[0]["contract_sha256"] == independent_sha256(CONTRACT)
     counts = table_counts(path)
-    assert (counts["invoice_records"], counts["deduplication_executions"], counts["review_items"]) == (1, 1, 1)
+    assert (
+        counts["invoice_records"],
+        counts["deduplication_executions"],
+        counts["review_items"],
+    ) == (1, 1, 1)
     registered = query(path, "SELECT content_sha256 FROM invoice_records")[0][0]
     assert registered == independent_sha256(winner_job["invoice"])
     assert_database_is_sound(path)
@@ -151,11 +183,15 @@ def test_per_026_concurrent_different_keys_with_one_invoice_register_it_once(
     assert len(blocked) == WORKERS - 1
     registered_id = firsts[0].deduplication_report.registered_record_id
     for result in blocked:
-        assert result.deduplication_report.classification.value == "EXACT_FILE_DUPLICATE"
+        assert (
+            result.deduplication_report.classification.value == "EXACT_FILE_DUPLICATE"
+        )
         assert result.deduplication_report.existing_record_id == registered_id
         assert result.deduplication_report.registered is False
         assert result.review_item_id is None
-        assert result.idempotency_outcome.value == "FIRST_EXECUTION"  # each distinct key ran once
+        assert (
+            result.idempotency_outcome.value == "FIRST_EXECUTION"
+        )  # each distinct key ran once
 
     assert table_counts(path) == {
         "invoice_records": 1,
@@ -165,9 +201,9 @@ def test_per_026_concurrent_different_keys_with_one_invoice_register_it_once(
         "review_items": 1,
     }
     assert query(path, "SELECT record_id FROM invoice_records")[0][0] == registered_id
-    assert sorted(r[0] for r in query(path, "SELECT idempotency_key FROM workflow_executions")) == [
-        f"key-{i}" for i in range(WORKERS)
-    ]
+    assert sorted(
+        r[0] for r in query(path, "SELECT idempotency_key FROM workflow_executions")
+    ) == [f"key-{i}" for i in range(WORKERS)]
     assert_database_is_sound(path)
 
 
@@ -176,7 +212,10 @@ def test_concurrent_different_keys_with_different_invoices_all_succeed_independe
     tmp_path: Path, round_number: int
 ) -> None:
     path = tmp_path / f"awre-{round_number}.db"
-    jobs = [{"key": f"key-{i}", "invoice": invoice} for i, invoice in enumerate(DIFFERENT_INVOICES)]
+    jobs = [
+        {"key": f"key-{i}", "invoice": invoice}
+        for i, invoice in enumerate(DIFFERENT_INVOICES)
+    ]
     results, _ = race(path, jobs)
 
     # Expected outcomes come from the business fixtures: only the matching invoice is clean.
@@ -186,7 +225,7 @@ def test_concurrent_different_keys_with_different_invoices_all_succeed_independe
         OTHER_INVOICE: R.BUSINESS_EXCEPTION,
         UNDERBILLED: R.BUSINESS_EXCEPTION,
     }
-    for job, result in zip(jobs, results):
+    for job, result in zip(jobs, results, strict=True):
         assert result.routing_outcome is expected[job["invoice"]], job
     assert table_counts(path) == {
         "invoice_records": 4,
@@ -195,13 +234,15 @@ def test_concurrent_different_keys_with_different_invoices_all_succeed_independe
         "workflow_events": 36,
         "review_items": 4,
     }
-    assert sorted(r[0] for r in query(path, "SELECT content_sha256 FROM invoice_records")) == sorted(
-        independent_sha256(invoice) for invoice in DIFFERENT_INVOICES
-    )
+    assert sorted(
+        r[0] for r in query(path, "SELECT content_sha256 FROM invoice_records")
+    ) == sorted(independent_sha256(invoice) for invoice in DIFFERENT_INVOICES)
     assert_database_is_sound(path)
 
 
-def test_per_034_concurrent_writers_wait_a_bounded_time_and_never_corrupt_the_file(tmp_path: Path) -> None:
+def test_per_034_concurrent_writers_wait_a_bounded_time_and_never_corrupt_the_file(
+    tmp_path: Path,
+) -> None:
     """Many writers, a tiny busy timeout: each either finishes or fails explicitly and retryably."""
 
     path = tmp_path / "awre.db"
@@ -211,14 +252,23 @@ def test_per_034_concurrent_writers_wait_a_bounded_time_and_never_corrupt_the_fi
     def work(index: int) -> Any:
         harness, stores = build_persistent_harness(path, busy_timeout_ms=1)
         try:
-            return harness.run(key=f"key-{index}", invoice=OVERBILLED if index % 2 else MATCHING)
+            return harness.run(
+                key=f"key-{index}", invoice=OVERBILLED if index % 2 else MATCHING
+            )
         finally:
             stores.close()
 
     with ThreadPoolExecutor(max_workers=count) as pool:
-        results = [f.result(timeout=120) for f in [pool.submit(work, i) for i in range(count)]]
+        results = [
+            f.result(timeout=120) for f in [pool.submit(work, i) for i in range(count)]
+        ]
 
-    allowed = {R.READY_FOR_HUMAN_REVIEW, R.BUSINESS_EXCEPTION, R.DUPLICATE_BLOCKED, R.RETRYABLE_FAILURE}
+    allowed = {
+        R.READY_FOR_HUMAN_REVIEW,
+        R.BUSINESS_EXCEPTION,
+        R.DUPLICATE_BLOCKED,
+        R.RETRYABLE_FAILURE,
+    }
     assert {r.routing_outcome for r in results} <= allowed
     for result in results:
         if result.routing_outcome is R.RETRYABLE_FAILURE:
@@ -239,7 +289,9 @@ def test_per_034_concurrent_writers_wait_a_bounded_time_and_never_corrupt_the_fi
         if result.routing_outcome is R.RETRYABLE_FAILURE:
             harness, stores = build_persistent_harness(path)
             try:
-                again = harness.run(key=f"key-{index}", invoice=OVERBILLED if index % 2 else MATCHING)
+                again = harness.run(
+                    key=f"key-{index}", invoice=OVERBILLED if index % 2 else MATCHING
+                )
             finally:
                 stores.close()
             assert again.routing_outcome is not R.RETRYABLE_FAILURE

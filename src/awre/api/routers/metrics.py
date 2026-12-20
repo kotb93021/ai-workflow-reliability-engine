@@ -40,9 +40,16 @@ NOT_REPORTED = [
         "(replays, conflicts, failures, provider calls, latency, accuracy) are not reported and are "
         "listed in `not_reported`."
     ),
-    responses={503: {"model": ErrorEnvelope, "description": "DATABASE_BUSY or DATABASE_UNAVAILABLE"}},
+    responses={
+        503: {
+            "model": ErrorEnvelope,
+            "description": "DATABASE_BUSY or DATABASE_UNAVAILABLE",
+        }
+    },
 )
-async def get_metrics(runtime: Annotated[AppRuntime, Depends(get_runtime)]) -> Envelope[MetricsData]:
+async def get_metrics(
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+) -> Envelope[MetricsData]:
     metrics = await with_stores(runtime, lambda stores: stores.reads.metrics())
     return Envelope[MetricsData](
         data=MetricsData(

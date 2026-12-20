@@ -10,14 +10,18 @@ import json
 import sqlite3
 from pathlib import Path
 
-import pytest
+from tests.api_helpers import ApiEnv, submit
+from tests.persistence_helpers import (
+    build_persistent_harness,
+    count,
+    make_v1_database_with_cases,
+    query,
+)
+from tests.workflow_helpers import SwitchableProvider
 
 from awre.extraction.errors import TimeoutError_
 from awre.persistence import BEFORE_COMMIT, Database, FaultInjector
 from awre.persistence.migrations import MIGRATION_V1, MIGRATION_V2, MIGRATION_V3
-from tests.api_helpers import ApiEnv, submit
-from tests.persistence_helpers import build_persistent_harness, count, make_v1_database_with_cases, query
-from tests.workflow_helpers import SwitchableProvider
 
 V1_CHECKSUM = "adc2db137bda5292c8cae7d02c3086da12357be4cd8bc647250b477b8edf6b88"
 V2_CHECKSUM = "17d80a68a825cb6db41a10d7eed54cca0b2e053dd9d000356dacf71f1c99614d"
@@ -29,7 +33,9 @@ def _rows(path: Path, sql: str) -> list[tuple[object, ...]]:
     return [tuple(row) for row in query(path, sql)]
 
 
-def test_rel_016_and_017_and_018_a_new_execution_persists_separate_simulated_provenance(tmp_path: Path) -> None:
+def test_rel_016_and_017_and_018_a_new_execution_persists_separate_simulated_provenance(
+    tmp_path: Path,
+) -> None:
     env = ApiEnv(tmp_path)
     with env.client() as client:
         response = submit(client, "rel-016")
@@ -53,7 +59,10 @@ def test_rel_016_and_017_and_018_a_new_execution_persists_separate_simulated_pro
     assert provenance["contract"]["successful_live_execution"] is False
     assert provenance["contract"]["content_sha256"] == CONTRACT_SHA
     assert provenance["invoice"]["content_sha256"] == MATCHING_SHA
-    assert provenance["contract"]["extraction_execution_id"] != provenance["invoice"]["extraction_execution_id"]
+    assert (
+        provenance["contract"]["extraction_execution_id"]
+        != provenance["invoice"]["extraction_execution_id"]
+    )
     assert detail["execution_provenance"] == provenance
     stored = _rows(
         env.db,
@@ -66,18 +75,24 @@ def test_rel_016_and_017_and_018_a_new_execution_persists_separate_simulated_pro
     ]
 
 
-def test_rel_019_a_historical_row_without_provenance_returns_not_recorded(tmp_path: Path) -> None:
+def test_rel_019_a_historical_row_without_provenance_returns_not_recorded(
+    tmp_path: Path,
+) -> None:
     env = ApiEnv(tmp_path)
     with env.client() as client:
         created = submit(client, "rel-019").json()["data"]
         execution_id = created["workflow_execution_id"]
     # Synthetic historical fixture: remove provenance the way a pre-v3 row lacks it.
     conn = sqlite3.connect(str(env.db), isolation_level=None)
-    payload = json.loads(conn.execute("SELECT result_json FROM workflow_executions").fetchone()[0])
+    payload = json.loads(
+        conn.execute("SELECT result_json FROM workflow_executions").fetchone()[0]
+    )
     payload.pop("contract_provenance", None)
     payload.pop("invoice_provenance", None)
     conn.execute("DELETE FROM extraction_provenance")
-    conn.execute("UPDATE workflow_executions SET result_json = ?", (json.dumps(payload),))
+    conn.execute(
+        "UPDATE workflow_executions SET result_json = ?", (json.dumps(payload),)
+    )
     conn.close()
     with env.client() as client:
         detail = client.get(f"/api/v1/workflows/{execution_id}").json()["data"]
@@ -93,11 +108,15 @@ def test_rel_019_a_historical_row_without_provenance_returns_not_recorded(tmp_pa
     assert count(env.db, "extraction_provenance") == 0
 
 
-def test_rel_020_a_failed_extraction_is_not_marked_as_live_success(tmp_path: Path) -> None:
+def test_rel_020_a_failed_extraction_is_not_marked_as_live_success(
+    tmp_path: Path,
+) -> None:
     provider = SwitchableProvider()
     harness, stores = build_persistent_harness(tmp_path / "awre.db", provider=provider)
     try:
-        result = harness.run(key="rel-020", invoice_error=TimeoutError_("synthetic timeout"))
+        result = harness.run(
+            key="rel-020", invoice_error=TimeoutError_("synthetic timeout")
+        )
     finally:
         stores.close()
     assert result.routing_outcome.value == "RETRYABLE_FAILURE"
@@ -117,9 +136,15 @@ def test_rel_021_and_022_replay_keeps_stored_provenance(tmp_path: Path) -> None:
     assert replay["outcome"] == "IDEMPOTENT_REPLAY"
     assert replay["execution_provenance"] == first["execution_provenance"]
     assert replay["provider_mode"] == "offline"
-    assert replay["execution_provenance"]["contract"]["provider_name"] == "offline-demo-simulated"
+    assert (
+        replay["execution_provenance"]["contract"]["provider_name"]
+        == "offline-demo-simulated"
+    )
     assert count(env.db, "workflow_executions") == 1
-    stored_mode = _rows(env.db, "SELECT execution_mode FROM extraction_provenance WHERE role = 'contract'")
+    stored_mode = _rows(
+        env.db,
+        "SELECT execution_mode FROM extraction_provenance WHERE role = 'contract'",
+    )
     assert stored_mode == [("mock",)]
 
     class UnusedProvider:
@@ -135,15 +160,18 @@ def test_rel_021_and_022_replay_keeps_stored_provenance(tmp_path: Path) -> None:
     with changed.client(UnusedProvider()) as client:
         health = client.get("/health").json()
         replayed = submit(client, "rel-021").json()["data"]
-        detail = client.get(f"/api/v1/workflows/{first['workflow_execution_id']}").json()["data"]
+        detail = client.get(
+            f"/api/v1/workflows/{first['workflow_execution_id']}"
+        ).json()["data"]
     assert health["mode"] == "gemini" and health["simulated"] is False
     assert replayed["provider_mode"] == "gemini"
     assert replayed["simulated"] is False
     assert replayed["execution_provenance"] == first["execution_provenance"]
     assert detail["execution_provenance"] == first["execution_provenance"]
-    assert _rows(env.db, "SELECT provider_name, execution_mode FROM extraction_provenance WHERE role = 'contract'") == [
-        ("offline-demo-simulated", "mock")
-    ]
+    assert _rows(
+        env.db,
+        "SELECT provider_name, execution_mode FROM extraction_provenance WHERE role = 'contract'",
+    ) == [("offline-demo-simulated", "mock")]
 
 
 def test_rel_023_a_version_2_database_migrates_to_version_3(tmp_path: Path) -> None:
@@ -156,12 +184,25 @@ def test_rel_023_a_version_2_database_migrates_to_version_3(tmp_path: Path) -> N
         assert apply_migrations(conn, (MIGRATION_V1, MIGRATION_V2)) == 2
     finally:
         conn.close()
-    before = _rows(path, "SELECT workflow_execution_id, result_json FROM workflow_executions ORDER BY rowid")
+    before = _rows(
+        path,
+        "SELECT workflow_execution_id, result_json FROM workflow_executions ORDER BY rowid",
+    )
     assert Database(path).initialize() == 3
-    after = _rows(path, "SELECT workflow_execution_id, result_json FROM workflow_executions ORDER BY rowid")
+    after = _rows(
+        path,
+        "SELECT workflow_execution_id, result_json FROM workflow_executions ORDER BY rowid",
+    )
     assert after == before
-    assert _rows(path, "SELECT version FROM schema_migrations ORDER BY version") == [(1,), (2,), (3,)]
-    assert "extraction_provenance" in {row[0] for row in query(path, "SELECT name FROM sqlite_master WHERE type='table'")}
+    assert _rows(path, "SELECT version FROM schema_migrations ORDER BY version") == [
+        (1,),
+        (2,),
+        (3,),
+    ]
+    assert "extraction_provenance" in {
+        row[0]
+        for row in query(path, "SELECT name FROM sqlite_master WHERE type='table'")
+    }
 
 
 def test_rel_024_original_migration_checksums_are_unchanged() -> None:
@@ -172,7 +213,9 @@ def test_rel_024_original_migration_checksums_are_unchanged() -> None:
     assert MIGRATION_V3.checksum != V2_CHECKSUM
 
 
-def test_rel_025_a_rolled_back_finalization_leaves_no_provenance_row(tmp_path: Path) -> None:
+def test_rel_025_a_rolled_back_finalization_leaves_no_provenance_row(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "awre.db"
     faults = FaultInjector()
     faults.arm(BEFORE_COMMIT)
@@ -186,7 +229,9 @@ def test_rel_025_a_rolled_back_finalization_leaves_no_provenance_row(tmp_path: P
     assert count(path, "extraction_provenance") == 0
 
 
-def test_rel_027_and_028_provenance_has_no_secret_and_approval_stays_false(tmp_path: Path) -> None:
+def test_rel_027_and_028_provenance_has_no_secret_and_approval_stays_false(
+    tmp_path: Path,
+) -> None:
     env = ApiEnv(tmp_path)
     with env.client() as client:
         data = submit(client, "rel-027").json()["data"]
@@ -195,7 +240,11 @@ def test_rel_027_and_028_provenance_has_no_secret_and_approval_stays_false(tmp_p
     assert "Authorization" not in blob
     assert "GEMINI" not in blob
     assert CONTRACT_SHA in blob
-    sample = Path("samples/contracts/valid-contract-001.txt").read_text(encoding="utf-8")
+    sample = Path("samples/contracts/valid-contract-001.txt").read_text(
+        encoding="utf-8"
+    )
     assert sample.strip() not in blob
     assert data["financial_approval"] is False and data["payment_action"] is False
-    assert _rows(env.db, "SELECT financial_approval, payment_action FROM workflow_executions") == [(0, 0)]
+    assert _rows(
+        env.db, "SELECT financial_approval, payment_action FROM workflow_executions"
+    ) == [(0, 0)]

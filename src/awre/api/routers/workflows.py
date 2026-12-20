@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import logging
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Header, Path, Query, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from awre.api.dependencies import AppRuntime, get_runtime, with_stores
 from awre.api.errors import ApiError, not_found
-from awre.api.examples import CONFLICT_EXAMPLE, SUBMISSION_SUCCESS, UNCERTAIN_EXAMPLE, json_example
+from awre.api.examples import (
+    CONFLICT_EXAMPLE,
+    SUBMISSION_SUCCESS,
+    UNCERTAIN_EXAMPLE,
+    json_example,
+)
 from awre.api.outcomes import error_for_result
 from awre.api.schemas import (
     Envelope,
@@ -39,15 +44,26 @@ StoredOutcome = Literal[
     "DUPLICATE_CONFLICT",
 ]
 
-_ERRORS = {
-    400: {"model": ErrorEnvelope, "description": "MALFORMED_REQUEST: unparsable multipart body, extra fields or files."},
+# FastAPI types the responses mapping as dict[int | str, dict[str, Any]].
+# Annotating this OpenAPI table keeps that public shape without widening domain types.
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    400: {
+        "model": ErrorEnvelope,
+        "description": "MALFORMED_REQUEST: unparsable multipart body, extra fields or files.",
+    },
     409: {
         "model": ErrorEnvelope,
         "description": "IDEMPOTENCY_KEY_CONFLICT: the key was used for a different request.",
         "content": json_example(CONFLICT_EXAMPLE),
     },
-    413: {"model": ErrorEnvelope, "description": "REQUEST_TOO_LARGE or FILE_TOO_LARGE."},
-    415: {"model": ErrorEnvelope, "description": "UNSUPPORTED_DOCUMENT_FORMAT or DOCUMENT_TYPE_MISMATCH."},
+    413: {
+        "model": ErrorEnvelope,
+        "description": "REQUEST_TOO_LARGE or FILE_TOO_LARGE.",
+    },
+    415: {
+        "model": ErrorEnvelope,
+        "description": "UNSUPPORTED_DOCUMENT_FORMAT or DOCUMENT_TYPE_MISMATCH.",
+    },
     422: {
         "model": ErrorEnvelope,
         "description": (
@@ -55,8 +71,14 @@ _ERRORS = {
             "DOCUMENT_INVALID or DEMO_DOCUMENT_NOT_SUPPORTED."
         ),
     },
-    500: {"model": ErrorEnvelope, "description": "INTERNAL_ERROR or WORKFLOW_PROCESSING_FAILED."},
-    502: {"model": ErrorEnvelope, "description": "PROVIDER_AUTHENTICATION_FAILED, PROVIDER_CONFIGURATION_ERROR or PROVIDER_INVALID_RESPONSE."},
+    500: {
+        "model": ErrorEnvelope,
+        "description": "INTERNAL_ERROR or WORKFLOW_PROCESSING_FAILED.",
+    },
+    502: {
+        "model": ErrorEnvelope,
+        "description": "PROVIDER_AUTHENTICATION_FAILED, PROVIDER_CONFIGURATION_ERROR or PROVIDER_INVALID_RESPONSE.",
+    },
     503: {
         "model": ErrorEnvelope,
         "description": (
@@ -74,9 +96,10 @@ def _process(
 ) -> tuple[WorkflowResult, ReviewStatus | None]:
     """Runs on a worker thread. Opens, uses and closes its own storage session there."""
 
-    with use_settings(runtime.ingestion_settings), request_workspace(
-        runtime.settings.upload_temp_root, uploads
-    ) as paths:
+    with (
+        use_settings(runtime.ingestion_settings),
+        request_workspace(runtime.settings.upload_temp_root, uploads) as paths,
+    ):
         stores = runtime.open_stores()
         try:
             service = runtime.workflow_service_factory(stores, runtime.provider)
@@ -86,8 +109,12 @@ def _process(
             if review_item_id is not None:
                 try:
                     review = stores.reviews.get_status(review_item_id)
-                except Exception as error:  # the result is already decided; the state is informational
-                    LOGGER.error("review state lookup failed (%s)", type(error).__name__)
+                except (
+                    Exception
+                ) as error:  # the result is already decided; the state is informational
+                    LOGGER.error(
+                        "review state lookup failed (%s)", type(error).__name__
+                    )
             return result, review
         finally:
             stores.close()
@@ -117,8 +144,12 @@ def _process(
 )
 async def submit_workflow(
     runtime: Annotated[AppRuntime, Depends(get_runtime)],
-    contract: Annotated[UploadFile, File(description="The contract document (.txt or text-based .pdf).")],
-    invoice: Annotated[UploadFile, File(description="The invoice document (.txt or text-based .pdf).")],
+    contract: Annotated[
+        UploadFile, File(description="The contract document (.txt or text-based .pdf).")
+    ],
+    invoice: Annotated[
+        UploadFile, File(description="The invoice document (.txt or text-based .pdf).")
+    ],
     idempotency_key: Annotated[
         str | None,
         Header(
@@ -145,11 +176,17 @@ async def submit_workflow(
     contract_bytes = await contract.read(limit + 1)
     invoice_bytes = await invoice.read(limit + 1)
     uploads = (
-        validate_upload("contract", contract.filename, contract.content_type, contract_bytes, limit),
-        validate_upload("invoice", invoice.filename, invoice.content_type, invoice_bytes, limit),
+        validate_upload(
+            "contract", contract.filename, contract.content_type, contract_bytes, limit
+        ),
+        validate_upload(
+            "invoice", invoice.filename, invoice.content_type, invoice_bytes, limit
+        ),
     )
 
-    result, review = await run_in_threadpool(_process, runtime, uploads, idempotency_key)
+    result, review = await run_in_threadpool(
+        _process, runtime, uploads, idempotency_key
+    )
 
     try:
         summary = workflow_summary(result, review).model_dump(mode="json")
@@ -160,10 +197,12 @@ async def submit_workflow(
         raise failure
     return Envelope[SubmissionData](
         data=SubmissionData(
-            **summary_fields(result, review),  # type: ignore[arg-type]
+            **summary_fields(result, review),
             provider_mode=runtime.settings.mode,
             simulated=runtime.simulated,
-            submitted_filenames={upload.role: upload.display_name for upload in uploads},
+            submitted_filenames={
+                upload.role: upload.display_name for upload in uploads
+            },
         )
     )
 
@@ -183,14 +222,24 @@ async def list_workflows(
     runtime: Annotated[AppRuntime, Depends(get_runtime)],
     limit: Annotated[int, Query(ge=1, le=200, description="Page size, 1 to 200.")] = 50,
     offset: Annotated[int, Query(ge=0, description="Rows to skip.")] = 0,
-    outcome: Annotated[StoredOutcome | None, Query(description="Filter by stored routing outcome.")] = None,
+    outcome: Annotated[
+        StoredOutcome | None, Query(description="Filter by stored routing outcome.")
+    ] = None,
 ) -> ListEnvelope[WorkflowSummary]:
     page = await with_stores(
-        runtime, lambda stores: stores.reads.list_workflows(limit=limit, offset=offset, outcome=outcome)
+        runtime,
+        lambda stores: stores.reads.list_workflows(
+            limit=limit, offset=offset, outcome=outcome
+        ),
     )
     return ListEnvelope[WorkflowSummary](
         data=[workflow_summary(item.result, item.review) for item in page.items],
-        page=PageInfo(limit=page.limit, offset=page.offset, total=page.total, next_offset=page.next_offset),
+        page=PageInfo(
+            limit=page.limit,
+            offset=page.offset,
+            total=page.total,
+            next_offset=page.next_offset,
+        ),
     )
 
 
@@ -199,13 +248,18 @@ async def list_workflows(
     response_model=Envelope[WorkflowDetail],
     summary="Get one stored workflow execution",
     description="Stages, ordered events, reason codes, business findings and duplicate evidence of one stored execution.",
-    responses={404: {"model": ErrorEnvelope, "description": "RESOURCE_NOT_FOUND"}, 503: _ERRORS[503]},
+    responses={
+        404: {"model": ErrorEnvelope, "description": "RESOURCE_NOT_FOUND"},
+        503: _ERRORS[503],
+    },
 )
 async def get_workflow(
     execution_id: Annotated[str, Path(min_length=1, max_length=128)],
     runtime: Annotated[AppRuntime, Depends(get_runtime)],
 ) -> Envelope[WorkflowDetail]:
-    stored = await with_stores(runtime, lambda stores: stores.reads.get_workflow(execution_id))
+    stored = await with_stores(
+        runtime, lambda stores: stores.reads.get_workflow(execution_id)
+    )
     if stored is None:
         raise not_found("workflow execution")
     return Envelope[WorkflowDetail](data=workflow_detail(stored))

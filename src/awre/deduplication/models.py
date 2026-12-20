@@ -67,7 +67,9 @@ class IdempotencyOutcome(str, Enum):
     NOT_RECORDED = "NOT_RECORDED"
 
 
-def request_fingerprint(*, document_sha256: str, policy_version: str = DEDUP_POLICY_VERSION) -> str:
+def request_fingerprint(
+    *, document_sha256: str, policy_version: str = DEDUP_POLICY_VERSION
+) -> str:
     """Canonical request fingerprint derived from ingested bytes only (never AI output)."""
 
     canonical = json.dumps(
@@ -192,7 +194,9 @@ class DeduplicationReport(BaseModel):
             and outcome is IdempotencyOutcome.FIRST_EXECUTION
             and self.registered_record_id is not None
         ):
-            raise ValueError("only a first-execution NEW_INVOICE can mutate the registry")
+            raise ValueError(
+                "only a first-execution NEW_INVOICE can mutate the registry"
+            )
         if (
             cls is DuplicateClassification.NEW_INVOICE
             and outcome is IdempotencyOutcome.FIRST_EXECUTION
@@ -205,26 +209,47 @@ class DeduplicationReport(BaseModel):
             DuplicateClassification.CONFLICTING_DUPLICATE,
         ):
             if self.existing_record_id is None:
-                raise ValueError("a duplicate classification must reference the existing record")
+                raise ValueError(
+                    "a duplicate classification must reference the existing record"
+                )
         if cls is DuplicateClassification.BUSINESS_DUPLICATE and self.conflicts:
             raise ValueError("a business duplicate cannot carry conflicts")
         if cls is DuplicateClassification.CONFLICTING_DUPLICATE:
-            if not self.conflicts and "IDENTICAL_FILE_DIFFERENT_VERIFIED_IDENTITY" not in self.reason_codes:
+            if (
+                not self.conflicts
+                and "IDENTICAL_FILE_DIFFERENT_VERIFIED_IDENTITY"
+                not in self.reason_codes
+            ):
                 raise ValueError("a conflicting duplicate must name its conflicts")
         if cls is DuplicateClassification.VERIFICATION_REQUIRED:
             if not self.input_findings:
                 raise ValueError("VERIFICATION_REQUIRED must name its findings")
             if outcome is not IdempotencyOutcome.NOT_RECORDED:
-                raise ValueError("VERIFICATION_REQUIRED never consumes the idempotency key")
+                raise ValueError(
+                    "VERIFICATION_REQUIRED never consumes the idempotency key"
+                )
         if cls is DuplicateClassification.DEDUPLICATION_FAILED:
-            if outcome is not IdempotencyOutcome.NOT_RECORDED or self.registry_size_after is not None:
-                raise ValueError("DEDUPLICATION_FAILED records nothing and reports no registry size")
+            if (
+                outcome is not IdempotencyOutcome.NOT_RECORDED
+                or self.registry_size_after is not None
+            ):
+                raise ValueError(
+                    "DEDUPLICATION_FAILED records nothing and reports no registry size"
+                )
         if cls is DuplicateClassification.IDEMPOTENCY_CONFLICT:
-            if outcome is not IdempotencyOutcome.KEY_CONFLICT or self.original_execution_id is None:
-                raise ValueError("IDEMPOTENCY_CONFLICT must be a KEY_CONFLICT that names the original execution")
+            if (
+                outcome is not IdempotencyOutcome.KEY_CONFLICT
+                or self.original_execution_id is None
+            ):
+                raise ValueError(
+                    "IDEMPOTENCY_CONFLICT must be a KEY_CONFLICT that names the original execution"
+                )
         elif outcome is IdempotencyOutcome.KEY_CONFLICT:
             raise ValueError("KEY_CONFLICT is only valid for IDEMPOTENCY_CONFLICT")
-        if outcome is IdempotencyOutcome.REPLAYED and self.original_execution_id is None:
+        if (
+            outcome is IdempotencyOutcome.REPLAYED
+            and self.original_execution_id is None
+        ):
             raise ValueError("a replay must name the original execution")
         return self
 

@@ -35,7 +35,9 @@ def _load_demo():
     spec = importlib.util.spec_from_file_location("workflow_demo_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses resolve string annotations through sys.modules
+    sys.modules[spec.name] = (
+        module  # dataclasses resolve string annotations through sys.modules
+    )
     try:
         spec.loader.exec_module(module)
     except BaseException:
@@ -82,9 +84,17 @@ def test_wf_040_demo_runs_offline_is_labeled_simulated_and_matches_independent_e
     assert output.count("as expected:         yes") == 10
     assert "as expected:         NO" not in output
     # Per-step evidence the assignment asks the demo to show.
-    for label in ("REGISTRY SIZE AFTER:", "REVIEW ITEMS AFTER:", "PROVIDER CALLS:", "retry eligible:", "reason codes:"):
+    for label in (
+        "REGISTRY SIZE AFTER:",
+        "REVIEW ITEMS AFTER:",
+        "PROVIDER CALLS:",
+        "retry eligible:",
+        "reason codes:",
+    ):
         assert output.count(label) == 10
-    assert output.count("replay reference:") == 3  # the replay and the two key conflicts
+    assert (
+        output.count("replay reference:") == 3
+    )  # the replay and the two key conflicts
     assert "financial_approval=False payment_action=False" in output
     assert "financial_approval=True" not in output
     assert "payment_action=True" not in output
@@ -101,7 +111,9 @@ def test_wf_040_demo_output_is_reproducible_apart_from_ids_and_timings(
 
 
 def test_wf_040_demo_makes_no_live_provider_dependency() -> None:
-    source = (REPO_ROOT / "scripts" / "offline_workflow_demo.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "offline_workflow_demo.py").read_text(
+        encoding="utf-8"
+    )
     assert "gemini" not in source.lower().replace("not gemini output", "")
     assert "environ" not in source
     assert "getenv" not in source

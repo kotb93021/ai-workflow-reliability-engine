@@ -55,6 +55,7 @@ def build_mock_payload(
     text for fields whose source line is formatted differently.
     """
 
+    labels: tuple[tuple[str, str], ...]
     if kind is DocumentKind.INVOICE:
         labels = _INVOICE_LABELS
     elif kind is DocumentKind.CONTRACT:
@@ -69,7 +70,9 @@ def build_mock_payload(
             raise ValueError(f"true_values is missing the field {name}")
         true_value = true_values[name]
         value = claimed[name] if name in claimed else true_value
-        quote = quotes.get(name, f"{label}: {'[MISSING]' if true_value is None else true_value}")
+        quote = quotes.get(
+            name, f"{label}: {'[MISSING]' if true_value is None else true_value}"
+        )
         payload[name] = {
             "value": value,
             "quote": quote,

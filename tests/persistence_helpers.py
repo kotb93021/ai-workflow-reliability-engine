@@ -11,10 +11,9 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
-
-from decimal import Decimal
 
 from awre.business import BusinessValidationService, DocumentRole, EvidenceReference
 from awre.deduplication import (
@@ -23,7 +22,12 @@ from awre.deduplication import (
     DuplicateClassification,
     IdempotencyOutcome,
 )
-from awre.deduplication.models import BusinessIdentity, InvoiceRecord, StoredExecution, VerifiedInvoiceFacts
+from awre.deduplication.models import (
+    BusinessIdentity,
+    InvoiceRecord,
+    StoredExecution,
+    VerifiedInvoiceFacts,
+)
 from awre.persistence import NO_FAULTS, FaultInjector, PersistentStores, open_stores
 from awre.pipeline.service import FoundationPipeline
 from awre.workflows import WorkflowService
@@ -46,7 +50,11 @@ def build_persistent_harness(
     stores = open_stores(path, faults=faults, busy_timeout_ms=busy_timeout_ms)
     chosen_provider = SwitchableProvider() if provider is None else provider
     business = BusinessValidationService() if business is None else business
-    dedup = DeduplicationService(stores.registry) if dedup_policy is None else DeduplicationService(stores.registry, dedup_policy)
+    dedup = (
+        DeduplicationService(stores.registry)
+        if dedup_policy is None
+        else DeduplicationService(stores.registry, dedup_policy)
+    )
     service = WorkflowService(
         FoundationPipeline(chosen_provider),
         business,
@@ -170,7 +178,9 @@ def make_execution(record: InvoiceRecord, key: str | None = None) -> StoredExecu
         registered=True,
         registry_size_after=1,
     )
-    return StoredExecution(idempotency_key=chosen_key, request_fingerprint="a" * 64, report=report)
+    return StoredExecution(
+        idempotency_key=chosen_key, request_fingerprint="a" * 64, report=report
+    )
 
 
 EMPTY_COUNTS = {
@@ -197,7 +207,12 @@ def dump_v1_tables(path: Path) -> dict[str, list[tuple[Any, ...]]]:
 
     with raw_reader(path) as conn:
         return {
-            table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()]  # noqa: S608
+            table: [
+                tuple(row)
+                for row in conn.execute(
+                    f"SELECT * FROM {table} ORDER BY rowid"
+                ).fetchall()
+            ]  # noqa: S608
             for table in V1_TABLES
         }
 
@@ -228,7 +243,12 @@ def make_v1_database_with_cases(path: Path) -> list[str]:
     business = BusinessValidationService()
     dedup = DeduplicationService(registry)
     service = WorkflowService(
-        FoundationPipeline(provider), business, dedup, ledger, None, finalization=SqliteFinalizationBoundary(session)
+        FoundationPipeline(provider),
+        business,
+        dedup,
+        ledger,
+        None,
+        finalization=SqliteFinalizationBoundary(session),
     )
     harness = Harness(
         provider=provider,

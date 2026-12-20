@@ -195,7 +195,9 @@ class Settings:
 #: returns them without reading the process environment or any ``.env`` file. A context
 #: variable is used instead of mutating ``os.environ`` so concurrent threads cannot affect one
 #: another; each worker thread sets and clears its own value.
-_SETTINGS_OVERRIDE: ContextVar[Settings | None] = ContextVar("awre_settings_override", default=None)
+_SETTINGS_OVERRIDE: ContextVar[Settings | None] = ContextVar(
+    "awre_settings_override", default=None
+)
 
 
 @contextmanager

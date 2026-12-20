@@ -40,7 +40,9 @@ from awre.workflows.states import RoutingOutcome, WorkflowStage
 
 _AMBIGUOUS_CODES = frozenset({"EVIDENCE_AMBIGUOUS", "FIELD_UNCERTAIN"})
 _MISSING_CODES = frozenset({"REQUIRED_FIELD_MISSING", "EXTRACTION_INCOMPLETE"})
-_ROLLUP_CODES = frozenset({"VERIFICATION_NOT_VERIFIED", "FOUNDATION_OUTCOME_NOT_VERIFIED"})
+_ROLLUP_CODES = frozenset(
+    {"VERIFICATION_NOT_VERIFIED", "FOUNDATION_OUTCOME_NOT_VERIFIED"}
+)
 
 
 @dataclass(frozen=True)
@@ -126,7 +128,9 @@ def _failure(
 ) -> RoutingDecision:
     exception = make_exception(category, stage, reason_code, subject)
     outcome = (
-        RoutingOutcome.RETRYABLE_FAILURE if exception.retryable else RoutingOutcome.PROCESSING_FAILED
+        RoutingOutcome.RETRYABLE_FAILURE
+        if exception.retryable
+        else RoutingOutcome.PROCESSING_FAILED
     )
     return RoutingDecision(outcome, _unique([reason_code, *extra]), exception, stage)
 
@@ -158,7 +162,9 @@ def _verification_decision(
     findings: Sequence[InputFinding], stage: WorkflowStage, extra: Sequence[str] = ()
 ) -> RoutingDecision:
     category = _verification_category(findings)
-    subject = next((item.document_role for item in findings if item.document_role), None)
+    subject = next(
+        (item.document_role for item in findings if item.document_role), None
+    )
     reason = "SOURCE_VERIFICATION_REQUIRED"
     exception = make_exception(category, stage, reason, subject)
     return RoutingDecision(
@@ -185,12 +191,17 @@ def decide(inputs: RoutingInputs) -> RoutingDecision:
     # 1. Unexpected component error.
     if inputs.component_error is not None:
         stage, error_type = inputs.component_error
-        return _failure("UNEXPECTED_COMPONENT_ERROR", stage, extra=(f"ERROR_TYPE_{error_type}",))
+        return _failure(
+            "UNEXPECTED_COMPONENT_ERROR", stage, extra=(f"ERROR_TYPE_{error_type}",)
+        )
 
     # 2. Ingestion failure of either document.
     if inputs.ingestion_failures:
         first = inputs.ingestion_failures[0]
-        codes = [f"{item.role.value.upper()}_{item.reason_code}" for item in inputs.ingestion_failures]
+        codes = [
+            f"{item.role.value.upper()}_{item.reason_code}"
+            for item in inputs.ingestion_failures
+        ]
         return RoutingDecision(
             RoutingOutcome.PROCESSING_FAILED,
             _unique(["DOCUMENT_INGESTION_FAILED", *codes]),
@@ -201,13 +212,21 @@ def decide(inputs: RoutingInputs) -> RoutingDecision:
     # 3. Provider failure of either document.
     if inputs.provider_failures:
         failures = list(inputs.provider_failures)
-        non_retryable = [item for item in failures if not disposition_for(item.category).retryable]
+        non_retryable = [
+            item for item in failures if not disposition_for(item.category).retryable
+        ]
         primary = non_retryable[0] if non_retryable else failures[0]
-        codes = [f"{item.role.value.upper()}_{item.category.value}" for item in failures]
+        codes = [
+            f"{item.role.value.upper()}_{item.category.value}" for item in failures
+        ]
         return RoutingDecision(
-            RoutingOutcome.PROCESSING_FAILED if non_retryable else RoutingOutcome.RETRYABLE_FAILURE,
+            RoutingOutcome.PROCESSING_FAILED
+            if non_retryable
+            else RoutingOutcome.RETRYABLE_FAILURE,
             _unique(["PROVIDER_FAILURE", *codes]),
-            make_exception(primary.category, primary.stage, primary.reason_code, primary.role),
+            make_exception(
+                primary.category, primary.stage, primary.reason_code, primary.role
+            ),
             primary.stage,
         )
 
@@ -218,19 +237,30 @@ def decide(inputs: RoutingInputs) -> RoutingDecision:
     if business_outcome is BusinessOutcome.VALIDATION_FAILED:
         return RoutingDecision(
             RoutingOutcome.PROCESSING_FAILED,
-            _unique(["BUSINESS_INPUT_INVALID", *_finding_codes(business.input_findings)]),
+            _unique(
+                ["BUSINESS_INPUT_INVALID", *_finding_codes(business.input_findings)]
+            ),
             make_exception(
                 ExceptionCategory.INVALID_OR_UNSUPPORTED_DOCUMENT,
                 WorkflowStage.BUSINESS_VALIDATION,
                 "BUSINESS_INPUT_INVALID",
-                next((f.document_role for f in business.input_findings if f.document_role), None),
+                next(
+                    (
+                        f.document_role
+                        for f in business.input_findings
+                        if f.document_role
+                    ),
+                    None,
+                ),
             ),
             WorkflowStage.BUSINESS_VALIDATION,
         )
 
     # 5. Business gate: source verification required. No duplicate classification.
     if business_outcome is BusinessOutcome.SOURCE_VERIFICATION_REQUIRED:
-        return _verification_decision(business.input_findings, WorkflowStage.BUSINESS_VALIDATION)
+        return _verification_decision(
+            business.input_findings, WorkflowStage.BUSINESS_VALIDATION
+        )
 
     # 6. Unknown business outcome: fail closed.
     if not may_continue_to_deduplication(business):
@@ -249,11 +279,15 @@ def decide(inputs: RoutingInputs) -> RoutingDecision:
 
     # 8. Registry failure inside deduplication.
     if classification is DuplicateClassification.DEDUPLICATION_FAILED:
-        return _failure("REGISTRY_FAILURE", WorkflowStage.DEDUPLICATION, extra=dedup_codes)
+        return _failure(
+            "REGISTRY_FAILURE", WorkflowStage.DEDUPLICATION, extra=dedup_codes
+        )
 
     # 9. Deduplication could not use verified identity values.
     if classification is DuplicateClassification.VERIFICATION_REQUIRED:
-        return _verification_decision(dedup.input_findings, WorkflowStage.DEDUPLICATION, dedup_codes)
+        return _verification_decision(
+            dedup.input_findings, WorkflowStage.DEDUPLICATION, dedup_codes
+        )
 
     # 10. The invoice-level key is bound to a different request.
     if classification is DuplicateClassification.IDEMPOTENCY_CONFLICT:

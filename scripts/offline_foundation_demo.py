@@ -59,7 +59,9 @@ def _print(title: str, result) -> None:
     if result.extraction is not None:
         print("extraction_status:", result.extraction.status.state.value)
         if result.extraction.invoice is not None:
-            print("extracted_total_amount:", result.extraction.invoice.total_amount.value)
+            print(
+                "extracted_total_amount:", result.extraction.invoice.total_amount.value
+            )
             print("extracted_currency:", result.extraction.invoice.currency.value)
     if result.verification is not None:
         print("verification_outcome:", result.verification.outcome.value)

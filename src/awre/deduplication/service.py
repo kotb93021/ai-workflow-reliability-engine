@@ -23,8 +23,9 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from decimal import Decimal
+from typing import TypedDict
 
-from awre.business import DocumentRole, FindingCategory, InputFinding
+from awre.business import DocumentRole, EvidenceReference, FindingCategory, InputFinding
 from awre.business.gate import DocumentAssessment, assess_document
 from awre.deduplication.identity import (
     DEFAULT_DEDUP_POLICY,
@@ -35,16 +36,35 @@ from awre.deduplication.identity import (
 )
 from awre.deduplication.models import (
     TERMINAL_CLASSIFICATIONS,
+    BusinessIdentity,
     DeduplicationReport,
     DuplicateClassification,
     IdempotencyOutcome,
     InvoiceRecord,
     StoredExecution,
+    VerifiedInvoiceFacts,
     request_fingerprint,
     validate_idempotency_key,
 )
-from awre.deduplication.registry import DeduplicationRegistry, RegistryError, RegistryTransaction
+from awre.deduplication.registry import (
+    DeduplicationRegistry,
+    RegistryError,
+    RegistryTransaction,
+)
 from awre.pipeline.models import PipelineResult
+
+
+class _CommonReportFields(TypedDict):
+    execution_id: str
+    policy_version: str
+    idempotency_key: str
+    request_fingerprint: str | None
+    document_id: str | None
+    content_sha256: str | None
+    business_identity: BusinessIdentity | None
+    candidate_facts: VerifiedInvoiceFacts | None
+    verification_run_id: str | None
+    evidence: tuple[EvidenceReference, ...]
 
 
 class DeduplicationService:
@@ -66,7 +86,9 @@ class DeduplicationService:
 
     # ------------------------------------------------------------------ public
 
-    def process(self, invoice_result: PipelineResult, idempotency_key: str) -> DeduplicationReport:
+    def process(
+        self, invoice_result: PipelineResult, idempotency_key: str
+    ) -> DeduplicationReport:
         """Process one invoice submission.
 
         Raises ``InvalidIdempotencyKeyError`` for an unacceptable key, before any
@@ -88,11 +110,17 @@ class DeduplicationService:
         )
         try:
             if fingerprint is None:
-                return self._unverified_without_fingerprint(execution_id, key, assessment)
+                return self._unverified_without_fingerprint(
+                    execution_id, key, assessment
+                )
             with self._registry.transaction() as tx:
-                return self._process_in_transaction(tx, execution_id, key, fingerprint, assessment)
+                return self._process_in_transaction(
+                    tx, execution_id, key, fingerprint, assessment
+                )
         except RegistryError as error:
-            return self._failed_report(execution_id, key, fingerprint, assessment, error)
+            return self._failed_report(
+                execution_id, key, fingerprint, assessment, error
+            )
 
     # ------------------------------------------------------------ transaction
 
@@ -108,23 +136,35 @@ class DeduplicationService:
         if stored is not None:
             if stored.request_fingerprint == fingerprint:
                 return self._replay(tx, execution_id, stored)
-            return self._key_conflict(tx, execution_id, key, fingerprint, assessment, stored)
+            return self._key_conflict(
+                tx, execution_id, key, fingerprint, assessment, stored
+            )
 
         values = self._verified_values(assessment)
         if values is None:
-            return self._verification_required(tx, execution_id, key, fingerprint, assessment)
+            return self._verification_required(
+                tx, execution_id, key, fingerprint, assessment
+            )
 
         facts = facts_from_verified_values(values)
         identity = business_identity(facts)
         content_sha256 = assessment.content_sha256
         document_id = assessment.document_id
-        if content_sha256 is None or document_id is None:  # unreachable: fingerprint implies both
-            return self._verification_required(tx, execution_id, key, fingerprint, assessment)
+        if (
+            content_sha256 is None or document_id is None
+        ):  # unreachable: fingerprint implies both
+            return self._verification_required(
+                tx, execution_id, key, fingerprint, assessment
+            )
         view = assessment.view
-        evidence = () if view is None else tuple(view.evidence[name] for name in self._policy.required_fields)
+        evidence = (
+            ()
+            if view is None
+            else tuple(view.evidence[name] for name in self._policy.required_fields)
+        )
         verification_run_id = None if view is None else view.verification_run_id
 
-        common = {
+        common: _CommonReportFields = {
             "execution_id": execution_id,
             "policy_version": self._policy.version,
             "idempotency_key": key,
@@ -149,7 +189,10 @@ class DeduplicationService:
                         **common,
                         idempotency_outcome=IdempotencyOutcome.FIRST_EXECUTION,
                         classification=DuplicateClassification.CONFLICTING_DUPLICATE,
-                        reason_codes=("IDENTICAL_CONTENT_HASH", "IDENTICAL_FILE_DIFFERENT_VERIFIED_IDENTITY"),
+                        reason_codes=(
+                            "IDENTICAL_CONTENT_HASH",
+                            "IDENTICAL_FILE_DIFFERENT_VERIFIED_IDENTITY",
+                        ),
                         explanation=(
                             "the file is already registered but its verified business identity differs "
                             "from the registered one; the registry is not modified"
@@ -194,7 +237,10 @@ class DeduplicationService:
                         classification=DuplicateClassification.CONFLICTING_DUPLICATE,
                         reason_codes=(
                             "SAME_BUSINESS_IDENTITY_CONFLICTING_DATA",
-                            *(f"CONFLICT_{item.field_name.upper()}" for item in conflicts),
+                            *(
+                                f"CONFLICT_{item.field_name.upper()}"
+                                for item in conflicts
+                            ),
                         ),
                         explanation=(
                             "a different document carries the same business identity with conflicting "
@@ -234,7 +280,9 @@ class DeduplicationService:
             document_id=document_id,
             identity=identity,
             facts=facts,
-            verification_run_id=verification_run_id if verification_run_id is not None else "unavailable",
+            verification_run_id=verification_run_id
+            if verification_run_id is not None
+            else "unavailable",
             registered_by_execution_id=execution_id,
             registered_with_idempotency_key=key,
             evidence=evidence,
@@ -258,7 +306,9 @@ class DeduplicationService:
 
     # ----------------------------------------------------------------- helpers
 
-    def _verified_values(self, assessment: DocumentAssessment) -> Mapping[str, str | Decimal] | None:
+    def _verified_values(
+        self, assessment: DocumentAssessment
+    ) -> Mapping[str, str | Decimal] | None:
         """Values usable for identity: only those from a gate-verified view.
 
         Returns ``None`` when the gate reported findings, when no view exists, or
@@ -269,7 +319,10 @@ class DeduplicationService:
         if assessment.findings or assessment.view is None:
             return None
         view = assessment.view
-        if any(name not in view.values or name not in view.evidence for name in self._policy.required_fields):
+        if any(
+            name not in view.values or name not in view.evidence
+            for name in self._policy.required_fields
+        ):
             return None
         return view.values
 
@@ -350,7 +403,10 @@ class DeduplicationService:
             request_fingerprint=fingerprint,
             idempotency_outcome=IdempotencyOutcome.NOT_RECORDED,
             classification=DuplicateClassification.VERIFICATION_REQUIRED,
-            reason_codes=("VERIFIED_INVOICE_REQUIRED", *sorted({item.reason_code for item in findings})),
+            reason_codes=(
+                "VERIFIED_INVOICE_REQUIRED",
+                *sorted({item.reason_code for item in findings}),
+            ),
             explanation=(
                 "required identity and comparison values are not independently verified; "
                 "nothing was registered and the idempotency key was not consumed"
@@ -372,7 +428,10 @@ class DeduplicationService:
             idempotency_key=key,
             idempotency_outcome=IdempotencyOutcome.NOT_RECORDED,
             classification=DuplicateClassification.VERIFICATION_REQUIRED,
-            reason_codes=("VERIFIED_INVOICE_REQUIRED", *sorted({item.reason_code for item in findings})),
+            reason_codes=(
+                "VERIFIED_INVOICE_REQUIRED",
+                *sorted({item.reason_code for item in findings}),
+            ),
             explanation=(
                 "no ingested document identity exists, so no request fingerprint can be derived; "
                 "nothing was registered and the idempotency key was not consumed"

@@ -147,8 +147,12 @@ def test_ing_011_identical_bytes_with_different_filenames(tmp_path: Path) -> Non
     original_result = ingest_document(REPO_ROOT / expected["original_path"])
     copy_result = ingest_document(copy_path)
     assert copy_result.metadata.source_filename == expected["identical_copy_filename"]
-    assert original_result.metadata.source_filename != copy_result.metadata.source_filename
-    assert original_result.metadata.content_sha256 == copy_result.metadata.content_sha256
+    assert (
+        original_result.metadata.source_filename != copy_result.metadata.source_filename
+    )
+    assert (
+        original_result.metadata.content_sha256 == copy_result.metadata.content_sha256
+    )
     assert original_result.metadata.document_id == copy_result.metadata.document_id
     assert original_result.metadata.content_sha256 == expected["original_sha256"]
     assert copy_result.metadata.content_sha256 == expected["original_sha256"]
@@ -162,7 +166,10 @@ def test_ing_012_modified_file_content(tmp_path: Path) -> None:
     original_result = ingest_document(REPO_ROOT / expected["original_path"])
     modified_result = ingest_document(modified_path)
     assert modified_result.metadata.source_filename == "valid-contract-001.txt"
-    assert modified_result.metadata.content_sha256 != original_result.metadata.content_sha256
+    assert (
+        modified_result.metadata.content_sha256
+        != original_result.metadata.content_sha256
+    )
     assert modified_result.metadata.document_id != original_result.metadata.document_id
     assert original_result.metadata.content_sha256 == expected["original_sha256"]
     assert modified_result.metadata.content_sha256 != expected["original_sha256"]

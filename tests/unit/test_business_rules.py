@@ -43,7 +43,9 @@ SHA_A = "a" * 64
 SHA_B = "b" * 64
 
 
-def _ref(role: DocumentRole, doc_id: str, sha: str, field: str, value: str) -> EvidenceReference:
+def _ref(
+    role: DocumentRole, doc_id: str, sha: str, field: str, value: str
+) -> EvidenceReference:
     return EvidenceReference(
         document_role=role,
         document_id=doc_id,
@@ -61,9 +63,19 @@ def _ref(role: DocumentRole, doc_id: str, sha: str, field: str, value: str) -> E
 
 
 def _document(role: DocumentRole, values: dict[str, str | Decimal]) -> VerifiedDocument:
-    doc_id, sha = ("doc-contract", SHA_A) if role is DocumentRole.CONTRACT else ("doc-invoice", SHA_B)
+    doc_id, sha = (
+        ("doc-contract", SHA_A)
+        if role is DocumentRole.CONTRACT
+        else ("doc-invoice", SHA_B)
+    )
     evidence = {
-        name: _ref(role, doc_id, sha, name, value if isinstance(value, str) else format(value, "f"))
+        name: _ref(
+            role,
+            doc_id,
+            sha,
+            name,
+            value if isinstance(value, str) else format(value, "f"),
+        )
         for name, value in values.items()
     }
     return VerifiedDocument(
@@ -107,14 +119,19 @@ def _invoice(**overrides: str | Decimal) -> VerifiedDocument:
     [
         ("Northwind Demo Supplies LLC", "NORTHWIND DEMO SUPPLIES LLC"),
         ("Northwind Demo Supplies LLC", "  Northwind   Demo\tSupplies  LLC "),
-        ("Café Example Ltd", "Cafe\u0301 Example Ltd"),  # precomposed vs combining accent (NFC)
+        (
+            "Café Example Ltd",
+            "Cafe\u0301 Example Ltd",
+        ),  # precomposed vs combining accent (NFC)
     ],
 )
 def test_bus_018_documented_normalization_accepts_only_case_whitespace_and_nfc(
     left: str, right: str
 ) -> None:
     assert normalize_vendor(left) == normalize_vendor(right)
-    result = rule_vendor_identity(_contract(vendor_name=left), _invoice(vendor_name=right))
+    result = rule_vendor_identity(
+        _contract(vendor_name=left), _invoice(vendor_name=right)
+    )
     assert result.status is RuleStatus.PASS
     assert result.reason_code == "VENDOR_MATCHES"
 
@@ -132,7 +149,9 @@ def test_bus_018_documented_normalization_accepts_only_case_whitespace_and_nfc(
 )
 def test_bus_018_near_matches_are_not_accepted(left: str, right: str) -> None:
     assert normalize_vendor(left) != normalize_vendor(right)
-    result = rule_vendor_identity(_contract(vendor_name=left), _invoice(vendor_name=right))
+    result = rule_vendor_identity(
+        _contract(vendor_name=left), _invoice(vendor_name=right)
+    )
     assert result.status is RuleStatus.FAIL
     assert result.reason_code == "VENDOR_MISMATCH"
     assert result.expected_value == left
@@ -141,10 +160,15 @@ def test_bus_018_near_matches_are_not_accepted(left: str, right: str) -> None:
 
 def test_bus_018_contract_reference_is_case_sensitive_but_trims_whitespace() -> None:
     assert normalize_reference("  CTR-1001 ") == "CTR-1001"
-    assert rule_contract_reference(
-        _contract(contract_id="CTR-1001"), _invoice(contract_reference=" CTR-1001 ")
-    ).status is RuleStatus.PASS
-    lower = rule_contract_reference(_contract(contract_id="CTR-1001"), _invoice(contract_reference="ctr-1001"))
+    assert (
+        rule_contract_reference(
+            _contract(contract_id="CTR-1001"), _invoice(contract_reference=" CTR-1001 ")
+        ).status
+        is RuleStatus.PASS
+    )
+    lower = rule_contract_reference(
+        _contract(contract_id="CTR-1001"), _invoice(contract_reference="ctr-1001")
+    )
     assert lower.status is RuleStatus.FAIL
     assert lower.reason_code == "CONTRACT_REFERENCE_MISMATCH"
 
@@ -165,13 +189,17 @@ def test_bus_019_decimal_equality_ignores_scale_but_not_value() -> None:
 def test_bus_019_discrepancy_is_exact_and_signed() -> None:
     currency = rule_currency(_contract(), _invoice())
     over = rule_amount(
-        _contract(total_value=Decimal("0.10")), _invoice(total_amount=Decimal("0.30")), currency
+        _contract(total_value=Decimal("0.10")),
+        _invoice(total_amount=Decimal("0.30")),
+        currency,
     )
     # 0.30 - 0.10 is exactly 0.20 with Decimal. Binary floats would not give this.
     assert over.monetary_discrepancy == Decimal("0.20")
     assert str(over.monetary_discrepancy) == "0.20"
     under = rule_amount(
-        _contract(total_value=Decimal("1250.10")), _invoice(total_amount=Decimal("1250.00")), currency
+        _contract(total_value=Decimal("1250.10")),
+        _invoice(total_amount=Decimal("1250.00")),
+        currency,
     )
     assert under.monetary_discrepancy == Decimal("-0.10")
     assert under.reason_code == "AMOUNT_UNDERBILLED"
@@ -202,7 +230,9 @@ def test_bus_019_float_amounts_are_rejected_explicitly() -> None:
 # --- BUS-020: no currency conversion -------------------------------------------
 
 
-@pytest.mark.parametrize("invoice_amount", [Decimal("1250.00"), Decimal("1400.00"), Decimal("1100.00")])
+@pytest.mark.parametrize(
+    "invoice_amount", [Decimal("1250.00"), Decimal("1400.00"), Decimal("1100.00")]
+)
 def test_bus_020_currency_mismatch_blocks_the_amount_rule_whatever_the_numbers(
     invoice_amount: Decimal,
 ) -> None:
@@ -218,14 +248,25 @@ def test_bus_020_currency_mismatch_blocks_the_amount_rule_whatever_the_numbers(
 
 def test_evaluate_rules_returns_all_five_rules_in_order() -> None:
     results = evaluate_rules(DEFAULT_POLICY, _contract(), _invoice())
-    assert [item.rule_id for item in results] == ["RULE-001", "RULE-002", "RULE-003", "RULE-004", "RULE-005"]
+    assert [item.rule_id for item in results] == [
+        "RULE-001",
+        "RULE-002",
+        "RULE-003",
+        "RULE-004",
+        "RULE-005",
+    ]
     assert {item.rule_version for item in results} == {"v1"}
     assert all(item.status is RuleStatus.PASS for item in results)
 
 
 def test_policy_is_the_documented_demonstration_policy() -> None:
     assert DEFAULT_POLICY.version == "business-policy-v1"
-    assert DEFAULT_POLICY.contract_required_fields == ("contract_id", "vendor_name", "currency", "total_value")
+    assert DEFAULT_POLICY.contract_required_fields == (
+        "contract_id",
+        "vendor_name",
+        "currency",
+        "total_value",
+    )
     assert DEFAULT_POLICY.invoice_required_fields == (
         "invoice_id",
         "vendor_name",
@@ -266,19 +307,35 @@ def _imports(path: Path) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module is not None and node.level == 0:
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module is not None
+            and node.level == 0
+        ):
             found.append(node.module)
     return found
 
 
-def test_bus_021_business_package_has_no_provider_parser_storage_or_workflow_imports() -> None:
+def test_bus_021_business_package_has_no_provider_parser_storage_or_workflow_imports() -> (
+    None
+):
     files = sorted((REPO_ROOT / "src" / "awre" / "business").glob("*.py"))
-    assert {path.name for path in files} >= {"__init__.py", "models.py", "rules.py", "gate.py", "service.py"}
+    assert {path.name for path in files} >= {
+        "__init__.py",
+        "models.py",
+        "rules.py",
+        "gate.py",
+        "service.py",
+    }
     for path in files:
         for module in _imports(path):
-            assert not module.startswith(FORBIDDEN_IMPORT_PREFIXES), f"{path.name} imports {module}"
+            assert not module.startswith(FORBIDDEN_IMPORT_PREFIXES), (
+                f"{path.name} imports {module}"
+            )
             if module.startswith("awre"):
-                assert module.startswith(ALLOWED_AWRE_PREFIXES), f"{path.name} imports {module}"
+                assert module.startswith(ALLOWED_AWRE_PREFIXES), (
+                    f"{path.name} imports {module}"
+                )
 
 
 # --- BUS-023: report invariants -----------------------------------------------------
@@ -313,7 +370,9 @@ def _finding(category: FindingCategory) -> InputFinding:
     return InputFinding(category=category, reason_code="X", explanation="x")
 
 
-def _report(outcome: BusinessOutcome, rules: list, findings: list) -> BusinessValidationReport:
+def _report(
+    outcome: BusinessOutcome, rules: list, findings: list
+) -> BusinessValidationReport:
     return BusinessValidationReport(
         validation_run_id="run",
         policy_version="business-policy-v1",
@@ -324,9 +383,13 @@ def _report(outcome: BusinessOutcome, rules: list, findings: list) -> BusinessVa
 
 
 def test_bus_023_passed_requires_all_rules_pass_and_no_findings() -> None:
-    assert _report(BusinessOutcome.BUSINESS_RULES_PASSED, [_pass_result()], []).may_continue_workflow
+    assert _report(
+        BusinessOutcome.BUSINESS_RULES_PASSED, [_pass_result()], []
+    ).may_continue_workflow
     with pytest.raises(ValidationError):
-        _report(BusinessOutcome.BUSINESS_RULES_PASSED, [_pass_result(), _fail_result()], [])
+        _report(
+            BusinessOutcome.BUSINESS_RULES_PASSED, [_pass_result(), _fail_result()], []
+        )
     with pytest.raises(ValidationError):
         _report(BusinessOutcome.BUSINESS_RULES_PASSED, [_blocked_result()], [])
     with pytest.raises(ValidationError):
@@ -340,7 +403,9 @@ def test_bus_023_passed_requires_all_rules_pass_and_no_findings() -> None:
 
 
 def test_bus_023_exception_requires_a_failed_rule_and_no_findings() -> None:
-    assert not _report(BusinessOutcome.BUSINESS_EXCEPTION, [_fail_result()], []).may_continue_workflow
+    assert not _report(
+        BusinessOutcome.BUSINESS_EXCEPTION, [_fail_result()], []
+    ).may_continue_workflow
     with pytest.raises(ValidationError):
         _report(BusinessOutcome.BUSINESS_EXCEPTION, [_pass_result()], [])
     with pytest.raises(ValidationError):
@@ -354,14 +419,20 @@ def test_bus_023_exception_requires_a_failed_rule_and_no_findings() -> None:
 def test_bus_023_blocked_outcomes_require_findings_and_all_rules_blocked() -> None:
     source = [_finding(FindingCategory.SOURCE_VERIFICATION)]
     structural = [_finding(FindingCategory.STRUCTURAL)]
-    assert _report(BusinessOutcome.SOURCE_VERIFICATION_REQUIRED, [_blocked_result()], source)
+    assert _report(
+        BusinessOutcome.SOURCE_VERIFICATION_REQUIRED, [_blocked_result()], source
+    )
     assert _report(BusinessOutcome.VALIDATION_FAILED, [_blocked_result()], structural)
     with pytest.raises(ValidationError):
         _report(BusinessOutcome.SOURCE_VERIFICATION_REQUIRED, [_blocked_result()], [])
     with pytest.raises(ValidationError):
         _report(BusinessOutcome.SOURCE_VERIFICATION_REQUIRED, [_pass_result()], source)
     with pytest.raises(ValidationError):
-        _report(BusinessOutcome.SOURCE_VERIFICATION_REQUIRED, [_blocked_result()], structural)
+        _report(
+            BusinessOutcome.SOURCE_VERIFICATION_REQUIRED,
+            [_blocked_result()],
+            structural,
+        )
     with pytest.raises(ValidationError):
         _report(BusinessOutcome.VALIDATION_FAILED, [_blocked_result()], source)
 
@@ -400,7 +471,9 @@ def test_blocked_results_use_field_level_reason_only_for_rule_005() -> None:
             explanation="missing",
         )
     ]
-    results = blocked_results(contract_document_id="c", invoice_document_id="i", findings=findings)
+    results = blocked_results(
+        contract_document_id="c", invoice_document_id="i", findings=findings
+    )
     by_rule = {item.rule_id: item for item in results}
     assert by_rule["RULE-005"].reason_code == "REQUIRED_INFORMATION_INCOMPLETE"
     for rule_id in ("RULE-001", "RULE-002", "RULE-003", "RULE-004"):
@@ -415,7 +488,9 @@ def test_blocked_results_use_field_level_reason_only_for_rule_005() -> None:
             explanation="x",
         )
     ]
-    results = blocked_results(contract_document_id=None, invoice_document_id=None, findings=document_level)
+    results = blocked_results(
+        contract_document_id=None, invoice_document_id=None, findings=document_level
+    )
     assert {item.reason_code for item in results} == {"BLOCKED_BY_INPUT_GATE"}
 
 

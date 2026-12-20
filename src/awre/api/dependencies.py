@@ -30,10 +30,14 @@ from awre.workflows import WorkflowService
 T = TypeVar("T")
 
 StoreFactory = Callable[[], PersistentStores]
-WorkflowServiceFactory = Callable[[PersistentStores, ExtractionProvider], WorkflowService]
+WorkflowServiceFactory = Callable[
+    [PersistentStores, ExtractionProvider], WorkflowService
+]
 
 
-def default_workflow_service(stores: PersistentStores, provider: ExtractionProvider) -> WorkflowService:
+def default_workflow_service(
+    stores: PersistentStores, provider: ExtractionProvider
+) -> WorkflowService:
     """The real workflow on durable storage. The route holds no business or extraction logic."""
 
     return WorkflowService(
@@ -64,25 +68,38 @@ class AppRuntime:
 
 def make_store_factory(settings: ApiSettings) -> StoreFactory:
     def factory() -> PersistentStores:
-        return open_stores(settings.database_path, busy_timeout_ms=settings.busy_timeout_ms, initialize=False)
+        return open_stores(
+            settings.database_path,
+            busy_timeout_ms=settings.busy_timeout_ms,
+            initialize=False,
+        )
 
     return factory
 
 
-def ingestion_settings_for(settings: ApiSettings, base: Settings | None = None) -> Settings:
+def ingestion_settings_for(
+    settings: ApiSettings, base: Settings | None = None
+) -> Settings:
     """Settings the ingestion layer sees inside a request. They carry the API limits."""
 
     if base is None:
         base = Settings(openai_api_key=None, openai_model=None)
     return dataclasses.replace(
-        base, max_file_bytes=settings.max_file_bytes, max_pdf_pages=settings.max_pdf_pages
+        base,
+        max_file_bytes=settings.max_file_bytes,
+        max_pdf_pages=settings.max_pdf_pages,
     )
 
 
 def get_runtime(request: Request) -> AppRuntime:
     runtime = getattr(request.app.state, "runtime", None)
     if runtime is None:
-        raise ApiError(503, "SERVICE_NOT_READY", "The service has not finished starting.", retryable=True)
+        raise ApiError(
+            503,
+            "SERVICE_NOT_READY",
+            "The service has not finished starting.",
+            retryable=True,
+        )
     return runtime  # type: ignore[no-any-return]
 
 

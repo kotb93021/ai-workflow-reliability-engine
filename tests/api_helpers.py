@@ -26,9 +26,15 @@ SAMPLES = REPO_ROOT / "samples"
 
 CONTRACT = SAMPLES / "contracts" / "valid-contract-001.txt"
 MATCHING = SAMPLES / "invoices" / "matching-invoice-001.txt"  # INV-2001, 1250.00
-OVERBILLED = SAMPLES / "invoices" / "amount-discrepancy-invoice-001.txt"  # INV-2002, 1400.00
-CONFLICT = SAMPLES / "invoices" / "conflicting-amount-invoice-001.txt"  # INV-2001, 1300.00
-MISREAD = SAMPLES / "invoices" / "api-demo-misread-total-001.txt"  # INV-2090, simulated misread
+OVERBILLED = (
+    SAMPLES / "invoices" / "amount-discrepancy-invoice-001.txt"
+)  # INV-2002, 1400.00
+CONFLICT = (
+    SAMPLES / "invoices" / "conflicting-amount-invoice-001.txt"
+)  # INV-2001, 1300.00
+MISREAD = (
+    SAMPLES / "invoices" / "api-demo-misread-total-001.txt"
+)  # INV-2090, simulated misread
 
 WORKFLOWS = "/api/v1/workflows"
 
@@ -40,7 +46,9 @@ class ApiEnv:
         self.tmp_path = tmp_path
         self.db = tmp_path / "awre.db"
         self.uploads = tmp_path / "uploads"
-        self.settings = ApiSettings(database_path=self.db, upload_temp_root=self.uploads, **overrides)
+        self.settings = ApiSettings(
+            database_path=self.db, upload_temp_root=self.uploads, **overrides
+        )
 
     def app(
         self,
@@ -57,11 +65,17 @@ class ApiEnv:
     ) -> Iterator[TestClient]:
         # raise_server_exceptions=False: an unexpected error must surface as the API's 500
         # response, which is exactly what the tests observe.
-        with TestClient(self.app(provider, **kwargs), raise_server_exceptions=False) as client:
+        with TestClient(
+            self.app(provider, **kwargs), raise_server_exceptions=False
+        ) as client:
             yield client
 
     def leftover_uploads(self) -> list[str]:
-        return [] if not self.uploads.exists() else sorted(path.name for path in self.uploads.iterdir())
+        return (
+            []
+            if not self.uploads.exists()
+            else sorted(path.name for path in self.uploads.iterdir())
+        )
 
 
 def files_for(
@@ -90,7 +104,9 @@ def submit(
     **file_options: Any,
 ) -> Any:
     headers = {} if key is None else {"Idempotency-Key": key}
-    return client.post(WORKFLOWS, files=files_for(contract, invoice, **file_options), headers=headers)
+    return client.post(
+        WORKFLOWS, files=files_for(contract, invoice, **file_options), headers=headers
+    )
 
 
 def error_code(response: Any) -> str:

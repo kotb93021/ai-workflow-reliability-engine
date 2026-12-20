@@ -146,7 +146,10 @@ def locate_quote(
 ) -> LocationResult:
     """Locate a candidate quote in the stored extracted text of ``ingested``."""
 
-    if evidence_document_id is not None and evidence_document_id != ingested.metadata.document_id:
+    if (
+        evidence_document_id is not None
+        and evidence_document_id != ingested.metadata.document_id
+    ):
         return LocationResult(
             status=LocationStatus.DOCUMENT_MISMATCH,
             occurrences=(),
@@ -173,7 +176,9 @@ def locate_quote(
             explanation="claimed evidence page does not exist in the ingested document",
         )
 
-    exact = _with_pages(_exact_occurrences(ingested.extracted_text, quote), ingested.pages)
+    exact = _with_pages(
+        _exact_occurrences(ingested.extracted_text, quote), ingested.pages
+    )
     match_kind = "exact"
     occurrences = exact
     if not occurrences:

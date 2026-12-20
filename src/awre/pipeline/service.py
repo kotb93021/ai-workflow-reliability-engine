@@ -34,7 +34,9 @@ class FoundationPipeline:
     ) -> None:
         self._provider = provider
         self._extraction = ExtractionService(provider)
-        self._verification = VerificationService() if verification is None else verification
+        self._verification = (
+            VerificationService() if verification is None else verification
+        )
 
     def run(
         self,
@@ -60,7 +62,10 @@ class FoundationPipeline:
 
         extraction = self._extraction.extract(ingested, kind=kind)
         if extraction.result.status.state is ProcessingState.FAILED:
-            category = extraction.result.status.error_code or extraction.evidence.error_category
+            category = (
+                extraction.result.status.error_code
+                or extraction.evidence.error_category
+            )
             outcome = (
                 FoundationOutcome.RESPONSE_VALIDATION_FAILED
                 if category in _RESPONSE_VALIDATION_CATEGORIES
@@ -99,7 +104,10 @@ class FoundationPipeline:
             outcome = FoundationOutcome.REVIEW_REQUIRED
 
         reasons = tuple(verification.review_reasons)
-        if outcome is FoundationOutcome.EXTRACTION_INCOMPLETE and "EXTRACTION_INCOMPLETE" not in reasons:
+        if (
+            outcome is FoundationOutcome.EXTRACTION_INCOMPLETE
+            and "EXTRACTION_INCOMPLETE" not in reasons
+        ):
             reasons = reasons + ("EXTRACTION_INCOMPLETE",)
 
         return self._result(
@@ -133,16 +141,26 @@ class FoundationPipeline:
         evidence = PipelineEvidence(
             pipeline_run_id=pipeline_run_id,
             document_id=None if ingested is None else ingested.metadata.document_id,
-            content_sha256=None if ingested is None else ingested.metadata.content_sha256,
+            content_sha256=None
+            if ingested is None
+            else ingested.metadata.content_sha256,
             source_filename=filename,
-            provider_name=None if extraction_evidence is None else extraction_evidence.provider_name,
+            provider_name=None
+            if extraction_evidence is None
+            else extraction_evidence.provider_name,
             model=None if extraction_evidence is None else extraction_evidence.model,
             mode=None if extraction_evidence is None else extraction_evidence.mode,
-            mock_generated=None if extraction_evidence is None else extraction_evidence.mock_generated,
+            mock_generated=None
+            if extraction_evidence is None
+            else extraction_evidence.mock_generated,
             extraction_execution_id=(
-                None if extraction_evidence is None else extraction_evidence.execution_id
+                None
+                if extraction_evidence is None
+                else extraction_evidence.execution_id
             ),
-            verification_run_id=None if verification is None else verification.verification_run_id,
+            verification_run_id=None
+            if verification is None
+            else verification.verification_run_id,
             outcome=outcome,
             error_category=error_category,
             duration_ms=duration_ms,

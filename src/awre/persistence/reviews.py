@@ -64,13 +64,17 @@ def status_from_row(row: sqlite3.Row) -> ReviewStatus:
             updated_at=row["updated_at"],
         )
     except (ValidationError, ValueError, TypeError) as error:
-        raise StoredDataError("a stored review state failed validation when loaded") from error
+        raise StoredDataError(
+            "a stored review state failed validation when loaded"
+        ) from error
 
 
 def decision_from_row(row: sqlite3.Row) -> ReviewDecision:
     try:
         if row["financial_approval"] != 0 or row["payment_action"] != 0:
-            raise StoredDataError("a stored review decision carries an approval or payment flag")
+            raise StoredDataError(
+                "a stored review decision carries an approval or payment flag"
+            )
         return ReviewDecision(
             decision_id=row["decision_id"],
             review_item_id=row["review_item_id"],
@@ -85,7 +89,9 @@ def decision_from_row(row: sqlite3.Row) -> ReviewDecision:
     except StoredDataError:
         raise
     except (ValidationError, ValueError, TypeError) as error:
-        raise StoredDataError("a stored review decision failed validation when loaded") from error
+        raise StoredDataError(
+            "a stored review decision failed validation when loaded"
+        ) from error
 
 
 @dataclass(frozen=True)
@@ -115,7 +121,8 @@ class SqliteReviewStore:
     def get_status(self, review_item_id: str) -> ReviewStatus | None:
         try:
             row = self._session.execute(
-                "SELECT * FROM review_states WHERE review_item_id = ?", (review_item_id,)
+                "SELECT * FROM review_states WHERE review_item_id = ?",
+                (review_item_id,),
             ).fetchone()
             return None if row is None else status_from_row(row)
         except (PersistenceError, sqlite3.Error) as error:
@@ -144,17 +151,21 @@ class SqliteReviewStore:
         try:
             with self._session.write():
                 row = self._session.execute(
-                    "SELECT * FROM review_states WHERE review_item_id = ?", (review_item_id,)
+                    "SELECT * FROM review_states WHERE review_item_id = ?",
+                    (review_item_id,),
                 ).fetchone()
                 if row is None:
                     exists = self._session.execute(
-                        "SELECT 1 FROM review_items WHERE review_item_id = ?", (review_item_id,)
+                        "SELECT 1 FROM review_items WHERE review_item_id = ?",
+                        (review_item_id,),
                     ).fetchone()
                     if exists is None:
                         raise ReviewNotFoundError("no review item has this identity")
                     raise StoredDataError("a review item has no review state")
                 current = status_from_row(row)
-                plan = plan_decision(current.state, current.version, disposition, expected_version)
+                plan = plan_decision(
+                    current.state, current.version, disposition, expected_version
+                )
 
                 decided_at = format_timestamp(self._clock())
                 decision = ReviewDecision(
@@ -186,10 +197,18 @@ class SqliteReviewStore:
                 updated = self._session.execute(
                     "UPDATE review_states SET state = ?, version = ?, updated_at = ? "
                     "WHERE review_item_id = ? AND version = ?",
-                    (plan.new_state.value, plan.new_version, decided_at, review_item_id, current.version),
+                    (
+                        plan.new_state.value,
+                        plan.new_version,
+                        decided_at,
+                        review_item_id,
+                        current.version,
+                    ),
                 )
                 if updated.rowcount != 1:
-                    raise StaleReviewVersionError(expected_version, current.version, current.state)
+                    raise StaleReviewVersionError(
+                        expected_version, current.version, current.state
+                    )
                 self._session.faults.hit(AFTER_REVIEW_STATE_UPDATE)
                 status = ReviewStatus(
                     review_item_id=review_item_id,
@@ -210,4 +229,9 @@ def _translate(error: BaseException) -> ReviewError:
     return ReviewStorageError(f"{type(error).__name__}: the review store failed")
 
 
-__all__ = ["DecisionOutcome", "SqliteReviewStore", "decision_from_row", "status_from_row"]
+__all__ = [
+    "DecisionOutcome",
+    "SqliteReviewStore",
+    "decision_from_row",
+    "status_from_row",
+]

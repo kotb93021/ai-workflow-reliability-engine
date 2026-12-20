@@ -33,7 +33,6 @@ from awre.workflows.ledger import (
     LedgerError,
     WorkflowLedger,
 )
-from awre.workflows.provenance import NOT_RECORDED, DocumentExecutionProvenance, provenance_from_pipeline
 from awre.workflows.models import (
     WORKFLOW_REQUEST_SCHEMA,
     DocumentRef,
@@ -45,6 +44,11 @@ from awre.workflows.models import (
     WorkflowResult,
     derive_invoice_key,
     workflow_request_fingerprint,
+)
+from awre.workflows.provenance import (
+    NOT_RECORDED,
+    DocumentExecutionProvenance,
+    provenance_from_pipeline,
 )
 from awre.workflows.routing import (
     DocumentFailure,
@@ -84,10 +88,12 @@ __all__ = [
     "FinalizationBoundary",
     "FinalizationError",
     "FinalizationTransaction",
+    "DocumentExecutionProvenance",
     "InMemoryWorkflowLedger",
     "InvalidTransitionError",
     "LedgerEntry",
     "LedgerError",
+    "NOT_RECORDED",
     "RetryDisposition",
     "ReviewItem",
     "RoutingDecision",
@@ -112,5 +118,6 @@ __all__ = [
     "derive_invoice_key",
     "disposition_for",
     "may_continue_to_deduplication",
+    "provenance_from_pipeline",
     "workflow_request_fingerprint",
 ]

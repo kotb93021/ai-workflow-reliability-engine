@@ -40,12 +40,18 @@ class ExtractionResult(BaseModel):
             if self.errors:
                 raise ValueError("succeeded extraction cannot carry errors")
             if self.document.kind is DocumentKind.CONTRACT and self.contract is None:
-                raise ValueError("succeeded contract extraction requires a contract payload")
+                raise ValueError(
+                    "succeeded contract extraction requires a contract payload"
+                )
             if self.document.kind is DocumentKind.INVOICE and self.invoice is None:
-                raise ValueError("succeeded invoice extraction requires an invoice payload")
+                raise ValueError(
+                    "succeeded invoice extraction requires an invoice payload"
+                )
             if self.document.kind is DocumentKind.UNKNOWN:
                 raise ValueError("unknown documents cannot succeed extraction")
         elif self.status.state is ProcessingState.FAILED:
             if self.contract is not None or self.invoice is not None:
-                raise ValueError("failed extraction cannot present a structured payload as success")
+                raise ValueError(
+                    "failed extraction cannot present a structured payload as success"
+                )
         return self

@@ -64,14 +64,18 @@ class ApiStartupError(RuntimeError):
     """The API cannot start with its configuration. The message never contains a secret."""
 
 
-def _default_provider(settings: ApiSettings) -> tuple[ExtractionProvider, Settings | None]:
+def _default_provider(
+    settings: ApiSettings,
+) -> tuple[ExtractionProvider, Settings | None]:
     if settings.mode == "offline":
         return OfflineDemoProvider(), None
     # Gemini mode: trusted server configuration only. It may read the local .env, by design;
     # the default offline mode never does.
     loaded = load_settings()
     if loaded.provider != "gemini":
-        raise ApiStartupError("gemini mode requires AWRE_PROVIDER=gemini in the server configuration")
+        raise ApiStartupError(
+            "gemini mode requires AWRE_PROVIDER=gemini in the server configuration"
+        )
     # Fail fast, naming only the missing variables (never a value): the provider itself would only
     # discover this on the first request. There is no fallback to the offline simulation.
     missing = [
@@ -84,11 +88,15 @@ def _default_provider(settings: ApiSettings) -> tuple[ExtractionProvider, Settin
         if not present
     ]
     if missing:
-        raise ApiStartupError(f"gemini mode is not configured (missing: {', '.join(missing)})")
+        raise ApiStartupError(
+            f"gemini mode is not configured (missing: {', '.join(missing)})"
+        )
     try:
         return build_provider(loaded), loaded
     except ExtractionError as error:
-        raise ApiStartupError(f"the gemini provider is not configured ({error.category})") from error
+        raise ApiStartupError(
+            f"the gemini provider is not configured ({error.category})"
+        ) from error
 
 
 def build_runtime(
@@ -104,12 +112,16 @@ def build_runtime(
     else:
         provider, base = _default_provider(settings)
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-    Database(settings.database_path, busy_timeout_ms=settings.busy_timeout_ms).initialize()
+    Database(
+        settings.database_path, busy_timeout_ms=settings.busy_timeout_ms
+    ).initialize()
     return AppRuntime(
         settings=settings,
         provider=provider,
         ingestion_settings=ingestion_settings_for(settings, base),
-        open_stores=make_store_factory(settings) if store_factory is None else store_factory,
+        open_stores=make_store_factory(settings)
+        if store_factory is None
+        else store_factory,
         workflow_service_factory=default_workflow_service
         if workflow_service_factory is None
         else workflow_service_factory,
@@ -160,7 +172,10 @@ def create_app(
         for operations in schema.get("paths", {}).values():
             for operation in operations.values():
                 for parameter in operation.get("parameters", []):
-                    if parameter.get("in") == "header" and parameter.get("name") == "Idempotency-Key":
+                    if (
+                        parameter.get("in") == "header"
+                        and parameter.get("name") == "Idempotency-Key"
+                    ):
                         parameter["required"] = True
         return schema
 

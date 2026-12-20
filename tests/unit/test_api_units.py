@@ -17,13 +17,17 @@ import pytest
 from awre.api import ApiSettings, create_app
 from awre.api.__main__ import ACK_FLAG, parse_bind
 from awre.api.errors import ApiError
-from awre.api.routers import health, invoices, metrics, reviews, workflows
 from awre.api.outcomes import ERROR_OUTCOMES, SUCCESS_OUTCOMES, error_for_result
+from awre.api.routers import health, invoices, metrics, reviews, workflows
 from awre.api.settings import ApiSettingsError
 from awre.api.uploads import sanitize_display_name, validate_upload
 from awre.extraction.errors import ConfigurationError
 from awre.extraction.provider import ProviderRequest
-from awre.extraction.providers.offline_demo import DEMO_CATALOG, OfflineDemoProvider, text_digest
+from awre.extraction.providers.offline_demo import (
+    DEMO_CATALOG,
+    OfflineDemoProvider,
+    text_digest,
+)
 from awre.schemas.document import DocumentKind
 from awre.workflows.states import RoutingOutcome
 from tests.api_helpers import REPO_ROOT
@@ -42,7 +46,11 @@ def test_settings_defaults_and_validation() -> None:
     assert (settings.max_file_bytes, settings.max_pdf_pages) == (1_048_576, 20)
     assert settings.max_upload_body_bytes == 2 * 1_048_576 + 16 * 1024
     assert ApiSettings.from_environment({"AWRE_API_MODE": "gemini"}).mode == "gemini"
-    for bad in ({"AWRE_API_MODE": "live"}, {"AWRE_MAX_FILE_BYTES": "0"}, {"AWRE_MAX_PDF_PAGES": "x"}):
+    for bad in (
+        {"AWRE_API_MODE": "live"},
+        {"AWRE_MAX_FILE_BYTES": "0"},
+        {"AWRE_MAX_PDF_PAGES": "x"},
+    ):
         with pytest.raises(ApiSettingsError):
             ApiSettings.from_environment(bad)
     with pytest.raises(ApiSettingsError):
@@ -62,10 +70,16 @@ def test_settings_defaults_and_validation() -> None:
         ("..\\..\\windows\\system32\\evil.txt", "evil.txt"),
         ("C:\\Users\\omar\\secret.txt", "secret.txt"),
         ("/abs/path/contract.pdf", "contract.txt"),
-        ("CON.txt", "CON.txt"),  # reserved device names are harmless: the disk name is generated
+        (
+            "CON.txt",
+            "CON.txt",
+        ),  # reserved device names are harmless: the disk name is generated
         ("a\x00b.txt", "ab.txt"),
         ("evil\r\nSet-Cookie: x.txt", "evilSet-Cookie_ x.txt"),
-        ("<script>alert(1)</script>.txt", "script.txt"),  # the basename after the slash is kept`r`n        ("<b onload=x>.txt", "_b onload_x_.txt"),
+        (
+            "<script>alert(1)</script>.txt",
+            "script.txt",
+        ),  # the basename after the slash is kept`r`n        ("<b onload=x>.txt", "_b onload_x_.txt"),
         ("   ...   .txt", "invoice.txt"),
         ("", "invoice.txt"),
         (None, "invoice.txt"),
@@ -73,15 +87,33 @@ def test_settings_defaults_and_validation() -> None:
         ("naïve-ünicode.txt", "na_ve-_nicode.txt"),
     ],
 )
-def test_api_019_display_names_are_basenames_in_a_restricted_alphabet(raw: str | None, expected: str) -> None:
+def test_api_019_display_names_are_basenames_in_a_restricted_alphabet(
+    raw: str | None, expected: str
+) -> None:
     assert sanitize_display_name(raw, "invoice", "txt") == expected
 
 
-def test_api_019_a_display_name_can_never_contain_a_separator_or_a_traversal_segment() -> None:
-    hostile = ["../x", "..\\x", "a/../../b", "....//....//x", "%2e%2e%2fx", "x:y", "x|y", "x*y", "x?y"]
+def test_api_019_a_display_name_can_never_contain_a_separator_or_a_traversal_segment() -> (
+    None
+):
+    hostile = [
+        "../x",
+        "..\\x",
+        "a/../../b",
+        "....//....//x",
+        "%2e%2e%2fx",
+        "x:y",
+        "x|y",
+        "x*y",
+        "x?y",
+    ]
     for raw in hostile:
         name = sanitize_display_name(raw, "contract", "txt")
-        assert "/" not in name and "\\" not in name and ".." not in name.replace(".txt", "")
+        assert (
+            "/" not in name
+            and "\\" not in name
+            and ".." not in name.replace(".txt", "")
+        )
         assert all(ch.isalnum() or ch in "._ -" for ch in name)
 
 
@@ -96,9 +128,18 @@ def _error(**kwargs: object) -> tuple[int, str]:
 
 def test_api_013_unsupported_formats_are_415() -> None:
     base = {"role": "invoice", "max_bytes": 100}
-    assert _error(**base, filename="a.docx", content_type=None, data=b"hello") == (415, "UNSUPPORTED_DOCUMENT_FORMAT")
-    assert _error(**base, filename="a", content_type=None, data=b"hello") == (415, "UNSUPPORTED_DOCUMENT_FORMAT")
-    assert _error(**base, filename=None, content_type=None, data=b"hello") == (415, "UNSUPPORTED_DOCUMENT_FORMAT")
+    assert _error(**base, filename="a.docx", content_type=None, data=b"hello") == (
+        415,
+        "UNSUPPORTED_DOCUMENT_FORMAT",
+    )
+    assert _error(**base, filename="a", content_type=None, data=b"hello") == (
+        415,
+        "UNSUPPORTED_DOCUMENT_FORMAT",
+    )
+    assert _error(**base, filename=None, content_type=None, data=b"hello") == (
+        415,
+        "UNSUPPORTED_DOCUMENT_FORMAT",
+    )
     # A binary file (NUL bytes) that is not a PDF is not text, whatever its name says.
     assert _error(**base, filename="a.txt", content_type=None, data=b"MZ\x00\x01") == (
         415,
@@ -109,41 +150,71 @@ def test_api_013_unsupported_formats_are_415() -> None:
 def test_api_013_extension_content_and_declared_type_must_agree() -> None:
     base = {"role": "contract", "max_bytes": 1000}
     pdf = b"%PDF-1.4\n%fake"
-    assert _error(**base, filename="a.txt", content_type="text/plain", data=pdf) == (415, "DOCUMENT_TYPE_MISMATCH")
-    assert _error(**base, filename="a.pdf", content_type="application/pdf", data=b"plain text") == (
+    assert _error(**base, filename="a.txt", content_type="text/plain", data=pdf) == (
         415,
         "DOCUMENT_TYPE_MISMATCH",
     )
-    assert _error(**base, filename="a.txt", content_type="application/pdf", data=b"plain text") == (
+    assert _error(
+        **base, filename="a.pdf", content_type="application/pdf", data=b"plain text"
+    ) == (
         415,
         "DOCUMENT_TYPE_MISMATCH",
     )
-    assert _error(**base, filename="a.txt", content_type="image/png", data=b"plain text") == (
+    assert _error(
+        **base, filename="a.txt", content_type="application/pdf", data=b"plain text"
+    ) == (
+        415,
+        "DOCUMENT_TYPE_MISMATCH",
+    )
+    assert _error(
+        **base, filename="a.txt", content_type="image/png", data=b"plain text"
+    ) == (
         415,
         "DOCUMENT_TYPE_MISMATCH",
     )
 
 
 def test_api_013_agreeing_uploads_are_accepted_and_get_generated_disk_names() -> None:
-    txt = validate_upload("contract", "My Contract.TXT", "text/plain; charset=utf-8", b"hello", 100)
-    assert (txt.document_type, txt.display_name, txt.disk_name) == ("txt", "My Contract.txt", "contract.txt")
+    txt = validate_upload(
+        "contract", "My Contract.TXT", "text/plain; charset=utf-8", b"hello", 100
+    )
+    assert (txt.document_type, txt.display_name, txt.disk_name) == (
+        "txt",
+        "My Contract.txt",
+        "contract.txt",
+    )
     pdf = validate_upload("invoice", "inv.pdf", "application/pdf", b"%PDF-1.7 x", 100)
     assert (pdf.document_type, pdf.disk_name) == ("pdf", "invoice.pdf")
     # A generic content type or none at all is accepted; the bytes decide.
-    assert validate_upload("invoice", "i.txt", "application/octet-stream", b"x", 100).document_type == "txt"
+    assert (
+        validate_upload(
+            "invoice", "i.txt", "application/octet-stream", b"x", 100
+        ).document_type
+        == "txt"
+    )
     assert validate_upload("invoice", "i.txt", None, b"x", 100).document_type == "txt"
 
 
 def test_api_015_an_empty_file_is_422() -> None:
-    assert _error(role="invoice", filename="a.txt", content_type=None, data=b"", max_bytes=10) == (
+    assert _error(
+        role="invoice", filename="a.txt", content_type=None, data=b"", max_bytes=10
+    ) == (
         422,
         "DOCUMENT_EMPTY",
     )
 
 
 def test_api_016_the_per_file_limit_is_exact() -> None:
-    assert validate_upload("invoice", "a.txt", None, b"x" * 10, 10).data == b"x" * 10  # at the limit
-    assert _error(role="invoice", filename="a.txt", content_type=None, data=b"x" * 11, max_bytes=10) == (
+    assert (
+        validate_upload("invoice", "a.txt", None, b"x" * 10, 10).data == b"x" * 10
+    )  # at the limit
+    assert _error(
+        role="invoice",
+        filename="a.txt",
+        content_type=None,
+        data=b"x" * 11,
+        max_bytes=10,
+    ) == (
         413,
         "FILE_TOO_LARGE",
     )
@@ -164,11 +235,17 @@ def test_api_045_every_routing_outcome_has_exactly_one_documented_mapping() -> N
         "DUPLICATE_CONFLICT",
         "IDEMPOTENT_REPLAY",
     }
-    assert {o.value for o in ERROR_OUTCOMES} == {"IDEMPOTENCY_CONFLICT", "RETRYABLE_FAILURE", "PROCESSING_FAILED"}
+    assert {o.value for o in ERROR_OUTCOMES} == {
+        "IDEMPOTENCY_CONFLICT",
+        "RETRYABLE_FAILURE",
+        "PROCESSING_FAILED",
+    }
 
 
 def test_api_045_an_unrecognized_outcome_is_a_500_never_a_success() -> None:
-    fake = SimpleNamespace(routing_outcome="SOMETHING_NEW", exception=None, reason_codes=("X",))
+    fake = SimpleNamespace(
+        routing_outcome="SOMETHING_NEW", exception=None, reason_codes=("X",)
+    )
     error = error_for_result(fake, "offline", {"outcome": "SOMETHING_NEW"})
     assert error is not None
     assert (error.status_code, error.code) == (500, "WORKFLOW_PROCESSING_FAILED")
@@ -176,7 +253,9 @@ def test_api_045_an_unrecognized_outcome_is_a_500_never_a_success() -> None:
 
 def test_api_045_a_retryable_failure_is_always_retryable_503() -> None:
     result = SimpleNamespace(
-        routing_outcome=RoutingOutcome.RETRYABLE_FAILURE, exception=None, reason_codes=("UNKNOWN",)
+        routing_outcome=RoutingOutcome.RETRYABLE_FAILURE,
+        exception=None,
+        reason_codes=("UNKNOWN",),
     )
     error = error_for_result(result, "offline", {})
     assert error is not None
@@ -207,7 +286,9 @@ def test_api_047_only_the_api_package_imports_a_web_framework() -> None:
         if relative.startswith("api/"):
             continue
         scanned += 1
-        offenders += [(relative, name) for name in _imports(path) if name.split(".")[0] in web]
+        offenders += [
+            (relative, name) for name in _imports(path) if name.split(".")[0] in web
+        ]
     assert scanned > 60
     assert offenders == []
 
@@ -216,14 +297,22 @@ def test_api_047_the_api_package_has_no_sql_and_does_not_import_sqlite() -> None
     for path in (SRC / "api").rglob("*.py"):
         assert "sqlite3" not in _imports(path), path.name
         text = path.read_text(encoding="utf-8").upper()
-        for statement in ("SELECT ", "INSERT INTO", "UPDATE ", "DELETE FROM", "CREATE TABLE"):
+        for statement in (
+            "SELECT ",
+            "INSERT INTO",
+            "UPDATE ",
+            "DELETE FROM",
+            "CREATE TABLE",
+        ):
             assert statement not in text.replace("\n", " "), (path.name, statement)
 
 
 # ------------------------------------------------------------------------------ API-048 no .env
 
 
-def test_api_048_the_offline_api_never_reads_a_dotenv_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_api_048_the_offline_api_never_reads_a_dotenv_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from fastapi.testclient import TestClient
 
     from tests.api_helpers import ApiEnv, submit
@@ -237,10 +326,15 @@ def test_api_048_the_offline_api_never_reads_a_dotenv_file(tmp_path: Path, monke
     with TestClient(env.app(), raise_server_exceptions=False) as client:
         assert client.get("/health").status_code == 200
         response = submit(client, "no-dotenv-1")
-        assert (response.status_code, response.json()["data"]["outcome"]) == (200, "READY_FOR_HUMAN_REVIEW")
+        assert (response.status_code, response.json()["data"]["outcome"]) == (
+            200,
+            "READY_FOR_HUMAN_REVIEW",
+        )
 
 
-def test_api_048_from_environment_reads_only_the_process_environment(tmp_path: Path) -> None:
+def test_api_048_from_environment_reads_only_the_process_environment(
+    tmp_path: Path,
+) -> None:
     dotenv = tmp_path / "dotenv"
     dotenv.write_text("AWRE_API_MODE=gemini\nAWRE_MAX_FILE_BYTES=7\n", encoding="utf-8")
     settings = ApiSettings.from_environment({"AWRE_ENV_FILE": str(dotenv)})
@@ -269,11 +363,15 @@ def test_api_049_each_entry_matches_its_sample_document(entry) -> None:  # type:
     text = (REPO_ROOT / entry.sample).read_text(encoding="utf-8")
     assert "\r" not in text
     assert text_digest(text) == entry.text_sha256
-    assert text_digest(text.replace("\n", "\r\n")) == entry.text_sha256  # line endings do not matter
+    assert (
+        text_digest(text.replace("\n", "\r\n")) == entry.text_sha256
+    )  # line endings do not matter
 
 
 @pytest.mark.parametrize("sample", sorted(FIXTURE_BY_SAMPLE))
-def test_api_049_catalog_values_equal_the_independent_fixture_values(sample: str) -> None:
+def test_api_049_catalog_values_equal_the_independent_fixture_values(
+    sample: str,
+) -> None:
     entry = next(item for item in DEMO_CATALOG if item.sample == sample)
     fixture = document_fixture(FIXTURE_BY_SAMPLE[sample])
     assert fixture["source_path"] == sample
@@ -282,8 +380,14 @@ def test_api_049_catalog_values_equal_the_independent_fixture_values(sample: str
     assert dict(entry.simulated_misreads) == {}
 
 
-def test_api_049_the_misread_sample_claims_a_value_the_document_does_not_contain() -> None:
-    entry = next(item for item in DEMO_CATALOG if item.sample.endswith("api-demo-misread-total-001.txt"))
+def test_api_049_the_misread_sample_claims_a_value_the_document_does_not_contain() -> (
+    None
+):
+    entry = next(
+        item
+        for item in DEMO_CATALOG
+        if item.sample.endswith("api-demo-misread-total-001.txt")
+    )
     text = (REPO_ROOT / entry.sample).read_text(encoding="utf-8")
     assert "Total Amount: 1250.00" in text and "9999.00" not in text
     assert dict(entry.true_values) == {
@@ -312,19 +416,31 @@ def _request(kind: DocumentKind, text: str) -> ProviderRequest:
 def test_api_049_an_unknown_document_is_refused_not_fabricated() -> None:
     provider = OfflineDemoProvider()
     with pytest.raises(ConfigurationError):
-        provider.generate(_request(DocumentKind.INVOICE, "Invoice ID: INV-9999\nTotal Amount: 5.00\n"))
+        provider.generate(
+            _request(DocumentKind.INVOICE, "Invoice ID: INV-9999\nTotal Amount: 5.00\n")
+        )
     with pytest.raises(ConfigurationError):
         provider.generate(_request(DocumentKind.INVOICE, ""))
     # A known contract presented as an invoice is refused too.
-    contract_text = (REPO_ROOT / "samples/contracts/valid-contract-001.txt").read_text(encoding="utf-8")
+    contract_text = (REPO_ROOT / "samples/contracts/valid-contract-001.txt").read_text(
+        encoding="utf-8"
+    )
     with pytest.raises(ConfigurationError):
         provider.generate(_request(DocumentKind.INVOICE, contract_text))
 
 
-def test_api_049_a_known_document_is_labeled_simulated_and_carries_the_catalog_values() -> None:
-    text = (REPO_ROOT / "samples/invoices/matching-invoice-001.txt").read_text(encoding="utf-8")
+def test_api_049_a_known_document_is_labeled_simulated_and_carries_the_catalog_values() -> (
+    None
+):
+    text = (REPO_ROOT / "samples/invoices/matching-invoice-001.txt").read_text(
+        encoding="utf-8"
+    )
     response = OfflineDemoProvider().generate(_request(DocumentKind.INVOICE, text))
-    assert (response.provider_name, response.mode, response.mock_generated) == ("offline-demo-simulated", "mock", True)
+    assert (response.provider_name, response.mode, response.mock_generated) == (
+        "offline-demo-simulated",
+        "mock",
+        True,
+    )
     payload = json.loads(response.raw_text or "")
     assert payload["total_amount"]["value"] == "1250.00"
     assert payload["invoice_id"]["quote"] == "Invoice ID: INV-2001"
@@ -340,7 +456,9 @@ def test_api_050_the_launcher_binds_to_loopback_by_default() -> None:
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.20", "::", "example.com", ""])
-def test_api_050_a_non_loopback_host_is_refused_without_the_acknowledgement(host: str) -> None:
+def test_api_050_a_non_loopback_host_is_refused_without_the_acknowledgement(
+    host: str,
+) -> None:
     with pytest.raises(SystemExit) as raised:
         parse_bind(["--host", host])
     assert raised.value.code == 2
@@ -370,7 +488,9 @@ EXPECTED_ROUTES = {
 FRAMEWORK_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
 
-def test_api_052_the_application_exposes_exactly_the_documented_routes(tmp_path: Path) -> None:
+def test_api_052_the_application_exposes_exactly_the_documented_routes(
+    tmp_path: Path,
+) -> None:
     app = create_app(ApiSettings(database_path=tmp_path / "x.db"))
     documented: set[tuple[str, str]] = set()
     for path, operations in app.openapi()["paths"].items():
@@ -382,10 +502,29 @@ def test_api_052_the_application_exposes_exactly_the_documented_routes(tmp_path:
     registered: set[tuple[str, str]] = set()
     for module in (health, workflows, invoices, reviews, metrics):
         for route in module.router.routes:
-            registered.update((m, route.path) for m in route.methods - {"HEAD", "OPTIONS"})  # type: ignore[attr-defined]
+            registered.update(
+                (m, route.path) for m in route.methods - {"HEAD", "OPTIONS"}
+            )  # type: ignore[attr-defined]
     assert registered == EXPECTED_ROUTES
-    direct = {getattr(route, "path", None) for route in app.router.routes if not type(route).__name__.startswith("_")}
+    direct = {
+        getattr(route, "path", None)
+        for route in app.router.routes
+        if not type(route).__name__.startswith("_")
+    }
     assert direct <= FRAMEWORK_ROUTES
 
-    forbidden = ("approve", "approval", "pay", "webhook", "notify", "notification", "cache", "n8n")
-    assert not [path for _, path in documented if any(word in path.lower() for word in forbidden)]
+    forbidden = (
+        "approve",
+        "approval",
+        "pay",
+        "webhook",
+        "notify",
+        "notification",
+        "cache",
+        "n8n",
+    )
+    assert not [
+        path
+        for _, path in documented
+        if any(word in path.lower() for word in forbidden)
+    ]

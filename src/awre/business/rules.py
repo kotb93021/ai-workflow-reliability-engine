@@ -140,7 +140,9 @@ def rule_contract_reference(
     return _result(
         rule_id=RULE_CONTRACT_REFERENCE,
         status=RuleStatus.PASS if matches else RuleStatus.FAIL,
-        reason_code="CONTRACT_REFERENCE_MATCHES" if matches else "CONTRACT_REFERENCE_MISMATCH",
+        reason_code="CONTRACT_REFERENCE_MATCHES"
+        if matches
+        else "CONTRACT_REFERENCE_MISMATCH",
         explanation=(
             "invoice contract reference equals the verified contract identifier"
             if matches
@@ -150,11 +152,15 @@ def rule_contract_reference(
         invoice=invoice,
         expected=expected,
         observed=observed,
-        evidence=_evidence(((contract, "contract_id"), (invoice, "contract_reference"))),
+        evidence=_evidence(
+            ((contract, "contract_id"), (invoice, "contract_reference"))
+        ),
     )
 
 
-def rule_vendor_identity(contract: VerifiedDocument, invoice: VerifiedDocument) -> BusinessRuleResult:
+def rule_vendor_identity(
+    contract: VerifiedDocument, invoice: VerifiedDocument
+) -> BusinessRuleResult:
     expected = _text(contract.values["vendor_name"])
     observed = _text(invoice.values["vendor_name"])
     matches = normalize_vendor(expected) == normalize_vendor(observed)
@@ -177,7 +183,9 @@ def rule_vendor_identity(contract: VerifiedDocument, invoice: VerifiedDocument) 
     )
 
 
-def rule_currency(contract: VerifiedDocument, invoice: VerifiedDocument) -> BusinessRuleResult:
+def rule_currency(
+    contract: VerifiedDocument, invoice: VerifiedDocument
+) -> BusinessRuleResult:
     expected = _text(contract.values["currency"])
     observed = _text(invoice.values["currency"])
     matches = expected == observed
@@ -205,7 +213,9 @@ def rule_amount(
 ) -> BusinessRuleResult:
     contract_amount = contract.values["total_value"]
     invoice_amount = invoice.values["total_amount"]
-    if not isinstance(contract_amount, Decimal) or not isinstance(invoice_amount, Decimal):
+    if not isinstance(contract_amount, Decimal) or not isinstance(
+        invoice_amount, Decimal
+    ):
         raise TypeError("RULE-004 requires Decimal amounts")
     expected = format(contract_amount, "f")
     observed = format(invoice_amount, "f")
@@ -303,7 +313,9 @@ def blocked_results(
 ) -> list[BusinessRuleResult]:
     """Return a BLOCKED result for every rule when the input gate did not pass."""
 
-    field_level = any(item.reason_code in FIELD_LEVEL_FINDING_CODES for item in findings)
+    field_level = any(
+        item.reason_code in FIELD_LEVEL_FINDING_CODES for item in findings
+    )
     summary = "; ".join(sorted({item.reason_code for item in findings}))
     results: list[BusinessRuleResult] = []
     for rule_id in RULE_IDS:

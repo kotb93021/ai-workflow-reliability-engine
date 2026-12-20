@@ -35,11 +35,11 @@ from awre.persistence.faults import (
     AFTER_REVIEW_ITEM,
     AFTER_REVIEW_STATE_UPDATE,
     AFTER_WORKFLOW_RESULT,
-    REVIEW_FAULT_POINTS,
     BEFORE_COMMIT,
     BEFORE_INVOICE_REGISTRATION,
     FAULT_POINTS,
     NO_FAULTS,
+    REVIEW_FAULT_POINTS,
     FaultInjector,
     InjectedFault,
 )

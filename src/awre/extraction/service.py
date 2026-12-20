@@ -29,7 +29,11 @@ from awre.extraction.prompts import (
     system_instruction_for,
     user_prompt_for,
 )
-from awre.extraction.provider import ExtractionProvider, ProviderRequest, ProviderResponse
+from awre.extraction.provider import (
+    ExtractionProvider,
+    ProviderRequest,
+    ProviderResponse,
+)
 from awre.extraction.response_models import (
     CandidateField,
     ContractProviderResponse,
@@ -137,18 +141,24 @@ class ExtractionService:
             raise InvalidResponseError("provider returned a non-object JSON payload")
 
         try:
+            contract: ContractExtraction | None
+            invoice: InvoiceExtraction | None
             if kind is DocumentKind.CONTRACT:
-                parsed = ContractProviderResponse.model_validate(payload)
-                contract = _contract_from_provider(parsed, document.document_id)
+                contract_payload = ContractProviderResponse.model_validate(payload)
+                contract = _contract_from_provider(
+                    contract_payload, document.document_id
+                )
                 invoice = None
                 incomplete = _contract_incomplete(contract)
             else:
-                parsed = InvoiceProviderResponse.model_validate(payload)
+                invoice_payload = InvoiceProviderResponse.model_validate(payload)
                 contract = None
-                invoice = _invoice_from_provider(parsed, document.document_id)
+                invoice = _invoice_from_provider(invoice_payload, document.document_id)
                 incomplete = _invoice_incomplete(invoice)
         except (ValidationError, ValueError) as exc:
-            raise InvalidResponseError("provider response failed schema validation") from exc
+            raise InvalidResponseError(
+                "provider response failed schema validation"
+            ) from exc
 
         if incomplete:
             status = ProcessingStatus(
@@ -204,7 +214,9 @@ def _candidate_evidence(
 ) -> list[SourceEvidenceReference]:
     if field.quote is None:
         return []
-    locator = f"candidate page {field.page}" if field.page is not None else "candidate quote"
+    locator = (
+        f"candidate page {field.page}" if field.page is not None else "candidate quote"
+    )
     return [
         SourceEvidenceReference(
             document_id=document_id,
@@ -220,7 +232,9 @@ def _extracted_text_field(
 ) -> ExtractedField[str]:
     evidence = _candidate_evidence(document_id, field)
     if field.value is None:
-        return ExtractedField(presence=FieldPresence.MISSING, value=None, evidence=evidence)
+        return ExtractedField(
+            presence=FieldPresence.MISSING, value=None, evidence=evidence
+        )
     value = parse_nonempty_str(field.value)
     if field.uncertain:
         return ExtractedField(
@@ -229,7 +243,9 @@ def _extracted_text_field(
             evidence=evidence,
             uncertainty_reason=field.uncertainty_reason,
         )
-    return ExtractedField(presence=FieldPresence.PRESENT, value=value, evidence=evidence)
+    return ExtractedField(
+        presence=FieldPresence.PRESENT, value=value, evidence=evidence
+    )
 
 
 def _extracted_date_field(
@@ -238,7 +254,9 @@ def _extracted_date_field(
 ) -> ExtractedField[date]:
     evidence = _candidate_evidence(document_id, field)
     if field.value is None:
-        return ExtractedField(presence=FieldPresence.MISSING, value=None, evidence=evidence)
+        return ExtractedField(
+            presence=FieldPresence.MISSING, value=None, evidence=evidence
+        )
     value = parse_iso_date(field.value)
     if field.uncertain:
         return ExtractedField(
@@ -247,7 +265,9 @@ def _extracted_date_field(
             evidence=evidence,
             uncertainty_reason=field.uncertainty_reason,
         )
-    return ExtractedField(presence=FieldPresence.PRESENT, value=value, evidence=evidence)
+    return ExtractedField(
+        presence=FieldPresence.PRESENT, value=value, evidence=evidence
+    )
 
 
 def _extracted_currency_field(
@@ -256,7 +276,9 @@ def _extracted_currency_field(
 ) -> ExtractedField[str]:
     evidence = _candidate_evidence(document_id, field)
     if field.value is None:
-        return ExtractedField(presence=FieldPresence.MISSING, value=None, evidence=evidence)
+        return ExtractedField(
+            presence=FieldPresence.MISSING, value=None, evidence=evidence
+        )
     value = parse_currency(field.value)
     if field.uncertain:
         return ExtractedField(
@@ -265,7 +287,9 @@ def _extracted_currency_field(
             evidence=evidence,
             uncertainty_reason=field.uncertainty_reason,
         )
-    return ExtractedField(presence=FieldPresence.PRESENT, value=value, evidence=evidence)
+    return ExtractedField(
+        presence=FieldPresence.PRESENT, value=value, evidence=evidence
+    )
 
 
 def _extracted_money_field(
@@ -274,7 +298,9 @@ def _extracted_money_field(
 ) -> ExtractedField[Decimal]:
     evidence = _candidate_evidence(document_id, field)
     if field.value is None:
-        return ExtractedField(presence=FieldPresence.MISSING, value=None, evidence=evidence)
+        return ExtractedField(
+            presence=FieldPresence.MISSING, value=None, evidence=evidence
+        )
     value = parse_provider_money(field.value)
     if field.uncertain:
         return ExtractedField(
@@ -283,7 +309,9 @@ def _extracted_money_field(
             evidence=evidence,
             uncertainty_reason=field.uncertainty_reason,
         )
-    return ExtractedField(presence=FieldPresence.PRESENT, value=value, evidence=evidence)
+    return ExtractedField(
+        presence=FieldPresence.PRESENT, value=value, evidence=evidence
+    )
 
 
 def _contract_from_provider(
@@ -311,30 +339,36 @@ def _invoice_from_provider(
         invoice_date=_extracted_date_field(payload.invoice_date, document_id),
         currency=_extracted_currency_field(payload.currency, document_id),
         total_amount=_extracted_money_field(payload.total_amount, document_id),
-        contract_reference=_extracted_text_field(payload.contract_reference, document_id),
+        contract_reference=_extracted_text_field(
+            payload.contract_reference, document_id
+        ),
     )
 
 
 def _contract_incomplete(contract: ContractExtraction) -> bool:
-    fields = [
-        contract.contract_id,
-        contract.vendor_name,
-        contract.buyer_name,
-        contract.effective_date,
-        contract.currency,
-        contract.total_value,
-        contract.payment_terms,
-    ]
-    return any(field.presence is not FieldPresence.PRESENT for field in fields)
+    return any(
+        field.presence is not FieldPresence.PRESENT
+        for field in (
+            contract.contract_id,
+            contract.vendor_name,
+            contract.buyer_name,
+            contract.effective_date,
+            contract.currency,
+            contract.total_value,
+            contract.payment_terms,
+        )
+    )
 
 
 def _invoice_incomplete(invoice: InvoiceExtraction) -> bool:
-    fields = [
-        invoice.invoice_id,
-        invoice.vendor_name,
-        invoice.invoice_date,
-        invoice.currency,
-        invoice.total_amount,
-        invoice.contract_reference,
-    ]
-    return any(field.presence is not FieldPresence.PRESENT for field in fields)
+    return any(
+        field.presence is not FieldPresence.PRESENT
+        for field in (
+            invoice.invoice_id,
+            invoice.vendor_name,
+            invoice.invoice_date,
+            invoice.currency,
+            invoice.total_amount,
+            invoice.contract_reference,
+        )
+    )

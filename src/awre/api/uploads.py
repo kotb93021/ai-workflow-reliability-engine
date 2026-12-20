@@ -86,7 +86,9 @@ def validate_upload(
             details={"role": role, "limit_bytes": max_bytes},
         )
     if len(data) == 0:
-        raise ApiError(422, "DOCUMENT_EMPTY", "A file is empty.", details={"role": role})
+        raise ApiError(
+            422, "DOCUMENT_EMPTY", "A file is empty.", details={"role": role}
+        )
 
     if data.startswith(_PDF_MAGIC):
         detected: DocumentType = "pdf"
@@ -109,7 +111,9 @@ def validate_upload(
             details={"role": role},
         )
     declared = (content_type or "").split(";")[0].strip().lower()
-    if extension != detected or (declared != "" and declared not in _ALLOWED_CONTENT_TYPES[detected]):
+    if extension != detected or (
+        declared != "" and declared not in _ALLOWED_CONTENT_TYPES[detected]
+    ):
         raise ApiError(
             415,
             "DOCUMENT_TYPE_MISMATCH",
@@ -118,7 +122,9 @@ def validate_upload(
         )
     return ValidatedUpload(
         role=role,
-        display_name=sanitize_display_name(filename, role, detected)[:MAX_DISPLAY_NAME_CHARS],
+        display_name=sanitize_display_name(filename, role, detected)[
+            :MAX_DISPLAY_NAME_CHARS
+        ],
         document_type=detected,
         data=data,
     )
@@ -137,7 +143,9 @@ def request_workspace(
 
     if root is not None:
         root.mkdir(parents=True, exist_ok=True)
-    workspace = Path(tempfile.mkdtemp(prefix="awre-upload-", dir=None if root is None else str(root)))
+    workspace = Path(
+        tempfile.mkdtemp(prefix="awre-upload-", dir=None if root is None else str(root))
+    )
     try:
         resolved = workspace.resolve()
         paths: dict[str, Path] = {}
@@ -145,8 +153,12 @@ def request_workspace(
             directory = workspace / upload.role
             directory.mkdir()
             target = directory / upload.disk_name
-            if not target.resolve().is_relative_to(resolved):  # defense in depth; names are generated
-                raise ApiError(500, "INTERNAL_ERROR", "An unexpected internal error occurred.")
+            if not target.resolve().is_relative_to(
+                resolved
+            ):  # defense in depth; names are generated
+                raise ApiError(
+                    500, "INTERNAL_ERROR", "An unexpected internal error occurred."
+                )
             target.write_bytes(upload.data)
             paths[upload.role] = target
         yield paths

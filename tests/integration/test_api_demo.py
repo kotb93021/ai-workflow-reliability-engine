@@ -16,11 +16,24 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "offline_api_demo.py"
 
 
-def test_api_051_the_offline_demo_passes_stops_its_servers_and_leaves_nothing_behind(tmp_path: Path) -> None:
+def test_api_051_the_offline_demo_passes_stops_its_servers_and_leaves_nothing_behind(
+    tmp_path: Path,
+) -> None:
     scratch = tmp_path / "scratch"
     scratch.mkdir()
-    env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("GEMINI_", "GOOGLE_"))}
-    env.update({"TMP": str(scratch), "TEMP": str(scratch), "TMPDIR": str(scratch), "AWRE_ENV_FILE": str(tmp_path / "no.env")})
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.upper().startswith(("GEMINI_", "GOOGLE_"))
+    }
+    env.update(
+        {
+            "TMP": str(scratch),
+            "TEMP": str(scratch),
+            "TMPDIR": str(scratch),
+            "AWRE_ENV_FILE": str(tmp_path / "no.env"),
+        }
+    )
 
     completed = subprocess.run(
         [sys.executable, str(SCRIPT)],
@@ -38,11 +51,15 @@ def test_api_051_the_offline_demo_passes_stops_its_servers_and_leaves_nothing_be
     assert "FAIL" not in output
     assert re.search(r"checks passed: \d+\s+failed: 0", output)
     headings = re.findall(r"^== (\d)\. ", output, flags=re.MULTILINE)
-    assert headings == [str(n) for n in range(1, 10)]  # the nine documented scenarios, in order
+    assert headings == [
+        str(n) for n in range(1, 10)
+    ]  # the nine documented scenarios, in order
     assert output.count("server listening on http://127.0.0.1:") == 1
     assert "server 1 stopped (port closed): False" in output
     assert "server 2 stopped (port closed): False" in output
-    assert list(scratch.iterdir()) == []  # temporary database, uploads and logs are gone
+    assert (
+        list(scratch.iterdir()) == []
+    )  # temporary database, uploads and logs are gone
 
 
 def test_api_051_the_demo_script_never_loads_settings_or_a_dotenv_file() -> None:
@@ -50,4 +67,4 @@ def test_api_051_the_demo_script_never_loads_settings_or_a_dotenv_file() -> None
     assert "load_settings" not in source
     assert "read_dotenv" not in source
     assert "GEMINI_API_KEY" not in source
-    assert "AWRE_API_MODE\": \"offline\"" in source
+    assert 'AWRE_API_MODE": "offline"' in source

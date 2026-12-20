@@ -42,5 +42,7 @@ class ExtractedField(BaseModel, Generic[T]):
                 raise ValueError("present fields must not carry an uncertainty_reason")
         elif self.presence is FieldPresence.UNCERTAIN:
             if self.uncertainty_reason is None or self.uncertainty_reason.strip() == "":
-                raise ValueError("uncertain fields require a non-empty uncertainty_reason")
+                raise ValueError(
+                    "uncertain fields require a non-empty uncertainty_reason"
+                )
         return self

@@ -1,0 +1,115 @@
+{
+  "label": "SIMULATED offline provider; not live Gemini latency",
+  "percentile_method": "nearest-rank",
+  "clock": "time.perf_counter",
+  "warmup_count": 3,
+  "sample_count": 25,
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+    "python_version": "3.12.10",
+    "sqlite_version": "3.49.1",
+    "database": "temporary SQLite file, WAL via application defaults"
+  },
+  "scenarios": [
+    {
+      "sample_count": 25,
+      "median_ms": 14.137300022412091,
+      "p95_ms": 15.90070000384003,
+      "min_ms": 12.50919999438338,
+      "max_ms": 17.196700006024912,
+      "error_count": 0,
+      "scenario": "new_workflow_processing",
+      "provider_call_count": 50,
+      "persisted": {
+        "workflow_executions": 1,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "READY_FOR_HUMAN_REVIEW"
+    },
+    {
+      "sample_count": 25,
+      "median_ms": 3.030299994861707,
+      "p95_ms": 4.241200018441305,
+      "min_ms": 2.8384999895934016,
+      "max_ms": 4.43289999384433,
+      "error_count": 0,
+      "scenario": "durable_idempotent_replay",
+      "provider_call_count": 0,
+      "persisted": {
+        "workflow_executions": 1,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "IDEMPOTENT_REPLAY"
+    },
+    {
+      "sample_count": 25,
+      "median_ms": 13.439099973766133,
+      "p95_ms": 14.467300003161654,
+      "min_ms": 12.867199984611943,
+      "max_ms": 14.561899995896965,
+      "error_count": 0,
+      "scenario": "business_exception_routing",
+      "provider_call_count": 50,
+      "persisted": {
+        "workflow_executions": 1,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "BUSINESS_EXCEPTION"
+    },
+    {
+      "sample_count": 25,
+      "median_ms": 9.843000007094815,
+      "p95_ms": 11.305000021820888,
+      "min_ms": 8.9103999780491,
+      "max_ms": 11.611800000537187,
+      "error_count": 0,
+      "scenario": "duplicate_classification",
+      "provider_call_count": 50,
+      "persisted": {
+        "workflow_executions": 2,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "DUPLICATE_BLOCKED"
+    },
+    {
+      "sample_count": 25,
+      "median_ms": 69.32710000546649,
+      "p95_ms": 88.32409998285584,
+      "min_ms": 40.89969999040477,
+      "max_ms": 89.20650000800379,
+      "error_count": 0,
+      "scenario": "concurrent_identical_submissions",
+      "workers": 4,
+      "provider_call_count": 176,
+      "persisted": {
+        "workflow_executions": 1,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "one READY_FOR_HUMAN_REVIEW and the rest IDEMPOTENT_REPLAY"
+    },
+    {
+      "sample_count": 25,
+      "median_ms": 14.100000000325963,
+      "p95_ms": 17.553500016219914,
+      "min_ms": 12.86909999907948,
+      "max_ms": 34.120500000426546,
+      "error_count": 0,
+      "scenario": "api_read_and_metrics",
+      "provider_call_count": 0,
+      "persisted": {
+        "workflow_executions": 1,
+        "invoice_records": 1,
+        "review_items": 1
+      },
+      "expected_outcome": "READY_FOR_HUMAN_REVIEW",
+      "transport": "in-process ASGI TestClient; not a network listener"
+    }
+  ],
+  "error_count": 0
+}

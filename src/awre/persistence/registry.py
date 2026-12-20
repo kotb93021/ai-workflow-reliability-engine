@@ -77,7 +77,9 @@ def _registry_errors() -> Iterator[None]:
 
 
 def _is_unique(error: BaseException) -> bool:
-    return isinstance(error, IntegrityViolationError) and str(error).startswith("UNIQUE constraint failed")
+    return isinstance(error, IntegrityViolationError) and str(error).startswith(
+        "UNIQUE constraint failed"
+    )
 
 
 _INSERT_RECORD = (
@@ -100,21 +102,24 @@ class _SqliteTransaction(RegistryTransaction):
     def get_execution(self, idempotency_key: str) -> StoredExecution | None:
         with _registry_errors():
             row = self._session.execute(
-                "SELECT * FROM deduplication_executions WHERE idempotency_key = ?", (idempotency_key,)
+                "SELECT * FROM deduplication_executions WHERE idempotency_key = ?",
+                (idempotency_key,),
             ).fetchone()
             return None if row is None else stored_execution_from_row(row)
 
     def find_record_by_content_hash(self, content_sha256: str) -> InvoiceRecord | None:
         with _registry_errors():
             row = self._session.execute(
-                "SELECT * FROM invoice_records WHERE content_sha256 = ?", (content_sha256,)
+                "SELECT * FROM invoice_records WHERE content_sha256 = ?",
+                (content_sha256,),
             ).fetchone()
             return None if row is None else invoice_record_from_row(row)
 
     def find_record_by_identity(self, identity_digest: str) -> InvoiceRecord | None:
         with _registry_errors():
             row = self._session.execute(
-                "SELECT * FROM invoice_records WHERE identity_digest = ?", (identity_digest,)
+                "SELECT * FROM invoice_records WHERE identity_digest = ?",
+                (identity_digest,),
             ).fetchone()
             return None if row is None else invoice_record_from_row(row)
 
@@ -134,7 +139,9 @@ class _SqliteTransaction(RegistryTransaction):
     def store_execution(self, execution: StoredExecution) -> None:
         with _registry_errors():
             try:
-                self._session.execute(_INSERT_EXECUTION, stored_execution_to_row(execution))
+                self._session.execute(
+                    _INSERT_EXECUTION, stored_execution_to_row(execution)
+                )
             except IntegrityViolationError as error:
                 if _is_unique(error):
                     raise IdempotencyKeyExistsError(
@@ -145,13 +152,17 @@ class _SqliteTransaction(RegistryTransaction):
 
     def record_count(self) -> int:
         with _registry_errors():
-            return int(self._session.execute("SELECT COUNT(*) FROM invoice_records").fetchone()[0])
+            return int(
+                self._session.execute(
+                    "SELECT COUNT(*) FROM invoice_records"
+                ).fetchone()[0]
+            )
 
 
 class _TransactionContext(AbstractContextManager[RegistryTransaction]):
     def __init__(self, session: SqliteSession) -> None:
         self._session = session
-        self._write = None
+        self._write: AbstractContextManager[None] | None = None
 
     def __enter__(self) -> RegistryTransaction:
         with _registry_errors():

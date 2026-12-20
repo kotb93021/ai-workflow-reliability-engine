@@ -75,7 +75,9 @@ def decimal_to_text(value: Decimal) -> str:
         raise StoredDataError("a non-finite Decimal cannot be stored")
     text = str(value)
     if _PLAIN_DECIMAL.fullmatch(text) is None:
-        raise StoredDataError("a Decimal in exponent notation cannot be stored as money text")
+        raise StoredDataError(
+            "a Decimal in exponent notation cannot be stored as money text"
+        )
     return text
 
 
@@ -126,14 +128,17 @@ def invoice_record_from_row(row: sqlite3.Row) -> InvoiceRecord:
         if not isinstance(evidence_raw, list):
             raise StoredDataError("invoice evidence is not a list")
         evidence = tuple(
-            EvidenceReference.model_validate_json(json.dumps(item)) for item in evidence_raw
+            EvidenceReference.model_validate_json(json.dumps(item))
+            for item in evidence_raw
         )
         return InvoiceRecord(
             record_id=row["record_id"],
             content_sha256=row["content_sha256"],
             document_id=row["document_id"],
             identity=BusinessIdentity(
-                vendor_key=row["vendor_key"], invoice_key=row["invoice_key"], digest=row["identity_digest"]
+                vendor_key=row["vendor_key"],
+                invoice_key=row["invoice_key"],
+                digest=row["identity_digest"],
             ),
             facts=VerifiedInvoiceFacts(
                 vendor_name=row["vendor_name"],
@@ -151,7 +156,9 @@ def invoice_record_from_row(row: sqlite3.Row) -> InvoiceRecord:
     except StoredDataError:
         raise
     except (ValidationError, ValueError, TypeError) as error:
-        raise StoredDataError("a stored invoice record failed validation when loaded") from error
+        raise StoredDataError(
+            "a stored invoice record failed validation when loaded"
+        ) from error
 
 
 # ------------------------------------------------------- deduplication executions
@@ -187,7 +194,9 @@ def stored_execution_from_row(row: sqlite3.Row) -> StoredExecution:
         report.existing_record_id != row["existing_record_id"],
     ]
     if any(mismatches):
-        raise StoredDataError("a stored deduplication execution disagrees with its columns")
+        raise StoredDataError(
+            "a stored deduplication execution disagrees with its columns"
+        )
     try:
         return StoredExecution(
             idempotency_key=row["idempotency_key"],
@@ -195,7 +204,9 @@ def stored_execution_from_row(row: sqlite3.Row) -> StoredExecution:
             report=report,
         )
     except ValidationError as error:
-        raise StoredDataError("a stored deduplication execution failed validation") from error
+        raise StoredDataError(
+            "a stored deduplication execution failed validation"
+        ) from error
 
 
 # ------------------------------------------------------------ workflow executions
@@ -238,7 +249,9 @@ def _event_from_row(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def workflow_result_from_rows(row: sqlite3.Row, event_rows: Sequence[sqlite3.Row]) -> WorkflowResult:
+def workflow_result_from_rows(
+    row: sqlite3.Row, event_rows: Sequence[sqlite3.Row]
+) -> WorkflowResult:
     data = loads_json(row["result_json"], "workflow result")
     if not isinstance(data, dict):
         raise StoredDataError("a stored workflow result is not a JSON object")
@@ -249,11 +262,15 @@ def workflow_result_from_rows(row: sqlite3.Row, event_rows: Sequence[sqlite3.Row
         # Strict JSON validation of the reassembled document, so enums and decimals are checked.
         result = WorkflowResult.model_validate_json(json.dumps(data))
     except (ValidationError, ValueError) as error:
-        raise StoredDataError("a stored workflow result failed validation when loaded") from error
+        raise StoredDataError(
+            "a stored workflow result failed validation when loaded"
+        ) from error
     return result
 
 
-def check_workflow_row(row: sqlite3.Row, result: WorkflowResult, review_item_id: str | None) -> None:
+def check_workflow_row(
+    row: sqlite3.Row, result: WorkflowResult, review_item_id: str | None
+) -> None:
     """Cross-check the denormalized columns against the validated result."""
 
     checks = {
@@ -278,12 +295,21 @@ def check_workflow_row(row: sqlite3.Row, result: WorkflowResult, review_item_id:
     }
     for column, expected in checks.items():
         if row[column] != expected:
-            raise StoredDataError(f"workflow_executions.{column} disagrees with the stored result")
+            raise StoredDataError(
+                f"workflow_executions.{column} disagrees with the stored result"
+            )
     if review_item_id != result.review_item_id:
-        raise StoredDataError("the stored review item does not match the workflow result")
+        raise StoredDataError(
+            "the stored review item does not match the workflow result"
+        )
     # The column is NULL when the deduplication result was not a stored (terminal) one.
-    if row["deduplication_execution_id"] not in (None, result.deduplication_execution_id):
-        raise StoredDataError("workflow_executions.deduplication_execution_id disagrees with the stored result")
+    if row["deduplication_execution_id"] not in (
+        None,
+        result.deduplication_execution_id,
+    ):
+        raise StoredDataError(
+            "workflow_executions.deduplication_execution_id disagrees with the stored result"
+        )
 
 
 def _simulated_text(value: bool | str) -> str:
@@ -296,7 +322,9 @@ def _simulated_text(value: bool | str) -> str:
     raise StoredDataError("provenance simulated flag is not a recorded boolean")
 
 
-def provenance_to_row(execution_id: str, role: str, provenance: DocumentExecutionProvenance) -> tuple[object, ...]:
+def provenance_to_row(
+    execution_id: str, role: str, provenance: DocumentExecutionProvenance
+) -> tuple[object, ...]:
     return (
         execution_id,
         role,
@@ -388,8 +416,13 @@ def attach_stored_provenance(
         )
     by_role = {row["role"]: provenance_from_row(row) for row in rows}
     if set(by_role) != {"contract", "invoice"}:
-        raise StoredDataError("stored provenance must contain both the contract and the invoice")
-    if by_role["contract"] != result.contract_provenance or by_role["invoice"] != result.invoice_provenance:
+        raise StoredDataError(
+            "stored provenance must contain both the contract and the invoice"
+        )
+    if (
+        by_role["contract"] != result.contract_provenance
+        or by_role["invoice"] != result.invoice_provenance
+    ):
         raise StoredDataError("stored provenance disagrees with the workflow result")
     return result
 
@@ -409,7 +442,9 @@ def ledger_entry_from_row(
         raise StoredDataError("a stored ledger entry failed validation") from error
 
 
-def workflow_execution_to_row(result: WorkflowResult, dedup_execution_id: str | None) -> tuple[object, ...]:
+def workflow_execution_to_row(
+    result: WorkflowResult, dedup_execution_id: str | None
+) -> tuple[object, ...]:
     if (
         result.request_fingerprint is None
         or result.contract.content_sha256 is None
@@ -417,7 +452,9 @@ def workflow_execution_to_row(result: WorkflowResult, dedup_execution_id: str | 
         or result.contract.document_id is None
         or result.invoice.document_id is None
     ):
-        raise StoredDataError("a stored result needs a fingerprint and both document identities")
+        raise StoredDataError(
+            "a stored result needs a fingerprint and both document identities"
+        )
     return (
         result.workflow_execution_id,
         result.idempotency_key,
@@ -451,7 +488,9 @@ def review_item_to_row(item: ReviewItem) -> tuple[object, ...]:
         item.workflow_execution_id,
         item.routing_outcome.value,
         None if item.exception_category is None else item.exception_category.value,
-        None if item.duplicate_classification is None else item.duplicate_classification.value,
+        None
+        if item.duplicate_classification is None
+        else item.duplicate_classification.value,
         item.existing_record_id,
         1,
         0,
@@ -468,7 +507,11 @@ def review_item_from_row(row: sqlite3.Row) -> ReviewItem:
         item.routing_outcome.value != row["routing_outcome"],
         (None if item.exception_category is None else item.exception_category.value)
         != row["exception_category"],
-        (None if item.duplicate_classification is None else item.duplicate_classification.value)
+        (
+            None
+            if item.duplicate_classification is None
+            else item.duplicate_classification.value
+        )
         != row["duplicate_classification"],
         item.existing_record_id != row["existing_record_id"],
     ]

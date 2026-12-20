@@ -11,19 +11,8 @@ import pytest
 from google.genai.errors import ClientError
 
 from awre.config import load_settings
-from awre.extraction.errors import (
-    AuthenticationError,
-    ConfigurationError,
-    InvalidResponseError,
-    PermissionDeniedError,
-    RateLimitError,
-    RefusedOrBlockedError,
-    ServiceUnavailableError,
-    TimeoutError_,
-    UnsupportedModelError,
-)
 from awre.extraction.factory import build_provider
-from awre.extraction.prompts import DOCUMENT_END, DOCUMENT_START, user_prompt_for
+from awre.extraction.prompts import DOCUMENT_END, DOCUMENT_START
 from awre.extraction.providers.gemini import GeminiExtractionProvider
 from awre.extraction.providers.mock import MockExtractionProvider
 from awre.extraction.providers.mock_responses import SUCCESS_INVOICE_JSON
@@ -124,7 +113,9 @@ def test_ext_003_missing_required_information_stays_explicit() -> None:
 
 
 def test_ext_004_malformed_json_fails_safely() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("malformed_json")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -134,16 +125,20 @@ def test_ext_004_malformed_json_fails_safely() -> None:
 
 
 def test_ext_005_invalid_response_schema_fails_safely() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
-    outcome = ExtractionService(MockExtractionProvider("invalid_response_types")).extract(
-        ingested, kind=DocumentKind.INVOICE
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
     )
+    outcome = ExtractionService(
+        MockExtractionProvider("invalid_response_types")
+    ).extract(ingested, kind=DocumentKind.INVOICE)
     assert outcome.result.status.state is ProcessingState.FAILED
     assert outcome.evidence.error_category == "invalid_response"
 
 
 def test_ext_006_unexpected_fields_rejected() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("unexpected_fields")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -152,7 +147,9 @@ def test_ext_006_unexpected_fields_rejected() -> None:
 
 
 def test_ext_007_decimal_precision() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("success_invoice")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -163,7 +160,9 @@ def test_ext_007_decimal_precision() -> None:
 
 
 def test_ext_008_malformed_money_rejected() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("malformed_money")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -172,7 +171,9 @@ def test_ext_008_malformed_money_rejected() -> None:
 
 
 def test_ext_009_timeout_explicit() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("timeout")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -182,7 +183,9 @@ def test_ext_009_timeout_explicit() -> None:
 
 
 def test_ext_010_rate_limit_explicit() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("rate_limit")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -191,7 +194,9 @@ def test_ext_010_rate_limit_explicit() -> None:
 
 
 def test_ext_011_authentication_and_permission_explicit() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     auth = ExtractionService(MockExtractionProvider("authentication_failure")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -203,19 +208,23 @@ def test_ext_011_authentication_and_permission_explicit() -> None:
 
 
 def test_ext_012_unavailable_or_unsupported_model_fails_safely() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
-    unavailable = ExtractionService(MockExtractionProvider("service_unavailable")).extract(
-        ingested, kind=DocumentKind.INVOICE
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
     )
-    unsupported = ExtractionService(MockExtractionProvider("unsupported_model")).extract(
-        ingested, kind=DocumentKind.INVOICE
-    )
+    unavailable = ExtractionService(
+        MockExtractionProvider("service_unavailable")
+    ).extract(ingested, kind=DocumentKind.INVOICE)
+    unsupported = ExtractionService(
+        MockExtractionProvider("unsupported_model")
+    ).extract(ingested, kind=DocumentKind.INVOICE)
     assert unavailable.result.status.error_code == "service_unavailable"
     assert unsupported.result.status.error_code == "unsupported_model"
 
 
 def test_ext_013_refusal_or_blocked_fails_safely() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("refused_or_blocked")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -224,7 +233,9 @@ def test_ext_013_refusal_or_blocked_fails_safely() -> None:
 
 
 def test_ext_014_empty_response_fails_safely() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("empty_response")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -233,10 +244,12 @@ def test_ext_014_empty_response_fails_safely() -> None:
 
 
 def test_ext_015_provider_replacement_without_service_logic_changes() -> None:
-    ingested = _ingest("samples/contracts/valid-contract-001.txt", DocumentKind.CONTRACT)
-    mock_outcome = ExtractionService(MockExtractionProvider("success_contract")).extract(
-        ingested, kind=DocumentKind.CONTRACT
+    ingested = _ingest(
+        "samples/contracts/valid-contract-001.txt", DocumentKind.CONTRACT
     )
+    mock_outcome = ExtractionService(
+        MockExtractionProvider("success_contract")
+    ).extract(ingested, kind=DocumentKind.CONTRACT)
     recording = RecordingProvider(MockExtractionProvider("success_contract"))
     recorded_outcome = ExtractionService(recording).extract(
         ingested, kind=DocumentKind.CONTRACT
@@ -247,7 +260,9 @@ def test_ext_015_provider_replacement_without_service_logic_changes() -> None:
 
 
 def test_ext_016_document_identity_from_ingestion_not_the_model() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("success_invoice")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -276,7 +291,9 @@ def test_ext_017_prompt_injection_treated_as_document_data() -> None:
     assert outcome.result.factual_accuracy_verified is False
 
 
-def test_ext_018_schema_valid_incorrect_amounts_are_not_independently_verified() -> None:
+def test_ext_018_schema_valid_incorrect_amounts_are_not_independently_verified() -> (
+    None
+):
     expected = _expected("extraction-invoice-001.json")
     ingested = _ingest(expected["source_path"], DocumentKind.INVOICE)
     outcome = ExtractionService(MockExtractionProvider("incorrect_amount")).extract(
@@ -291,7 +308,9 @@ def test_ext_018_schema_valid_incorrect_amounts_are_not_independently_verified()
 
 
 def test_ext_019_fabricated_evidence_is_not_verified() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(MockExtractionProvider("fabricated_evidence")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -302,7 +321,9 @@ def test_ext_019_fabricated_evidence_is_not_verified() -> None:
     assert outcome.result.invoice.total_amount.evidence[0].start_offset is None
 
 
-def test_ext_020_default_execution_is_offline_and_mock_based(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ext_020_default_execution_is_offline_and_mock_based(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("AWRE_PROVIDER", raising=False)
     monkeypatch.delenv("AWRE_ENABLE_LIVE_LLM", raising=False)
     settings = load_settings()
@@ -321,7 +342,9 @@ def test_ext_021_live_requests_blocked_without_opt_in() -> None:
         enable_live=False,
         client=FakeGeminiClient(response=SimpleNamespace(text=SUCCESS_INVOICE_JSON)),
     )
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
     assert outcome.result.status.state is ProcessingState.FAILED
     assert outcome.result.status.error_code == "configuration"
@@ -336,7 +359,9 @@ def test_ext_022_missing_credentials_fail_safely_without_disclosure() -> None:
         enable_live=True,
         client=None,
     )
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
     assert outcome.result.status.error_code == "authentication"
     rendered = f"{outcome.result.status.error_message} {outcome.evidence}"
@@ -360,7 +385,9 @@ def test_ext_023_gemini_adapter_builds_structured_request_with_fake_client() -> 
         enable_live=True,
         client=client,
     )
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
     assert len(client.models.calls) == 1
     call = client.models.calls[0]
@@ -392,7 +419,9 @@ def test_ext_024_gemini_adapter_parses_simulated_sdk_response() -> None:
         enable_live=True,
         client=client,
     )
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     outcome = ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
     assert outcome.result.status.state is ProcessingState.SUCCEEDED
     assert outcome.result.invoice.invoice_id.value == "INV-2001"
@@ -407,11 +436,19 @@ def test_ext_025_gemini_adapter_maps_simulated_sdk_failures() -> None:
         (ClientError(401, {"error": {"message": "unauthenticated"}}), "authentication"),
         (ClientError(403, {"error": {"message": "permission denied"}}), "permission"),
         (ClientError(429, {"error": {"message": "rate limit"}}), "rate_limit"),
-        (ClientError(404, {"error": {"message": "model not found"}}), "unsupported_model"),
-        (ClientError(503, {"error": {"message": "unavailable"}}), "service_unavailable"),
+        (
+            ClientError(404, {"error": {"message": "model not found"}}),
+            "unsupported_model",
+        ),
+        (
+            ClientError(503, {"error": {"message": "unavailable"}}),
+            "service_unavailable",
+        ),
         (TimeoutError("request timeout"), "timeout"),
     ]
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     for error, category in cases:
         provider = GeminiExtractionProvider(
             api_key=None,
@@ -420,13 +457,17 @@ def test_ext_025_gemini_adapter_maps_simulated_sdk_failures() -> None:
             enable_live=True,
             client=FakeGeminiClient(error=error),
         )
-        outcome = ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
+        outcome = ExtractionService(provider).extract(
+            ingested, kind=DocumentKind.INVOICE
+        )
         assert outcome.result.status.state is ProcessingState.FAILED
         assert outcome.result.status.error_code == category
 
 
 def test_ext_026_execution_evidence_distinguishes_mock_and_live() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     mock_outcome = ExtractionService(MockExtractionProvider("success_invoice")).extract(
         ingested, kind=DocumentKind.INVOICE
     )
@@ -464,8 +505,12 @@ def test_ext_028_unexpected_provider_exception_fails_safely() -> None:
         def generate(self, request):
             raise RuntimeError("provider exploded")
 
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
-    outcome = ExtractionService(BoomProvider()).extract(ingested, kind=DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
+    outcome = ExtractionService(BoomProvider()).extract(
+        ingested, kind=DocumentKind.INVOICE
+    )
     assert outcome.result.status.state is ProcessingState.FAILED
     assert outcome.result.status.error_code == "unknown_provider_failure"
     assert outcome.result.invoice is None
@@ -474,7 +519,9 @@ def test_ext_028_unexpected_provider_exception_fails_safely() -> None:
 
 
 def test_ext_027_live_failure_does_not_fall_back_to_mock_success() -> None:
-    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    ingested = _ingest(
+        "samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE
+    )
     provider = GeminiExtractionProvider(
         api_key=None,
         model="gemini-3.8-flash",

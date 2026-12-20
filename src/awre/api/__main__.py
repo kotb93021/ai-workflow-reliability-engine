@@ -17,7 +17,10 @@ ACK_FLAG = "--i-understand-this-api-is-unauthenticated"
 
 
 def parse_bind(argv: Sequence[str]) -> tuple[str, int]:
-    parser = argparse.ArgumentParser(prog="python -m awre.api", description="AWRE local demo API (no authentication).")
+    parser = argparse.ArgumentParser(
+        prog="python -m awre.api",
+        description="AWRE local demo API (no authentication).",
+    )
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument(ACK_FLAG, dest="acknowledged", action="store_true")
