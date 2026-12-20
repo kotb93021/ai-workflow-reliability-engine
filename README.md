@@ -4,37 +4,31 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-This repository currently contains Day 001 foundations and a local ingestion package. LLM extraction, evidence verification, workflow orchestration, and an audit trail runtime are **planned, not implemented**.
+This repository currently contains Day 001 foundations, local ingestion, and offline extraction. Independent semantic verification, business validation, workflow orchestration, and persistent audit storage are **planned, not implemented**. Live Gemini verification is **pending**.
 
 ## Current capabilities
 
-- Typed Pydantic schemas for document metadata, source evidence, contract extraction, invoice extraction, extraction results, and processing status
-- Explicit representation of missing or uncertain fields
-- Rejection of malformed values, including float monetary amounts
-- Deterministic synthetic TXT and PDF fixtures with independently specified expected values
+- Typed Pydantic schemas and explicit missing/uncertain fields
 - Local ingestion of UTF-8 TXT and text-based PDF files
 - SHA-256 content identity independent of filename
-- Page-level PDF text extraction
-- Unit and integration tests for schema validation, fixture integrity, and ingestion behavior
+- Provider-independent extraction with a deterministic mock provider
+- Gemini adapter using the official `google-genai` SDK, disabled unless live execution is explicitly enabled
+- Offline unit and integration tests
 
 ## Not implemented
 
-- OCR or scanned-PDF text recovery
-- Production malware scanning
-- General-purpose table extraction
-- LLM extraction or any live external API call
-- Independent evidence verification beyond schema rules
-- Business-level duplicate detection
+- Live Gemini verification
+- Independent semantic validation
 - Business-rule execution, workflow orchestration, human-review UI, or persistent audit storage
 - Payment initiation or autonomous financial approval
+- Production security claims
 
 ## Requirements
 
 - Python 3.12 or later (verified on this implementation host with CPython 3.12.3)
-- A local virtual environment
-- Runtime packages pinned in `pyproject.toml`: `pydantic==2.14.4`, `pypdf==7.4.2`
+- Runtime packages pinned in `pyproject.toml`: `pydantic==2.14.4`, `pypdf==7.4.2`, `google-genai==3.12.0`
 
-The original task requested a local Windows/PowerShell environment. The Day 001 implementation hosts were Linux with bash. Commands below are the verified bash/Linux commands. PowerShell was not available and was not verified. Windows verification is pending.
+The original task requested a local Windows/PowerShell environment. The Day 001 implementation hosts were Linux with bash. Windows and PowerShell were not verified.
 
 ## Setup (Linux / bash, verified)
 
@@ -45,7 +39,7 @@ python -m pip install -U pip
 python -m pip install -e ".[dev]"
 ```
 
-If `python3 -m venv .venv` fails because `ensurepip` is missing, create the environment without pip and bootstrap pip into the **local** virtual environment only. Do not change global system packages unless you choose to do so on your own machine.
+If `python3 -m venv .venv` fails because `ensurepip` is missing:
 
 ```bash
 python3 -m venv --without-pip .venv
@@ -53,27 +47,58 @@ python3 -m pip install --target .venv/lib/python3.12/site-packages pip setuptool
 .venv/bin/python3 -m pip install -e ".[dev]"
 ```
 
-Copy `.env.example` to `.env` only if a later task needs configuration. Leave placeholder values empty until real local secrets are supplied outside version control. Current ingestion does not use API credentials.
+## Default offline execution
 
-Default ingestion limits:
+Mock is the default. No API key is required.
 
-- `AWRE_MAX_FILE_BYTES=1048576`
-- `AWRE_MAX_PDF_PAGES=20`
-
-## Tests
+Linux / bash:
 
 ```bash
 .venv/bin/python3 -m pytest
+.venv/bin/python3 scripts/offline_extract_demo.py
 ```
+
+Windows PowerShell, documented but not verified on this host:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe scripts\offline_extract_demo.py
+```
+
+## Live Gemini smoke test
+
+Status: **PREPARED — LIVE VERIFICATION PENDING.**
+
+The smoke test is not run by the ordinary test suite. It requires an explicit `--live` flag, `AWRE_ENABLE_LIVE_LLM=true`, `GEMINI_API_KEY`, and `GEMINI_MODEL`. It performs at most one generation request and does not fall back to mock results.
+
+Linux / bash:
+
+```bash
+export AWRE_ENABLE_LIVE_LLM=true
+export GEMINI_MODEL=gemini-3.8-flash
+# GEMINI_API_KEY must already be present in the environment or in an ignored .env file.
+.venv/bin/python3 scripts/gemini_smoke_test.py --live
+```
+
+Windows PowerShell, documented but not verified on this host:
+
+```powershell
+$env:AWRE_ENABLE_LIVE_LLM = "true"
+$env:GEMINI_MODEL = "gemini-3.8-flash"
+# GEMINI_API_KEY must already be present in the environment or in an ignored .env file.
+.\.venv\Scripts\python.exe scripts\gemini_smoke_test.py --live
+```
+
+Do not put a real key in Git, chat, or command output. Official Gemini docs list a free tier for `gemini-3.8-flash`; this repository does not enable billing.
 
 ## Documentation
 
 - Requirements: `docs/requirements/requirements.md`
 - Architecture: `docs/architecture/overview.md`
 - Decisions: `docs/decisions/`
-- Verification: `docs/verification/day-001-task-001.md`, `docs/verification/day-001-task-002.md`
+- Verification: `docs/verification/day-001-task-003.md`
 - Learning notes: `docs/learning/day-001.md`
 
 ## Safety
 
-Documents are untrusted data. Ingestion does not execute document instructions, PDF JavaScript, attachments, or external links. This prototype is not a complete sandbox for hostile documents. The system must not initiate payments or autonomously approve financial transactions. Secrets and sensitive document contents must not be committed.
+Documents and model outputs are untrusted data. Extraction does not approve payments. Schema validity is not factual accuracy. Prompts are not a complete prompt-injection defense. This prototype is not a production security boundary.

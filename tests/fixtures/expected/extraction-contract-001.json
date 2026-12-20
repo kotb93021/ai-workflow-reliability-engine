@@ -1,0 +1,15 @@
+{
+  "source_path": "samples/contracts/valid-contract-001.txt",
+  "kind": "contract",
+  "fields": {
+    "contract_id": "CTR-1001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "buyer_name": "Contoso Example Buyer Ltd",
+    "effective_date": "2026-01-15",
+    "currency": "USD",
+    "total_value": "1250.00",
+    "payment_terms": "Net 30"
+  },
+  "factual_accuracy_verified": false,
+  "evidence_verified": false
+}

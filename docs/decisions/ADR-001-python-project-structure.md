@@ -18,6 +18,7 @@ The Day 001 implementation host had CPython 3.12.3, `pip`, and `python3 -m venv 
 - Pin only versions verified on the implementation host:
   - runtime: `pydantic==2.14.4`
   - runtime, added in Task 002 after compatibility check: `pypdf==7.4.2`
+  - runtime, added in Task 003 after compatibility check: `google-genai==3.12.0`
   - development: `pytest==9.2.0`
   - build backend constraint used for packaging metadata: `setuptools==84.2.1`
 - Keep runtime dependencies minimal. Day 001 needs Pydantic for schemas, pypdf for text-based PDF ingestion, and pytest for tests.

@@ -24,6 +24,7 @@ class ExtractionResult(BaseModel):
     invoice: InvoiceExtraction | None = None
     errors: list[str] = Field(default_factory=list)
     factual_accuracy_verified: bool = False
+    evidence_verified: bool = False
 
     @model_validator(mode="after")
     def validate_result_consistency(self) -> ExtractionResult:

@@ -17,14 +17,9 @@ Planned provider roles:
 - **OpenAI**: optional future provider.
 - **Ollama**: optional future local provider.
 
-Until a later approved task implements extraction:
+Task 003 implements the mock provider and a Gemini adapter. Default execution remains mock and offline. Live Gemini requests require explicit opt-in and were not executed in Task 003.
 
-- No provider client is added.
-- No API credentials are requested, read, or required.
-- No network requests are made for model inference.
-- Local ingestion, fixtures, and unit tests remain the zero-cost path.
-
-`.env.example` continues to list only empty `OPENAI_API_KEY` and `OPENAI_MODEL` placeholders from Task 001. Future provider settings must be added only when a provider is actually implemented.
+`.env.example` now includes mock/live Gemini configuration placeholders. Secrets stay empty in that file.
 
 ## Consequences
 

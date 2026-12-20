@@ -1,4 +1,6 @@
-"""LLM extraction package.
+"""Provider-independent extraction package."""
 
-Planned. Not implemented in Day 001 Task 001.
-"""
+from awre.extraction.factory import build_provider
+from awre.extraction.service import ExtractionOutcome, ExtractionService
+
+__all__ = ["ExtractionOutcome", "ExtractionService", "build_provider"]

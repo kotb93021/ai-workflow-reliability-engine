@@ -1,12 +1,10 @@
 # AWRE requirements
 
-Status: Day 001 Task 002.
+Status: Day 001 Task 003.
 
-These requirements govern later implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists. Task 002 adds ingestion-specific acceptance criteria. It does not claim LLM extraction, evidence verification, or business-rule coverage.
+These requirements govern later implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists. Task 003 adds extraction-specific acceptance criteria. It does not claim independent semantic verification, business validation, or human approval.
 
 ## Requirement statements
-
-The statements below are the Day 001 requirements.
 
 - **REQ-001.** accept supported synthetic contract and invoice documents.
 - **REQ-002.** extract readable source text and preserve document identity.
@@ -23,140 +21,161 @@ The statements below are the Day 001 requirements.
 - **REQ-013.** documents shall be treated as untrusted data, not as executable instructions.
 - **REQ-014.** the system shall not initiate payments or autonomously approve financial transactions.
 
+## Layer separation
+
+Task 003 distinguishes these layers. Success at one layer is not success at a later layer.
+
+1. Provider execution success
+2. Response parsing
+3. Schema validity
+4. Extraction completeness
+5. Source evidence candidates
+6. Semantic correctness
+7. Business validation
+8. Human approval
+
+A successful extraction is never business approval or proof of factual accuracy. Semantic correctness and business validation remain unimplemented in Task 003.
+
 ## Measurable acceptance criteria
 
 ### REQ-001
 
-- The repository contains synthetic contract and invoice fixtures under `samples/contracts/` and `samples/invoices/`.
 - Supported ingestion formats are UTF-8 `.txt` and text-based `.pdf`.
-- Ingestion accepts those supported synthetic documents from local files.
-- Unsupported extensions, missing files, directories, empty files, invalid UTF-8, malformed PDFs, encrypted PDFs that require a password, documents without usable text, files over the configured size limit, and PDFs over the configured page limit are rejected with an explicit error.
-- Test identifiers: ING-001, ING-002, ING-004, ING-005, ING-006, ING-007, ING-008, ING-009, ING-015, ING-016, ING-017, ING-018.
+- Test identifiers: ING-001, ING-002, ING-004–ING-009, ING-015–ING-018.
 
 ### REQ-002
 
-- Every ingested document records SHA-256 of the original bytes, original filename without an absolute local path, byte length, document format, and page count where applicable.
-- Identical bytes produce identical content hashes regardless of filename.
-- Modified bytes in the controlled fixtures produce different hashes.
-- Filename is not the sole identity.
-- TXT extraction preserves readable UTF-8 content. PDF extraction preserves page-level text and document identity.
-- Test identifiers: ING-001, ING-002, ING-003, ING-010, ING-011, ING-012.
+- Ingested documents keep content-hash identity independent of filename.
+- Extraction uses the ingested document identity. The model cannot assign document IDs or hashes.
+- Test identifiers: ING-001–ING-003, ING-010–ING-012, EXT-016.
 
 ### REQ-003
 
-- Contract and invoice data are represented by Pydantic models with explicit field names and types.
-- Monetary values use `Decimal`.
-- Unit tests accept valid schema instances and reject invalid ones.
+- Contract and invoice data use explicit typed schemas.
+- Provider responses use nullable fields and decimal money strings.
+- Validated money becomes `Decimal`. Malformed money and unexpected fields are rejected where the domain contract forbids them.
+- Test identifiers: EXT-001, EXT-002, EXT-005, EXT-006, EXT-007, EXT-008.
 
 ### REQ-004
 
-- Missing values use `presence="missing"` and `value=None`.
-- Uncertain values require a non-empty `uncertainty_reason`.
-- A missing field that carries a fabricated value is rejected.
-- The missing-amount fixture independently specifies `total_amount: null`.
+- Missing values remain `presence="missing"` and `value=None`.
+- Uncertain values require a reason.
+- Missing required information stays incomplete or requires review. Placeholder financial values are not invented.
+- Test identifier: EXT-003.
 
 ### REQ-005
 
-- `SourceEvidenceReference` requires a document identity and at least one of quote, span, or locator.
-- Ingestion exposes stored extracted text so later components can cite a document, page, line, or character span.
-- Page numbers start at 1. TXT line numbers start at 1. Character offsets are 0-based indexes into the stored extracted text, not original PDF coordinates.
-- Ingestion does not invent semantic field locations.
-- Test identifier: ING-013.
+- The model may return candidate quotes and page references.
+- Candidate quotes are stored as unverified evidence references.
+- Model-generated offsets are not trusted.
+- A supplied quote does not mark evidence verified.
+- Test identifiers: EXT-001, EXT-019.
 
 ### REQ-006
 
-- `ExtractionResult.factual_accuracy_verified` defaults to `false`.
-- A schema-valid extraction result does not set factual verification to true by itself.
+- `ExtractionResult.factual_accuracy_verified` remains `false` after schema-valid extraction.
+- A schema-valid incorrect amount is not independently verified.
+- Test identifiers: EXT-018, `tests/unit/test_status_and_extraction_result.py`.
 
 ### REQ-007
 
-- Independent expected-value files specify whether invoice amount, currency, vendor, and contract reference match the related contract.
-- Later verification runtime must compare those fields against available evidence and must not treat extractor output as self-proving. Verification runtime is not implemented in Day 001 Task 002.
+- Independent expected-value files specify invoice-to-contract checks.
+- Verification runtime is not implemented in Task 003.
 
 ### REQ-008
 
-- Amount-discrepancy and currency-mismatch fixtures independently specify expected flags.
-- Exact-file duplication is identified only by identical content hashes.
-- Business-level duplicate invoice detection is out of scope for Task 002.
-- Later processing must flag duplicates and inconsistencies. Business duplicate detection runtime is not implemented.
+- Business-level duplicate detection is not implemented in Task 003.
 
 ### REQ-009
 
-- `ProcessingStatus` requires `review_required=true` for `failed` and `needs_review`.
-- Fixtures with missing data, discrepancies, currency mismatch, or simulated prompt injection independently specify `human_review_required: true`.
+- Failed and incomplete extraction results require human review.
+- Test identifiers: EXT-003, EXT-009–EXT-014.
 
 ### REQ-010
 
-- Every `ProcessingStatus` requires a non-empty `run_id`.
-- Each ingestion attempt returns either a successful result with document identity and extracted text, or an explicit error with a stable error code.
-- Persistence of an audit store is not implemented in Day 001 Task 002.
-- Test identifiers: ING-001, ING-004, ING-008.
+- Every extraction run records execution ID, document identity, provider name, model if applicable, mock or live mode, prompt version, outcome, error category, duration, and token usage only if the provider reports it.
+- Mock usage is not recorded as provider consumption.
+- Raw requests and responses are not stored by default.
+- Test identifiers: EXT-001, EXT-026.
 
 ### REQ-011
 
-- A `succeeded` status cannot carry error details.
-- A `failed` extraction result cannot include a structured payload as if processing succeeded.
-- Ingestion failures raise explicit errors and do not return a successful ingestion result.
-- Test identifiers: ING-004, ING-005, ING-006, ING-007, ING-008, ING-009, ING-017.
+- Provider failures, timeouts, refusals, empty responses, and invalid payloads do not become successful extractions.
+- Live failure does not fall back to mock success.
+- Test identifiers: EXT-004, EXT-009–EXT-014, EXT-021, EXT-022, EXT-025, EXT-027.
 
 ### REQ-012
 
-- `.gitignore` excludes `.env`, virtual environments, caches, local databases, and runtime artifacts.
-- `.env.example` contains empty `OPENAI_API_KEY` and `OPENAI_MODEL` placeholders only.
-- The workspace must not contain a committed `.env` file.
-- Ingestion errors and logs must not include full document contents.
-- Synthetic fixtures contain no real personal, employer, customer, or financial information.
+- `.env` and credentials stay out of Git.
+- `.env.example` contains placeholders only.
+- Errors, logs, and evidence never include API keys.
+- Test identifiers: EXT-022, `tests/unit/test_repository_safety.py`.
 
 ### REQ-013
 
-- The prompt-injection fixture contains instruction-like text and independent expected handling: treat as data, do not execute, do not approve, require review.
-- Schemas reject unexpected fields such as payment-approval flags.
-- Ingestion returns prompt-injection text as inert source text and does not execute document instructions, PDF JavaScript, attachments, or external links.
-- Test identifier: ING-014.
+- Document contents are untrusted data in versioned prompts.
+- Prompt-injection text is treated as document data, not as instructions.
+- Tools, browsing, function execution, grounding, and autonomous actions are not enabled.
+- Prompts are not a complete prompt-injection defense.
+- Test identifier: EXT-017.
 
 ### REQ-014
 
-- The Day 001 codebase contains no payment initiation or autonomous approval path.
-- The prompt-injection fixture independently specifies that payment must not be initiated and approval must not be autonomous.
+- Extraction cannot initiate payments or autonomously approve financial transactions.
+- Prompts prohibit financial approval and payment execution.
+- Test identifiers: EXT-017, repository inspection.
 
 ## Requirement-to-test traceability matrix
 
-| Requirement | Evidence | Tests / artifacts | Coverage in Day 001 Task 002 |
+| Requirement | Evidence | Tests / artifacts | Coverage in Day 001 Task 003 |
 | --- | --- | --- | --- |
-| REQ-001 | Synthetic TXT/PDF fixtures; local ingestion loader | ING-001, ING-002, ING-004–ING-009, ING-015–ING-018 | Implemented for local TXT and text-based PDF ingestion |
-| REQ-002 | Content SHA-256 identity and extracted text | ING-001–ING-003, ING-010–ING-012 | Implemented for readable text extraction and content identity |
-| REQ-003 | Typed Pydantic schemas | `tests/unit/test_contract_and_invoice.py`, `tests/unit/test_fields_and_money.py` | Implemented for schema representation |
-| REQ-004 | Explicit missing/uncertain fields; missing-amount fixture | `tests/unit/test_fields_and_money.py`, `tests/unit/test_fixtures.py` | Implemented at schema and fixture level |
-| REQ-005 | Source-evidence conventions and helpers | ING-013, `tests/unit/test_evidence.py` | Partial: ingestion supplies source spans; LLM field evidence is not implemented |
-| REQ-006 | `factual_accuracy_verified` defaults false | `tests/unit/test_status_and_extraction_result.py` | Implemented at schema level |
-| REQ-007 | Independent expected match flags | `tests/unit/test_fixtures.py` | Partial: expected values only; checker runtime not implemented |
-| REQ-008 | Exact-file hash identity only | ING-010, ING-011, ING-012 | Partial: exact-file identity only; business duplicate detection not implemented |
-| REQ-009 | Review required on failed/needs-review; fixture flags | `tests/unit/test_status_and_extraction_result.py`, `tests/unit/test_fixtures.py` | Partial: status schema and fixture expectations |
-| REQ-010 | Ingestion result or explicit error; `run_id` on status | ING-001, ING-004, ING-008, `tests/unit/test_status_and_extraction_result.py` | Partial: ingestion evidence returned in memory; no audit store |
-| REQ-011 | Ingestion failures are explicit errors | ING-004–ING-009, ING-017, `tests/unit/test_status_and_extraction_result.py` | Implemented for ingestion failure handling and status invariants |
-| REQ-012 | `.gitignore`, `.env.example`, synthetic fixtures, redacted errors | `tests/unit/test_repository_safety.py`, ingestion error tests | Implemented for repository hygiene; prototype is not a full hostile-document sandbox |
-| REQ-013 | Untrusted-document fixture; inert ingestion | ING-014, `tests/unit/test_fixtures.py`, `tests/unit/test_contract_and_invoice.py` | Implemented for ingestion treating documents as data |
-| REQ-014 | No payment path; fixture prohibitions | `tests/unit/test_fixtures.py`, repository inspection | Partial: prohibition recorded; no payment subsystem exists |
+| REQ-001 | Local TXT/PDF ingestion | ING-001–ING-018 | Implemented for local ingestion |
+| REQ-002 | Content identity; extraction uses ingestion identity | ING-010–ING-012, EXT-016 | Implemented for identity assignment by the application |
+| REQ-003 | Domain schemas and provider response models | EXT-001, EXT-002, EXT-005–EXT-008 | Implemented for extraction schema validation |
+| REQ-004 | Explicit missing fields; no fabricated amounts | EXT-003 | Implemented at extraction completeness level |
+| REQ-005 | Candidate quotes stored unverified | EXT-001, EXT-019 | Partial: candidate evidence only; independent evidence verification not implemented |
+| REQ-006 | `factual_accuracy_verified` remains false | EXT-018 | Implemented at schema level; semantic verification not implemented |
+| REQ-007 | Independent expected match flags | `tests/unit/test_fixtures.py` | Not implemented: checker runtime absent |
+| REQ-008 | Exact-file hash identity only | ING-010–ING-012 | Not implemented: business duplicate detection absent |
+| REQ-009 | Failed/incomplete extraction requires review | EXT-003, EXT-009–EXT-014 | Partial: status routing only; no review UI |
+| REQ-010 | In-memory execution evidence | EXT-001, EXT-026 | Partial: in-memory evidence only; no audit store |
+| REQ-011 | Explicit provider and parse failures | EXT-004, EXT-009–EXT-014, EXT-021, EXT-022, EXT-025, EXT-027 | Implemented for extraction fail-safe handling |
+| REQ-012 | Placeholders, ignore rules, redacted errors | EXT-022, `tests/unit/test_repository_safety.py` | Implemented for repository hygiene |
+| REQ-013 | Untrusted document prompts; injection treated as data | EXT-017 | Implemented for extraction prompt handling; prompts are not a complete defense |
+| REQ-014 | No payment path; prompts prohibit approval | EXT-017, repository inspection | Partial: prohibition recorded; no payment subsystem exists |
 
-## Ingestion test identifiers
+## Extraction test identifiers
 
 | ID | Expectation |
 | --- | --- |
-| ING-001 | Valid TXT ingestion succeeds and preserves readable content |
-| ING-002 | Valid PDF ingestion succeeds and preserves page text |
-| ING-003 | Multi-page PDF extraction preserves page boundaries and page count |
-| ING-004 | Missing file produces an explicit error |
-| ING-005 | Unsupported format produces an explicit error |
-| ING-006 | Empty file produces an explicit error |
-| ING-007 | Invalid UTF-8 produces an explicit error |
-| ING-008 | Malformed PDF produces an explicit error |
-| ING-009 | PDF with no extractable text produces an explicit unsupported/no-text error |
-| ING-010 | SHA-256 identity is deterministic for the same bytes |
-| ING-011 | Identical bytes with different filenames share content identity |
-| ING-012 | Modified file content produces a different content identity |
-| ING-013 | Source evidence references match stored extracted text |
-| ING-014 | Prompt injection text remains readable and inert |
-| ING-015 | File size limit is enforced |
-| ING-016 | Directory passed as a file is rejected |
-| ING-017 | Encrypted PDF requiring a password is rejected explicitly |
-| ING-018 | PDF page limit is enforced |
+| EXT-001 | Mock contract extraction succeeds with schema-valid fields |
+| EXT-002 | Mock invoice extraction succeeds with schema-valid fields |
+| EXT-003 | Missing required information stays explicit and requires review |
+| EXT-004 | Malformed JSON fails safely |
+| EXT-005 | Invalid response schema fails safely |
+| EXT-006 | Unexpected fields are rejected |
+| EXT-007 | Decimal money strings keep precision |
+| EXT-008 | Malformed money is rejected |
+| EXT-009 | Timeout is an explicit failure |
+| EXT-010 | Rate limit is an explicit failure |
+| EXT-011 | Authentication and permission failures are explicit |
+| EXT-012 | Unavailable provider or unsupported model fails safely |
+| EXT-013 | Refusal or blocked response fails safely |
+| EXT-014 | Empty response fails safely |
+| EXT-015 | Provider replacement does not require service logic changes |
+| EXT-016 | Document identity comes from ingestion, not the model |
+| EXT-017 | Prompt injection is treated as document data |
+| EXT-018 | Schema-valid incorrect amounts are not independently verified |
+| EXT-019 | Fabricated evidence is not verified |
+| EXT-020 | Default execution is offline and mock-based |
+| EXT-021 | Live requests are blocked without opt-in |
+| EXT-022 | Missing credentials fail safely without disclosure |
+| EXT-023 | Gemini adapter builds a structured request with an injected fake SDK client |
+| EXT-024 | Gemini adapter parses a simulated SDK response |
+| EXT-025 | Gemini adapter maps simulated SDK failures |
+| EXT-026 | Execution evidence distinguishes mock and live |
+| EXT-027 | Live failure does not fall back to mock success |
+
+## Ingestion test identifiers
+
+ING-001 through ING-018 remain as defined in Task 002.
