@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 002 Task 002.
+Status: Day 002 Task 003.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 002 Task 002 status |
+| Stage | Intended responsibility | Day 002 Task 003 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
 | LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
@@ -31,9 +31,10 @@ flowchart LR
 | Foundation orchestration | Connect ingestion through verification and return a foundation outcome | **IMPLEMENTED, OFFLINE VERIFIED.** |
 | Business Rules | Flag duplicates, inconsistencies, and policy violations | **PARTIALLY IMPLEMENTED, OFFLINE VERIFIED.** `awre.business` implements a verified input gate and demonstration policy `business-policy-v1` (RULE-001 to RULE-005: contract reference, vendor, currency, exact amount, required information) for one contract and one invoice. Taxes, installments, partial payments, and amendments are **NOT IMPLEMENTED.** See ADR-012. |
 | Duplicate Detection and Idempotency | Detect repeated files and repeated business invoices, and make repeated requests safe | **IMPLEMENTED, OFFLINE VERIFIED, IN MEMORY ONLY.** `awre.deduplication` implements policy `dedup-policy-v1`: exact-file duplicates by content SHA-256, business identity from independently verified vendor and invoice ID, conflicting-duplicate detection, idempotency keys, replay, and key conflicts, over an injectable registry with an in-memory implementation. Persistence across restarts, distributed idempotency, fuzzy vendor matching, and corrected-invoice supersession are **NOT IMPLEMENTED.** See ADR-013 and ADR-014. |
-| Workflow Orchestration | Sequence later stages and route review cases | **NOT IMPLEMENTED** beyond the Day 001 foundation pipeline. |
-| Human Review | Require a person to resolve uncertain or failed results | **NOT IMPLEMENTED.** Review-required outcomes are recorded. |
-| Audit Trail | Persist execution evidence | **Partial.** In-memory evidence exists. Persistent storage is **NOT IMPLEMENTED.** |
+| Workflow Orchestration | Sequence the stages for one contract and one invoice, route outcomes, make requests idempotent | **IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED, IN MEMORY ONLY.** `awre.workflows` implements an explicit state machine, routing policy `workflow-policy-v1`, 15 exception categories with a retry disposition, a workflow-level idempotency ledger, and structured results with execution evidence. No automatic retry, no persistence, no distributed idempotency, no n8n, no web framework. See ADR-015 and ADR-016. |
+| Human Review | Require a person to resolve uncertain or failed results | **Review items only.** The workflow creates in-memory review items (a recommendation, never an approval). An approval interface, a persistent queue, and notification are **NOT IMPLEMENTED.** |
+| Audit Trail | Persist execution evidence | **Partial.** In-memory ordered execution events exist per workflow result. Persistent storage is **NOT IMPLEMENTED.** |
+| Day 003 and later (persistence, API, n8n, dashboard, payment) | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
 
@@ -102,6 +103,48 @@ Check, register and key storage happen in one registry transaction. A registry f
 - `IDEMPOTENCY_CONFLICT`
 - `DEDUPLICATION_FAILED`
 
+## Workflow orchestration and exception routing
+
+`WorkflowService(pipeline, business, deduplication, ledger).run(contract_path, invoice_path, idempotency_key)` runs the three existing components in order and routes their outcomes with a pure function. It duplicates no component logic and imports no provider SDK, web framework, database client or n8n.
+
+```mermaid
+flowchart TD
+    IN[Contract, invoice, idempotency key] --> ID[Identify both documents locally]
+    ID -->|ingestion failure| PF[PROCESSING_FAILED]
+    ID --> FP[Workflow request fingerprint]
+    FP --> LG{Key in ledger?}
+    LG -->|same fingerprint| RP[IDEMPOTENT_REPLAY: no provider call]
+    LG -->|different fingerprint| IC[IDEMPOTENCY_CONFLICT: no provider call]
+    LG -->|no| EX[Extraction and source verification per document]
+    EX -->|provider failure, all retryable| RF[RETRYABLE_FAILURE]
+    EX -->|other provider failure| PF
+    EX --> BV[Business validation]
+    BV -->|verification required| SV[SOURCE_VERIFICATION_REQUIRED: no registration]
+    BV -->|structural failure| PF
+    BV -->|passed or exception| DD[Duplicate classification and registration]
+    DD -->|registry failure| RF
+    DD -->|exact or business duplicate| DB[DUPLICATE_BLOCKED: no review item]
+    DD -->|conflicting duplicate| DC[DUPLICATE_CONFLICT: review item]
+    DD -->|new, business exception| BE[BUSINESS_EXCEPTION: review item]
+    DD -->|new, rules passed| RD[READY_FOR_HUMAN_REVIEW: review item]
+```
+
+The state machine (`RECEIVED`, `INGESTION_COMPLETED`, `EXTRACTION_COMPLETED`, `SOURCE_VERIFICATION_COMPLETED`, `BUSINESS_VALIDATION_COMPLETED`, `DEDUPLICATION_COMPLETED`, `ROUTED`) allows each state to move to the next, or directly to `ROUTED`. Anything else raises `InvalidTransitionError`. The exact table, the 14-row routing precedence and the retry dispositions are in ADR-015. Idempotency, the ledger and the recovery path are in ADR-016.
+
+### Workflow outcomes
+
+- `READY_FOR_HUMAN_REVIEW`
+- `SOURCE_VERIFICATION_REQUIRED`
+- `BUSINESS_EXCEPTION`
+- `DUPLICATE_BLOCKED`
+- `DUPLICATE_CONFLICT`
+- `IDEMPOTENCY_CONFLICT`
+- `IDEMPOTENT_REPLAY`
+- `RETRYABLE_FAILURE`
+- `PROCESSING_FAILED`
+
+`READY_FOR_HUMAN_REVIEW` is a recommendation to a person, not an approval. The workflow retries nothing by itself: `retry_eligible` states whether a caller may retry safely. The result carries execution evidence (ordered events with stage, states, outcome, reason codes and elapsed time) and never carries document text or confidence scores.
+
 ## Trust boundaries
 
 - Documents and model output are untrusted data.
@@ -110,5 +153,6 @@ Check, register and key storage happen in one registry transaction. A registry f
 - Provider failure must not become success.
 - Business rules run only on evidence-verified fields. An extraction error is never reported as a vendor discrepancy.
 - Only independently verified vendor and invoice ID form a business identity; an AI claim alone never registers one.
+- The workflow fails closed: an unrecognized or missing component outcome is `PROCESSING_FAILED`, never `READY_FOR_HUMAN_REVIEW`.
 - Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002.
 - Secrets stay out of version control.

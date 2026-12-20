@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 001 Task 005.
+Status: Day 002 Task 003.
 
-These requirements govern later implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists. Task 005 adds foundation-pipeline acceptance criteria and end-to-end test identifiers. It does not claim business validation, human approval, or live Gemini verification.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). It does not claim human approval, persistence, an API, n8n, payment handling, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -27,6 +27,10 @@ These requirements govern later implementation. A requirement listed here is not
 - **REQ-019.** duplicate detection shall use only independently verified values. It shall distinguish exact file duplicates (identical ingested content hash) from business-level duplicates (same documented business identity), and shall flag records that share a business identity but carry conflicting verified data. Missing or unverifiable identity information shall require review.
 - **REQ-020.** invoice submissions shall be idempotent under an explicit idempotency key and a documented canonical request fingerprint. Replays shall return the original result without a second registry mutation, key reuse with a different request shall be an explicit conflict, and existing records shall never be silently overwritten.
 - **REQ-021.** deduplication shall record traceable audit evidence, handle registry failures explicitly without producing a false success, remain independent of LLM providers and storage technology, and never approve or pay.
+- **REQ-022.** a deterministic workflow shall connect the existing foundation pipeline, business validation, and deduplication for one contract and one invoice through explicit states and a documented transition table, reject invalid transitions, never mark a stage that did not execute as completed, and never approve or pay.
+- **REQ-023.** a centralized, versioned routing policy shall map every combination of component outcomes to exactly one terminal routing outcome by a documented precedence, shall fail closed on any unexpected, missing, or unsupported component outcome, and shall classify every exception into a structured category with an explicit retry disposition.
+- **REQ-024.** the workflow shall be idempotent under a workflow idempotency key and a canonical workflow request fingerprint that covers both documents' content identities and the business, deduplication, and workflow policy versions; a replay shall create no second invoice record and no second review item, and key reuse with any different request component shall be an explicit conflict.
+- **REQ-025.** every workflow execution shall produce ordered, in-memory execution evidence of actual events only, linked to the existing extraction, verification, business, and deduplication evidence, and shall create a review item (a recommendation, never an approval) for the routing outcomes that need a person.
 
 ## Layer separation
 
@@ -247,6 +251,65 @@ Policy `dedup-policy-v1`. Documented demonstration policy for invoices, not a un
 - No logging of raw document text or secrets: the package emits no log output, and reports contain verified identity values and evidence offsets, not document bodies.
 - Test identifiers: DUP-011, DUP-012, DUP-017, DUP-019, DUP-020, DUP-025, DUP-026, DUP-027.
 
+### REQ-022
+
+- **Entry point.** `WorkflowService.run(contract_path, invoice_path, idempotency_key)` returns a `WorkflowResult`. It consumes the existing `FoundationPipeline`, `BusinessValidationService`, and `DeduplicationService` through narrow protocols and re-implements none of their logic.
+- **States (ordered).** `RECEIVED`, `INGESTION_COMPLETED`, `EXTRACTION_COMPLETED`, `SOURCE_VERIFICATION_COMPLETED`, `BUSINESS_VALIDATION_COMPLETED`, `DEDUPLICATION_COMPLETED`, `ROUTED`. A state means that stage executed to completion (a stage that completed with an exception still advances). A stage that failed or was blocked does not advance.
+- **Transition table.** Each state may move to the next state in the order above, or directly to `ROUTED`. `ROUTED` is terminal. Every other transition raises `InvalidTransitionError`.
+- **Stage statuses.** `COMPLETED`, `COMPLETED_WITH_EXCEPTION`, `FAILED`, `BLOCKED`, `SKIPPED`, `REPLAYED`. `SKIPPED` means the stage was not invoked because an earlier outcome made it inapplicable. `BLOCKED` means the stage was invoked and could not evaluate its input. A `SKIPPED` or `BLOCKED` stage is never reported as `COMPLETED`. Contract and invoice have separate stage results.
+- **No second implementation.** The workflow does not parse documents, call a provider directly, verify fields, evaluate business rules, or classify duplicates itself.
+- **Independence.** The `awre.workflows` package imports no provider SDK, provider adapter, web framework, database, or n8n module, and does not import `awre.extraction` or `awre.pipeline.service`.
+- Test identifiers: WF-001, WF-028, WF-029, WF-034, WF-035.
+
+### REQ-023
+
+Policy `workflow-policy-v1`. The first matching rule wins.
+
+| Order | Condition | Routing outcome |
+| --- | --- | --- |
+| 0 | Invalid idempotency key | raises `InvalidIdempotencyKeyError` before any side effect |
+| 1 | Unexpected exception from a component | `PROCESSING_FAILED` (type name only is recorded) |
+| 2 | Either document fails ingestion | `PROCESSING_FAILED` (`INVALID_OR_UNSUPPORTED_DOCUMENT`) |
+| 3 | Stored workflow result for the key | same fingerprint: `IDEMPOTENT_REPLAY`; different: `IDEMPOTENCY_CONFLICT` |
+| 4 | Either document fails extraction at the provider | `RETRYABLE_FAILURE` if every failure is retryable, else `PROCESSING_FAILED` |
+| 5 | Business gate reports structural failure | `PROCESSING_FAILED` (`INVALID_OR_UNSUPPORTED_DOCUMENT`) |
+| 6 | Business gate reports source verification required | `SOURCE_VERIFICATION_REQUIRED`; duplicate detection is not run |
+| 7 | Business outcome unknown, or deduplication missing or unknown | `PROCESSING_FAILED` (fail closed) |
+| 8 | Deduplication registry failure | `RETRYABLE_FAILURE` |
+| 9 | Deduplication requires verification | `SOURCE_VERIFICATION_REQUIRED` |
+| 10 | Deduplication key conflict | `IDEMPOTENCY_CONFLICT` |
+| 11 | Conflicting duplicate | `DUPLICATE_CONFLICT` (business findings preserved) |
+| 12 | Exact-file or business duplicate | `DUPLICATE_BLOCKED` (no second record, no second review item) |
+| 13 | New invoice, business exception | `BUSINESS_EXCEPTION` (the verified invoice is registered as seen; registration is not acceptance) |
+| 14 | New invoice, business rules passed | `READY_FOR_HUMAN_REVIEW` |
+
+- Duplicate detection runs only when the business gate reports `BUSINESS_RULES_PASSED` or `BUSINESS_EXCEPTION`, that is, only when both documents satisfy the source-verification and structural gates.
+- **Exception categories:** invalid or unsupported document, provider authentication failure, provider configuration failure, provider timeout, provider rate limit, provider service unavailable, invalid provider response, unsupported or contradicted extraction, missing information, ambiguous evidence, business rule violation, duplicate invoice, conflicting duplicate, idempotency conflict, registry or internal processing failure.
+- **Retry disposition (documented, not automatic).** Retryable: provider timeout, rate limit, service unavailable, and registry or ledger failures. Not retryable: authentication, configuration, invalid or unsupported document, invalid provider response, every document-level review category, and unexpected internal failures. `retry_eligible` is true only for `RETRYABLE_FAILURE`. No automatic retry is performed.
+- Error messages and results carry categories and type names only, never provider messages, secrets, or raw responses.
+- Registering a verified invoice that has a genuine business discrepancy is a demonstration policy. Business correctness and duplicate classification are separate, independently preserved evidence.
+- Test identifiers: WF-001 to WF-020, WF-026, WF-030, WF-033.
+
+### REQ-024
+
+- **Workflow key** is validated with the same rules as the invoice-level key.
+- **Workflow request fingerprint.** SHA-256 of canonical JSON (sorted keys, compact separators, ASCII) of `{"schema": "awre-workflow-request-v1", "contract_sha256", "invoice_sha256", "business_policy_version", "dedup_policy_version", "workflow_policy_version"}`. It uses ingested content hashes only, never AI output, filenames, or paths. The roles are separate keys, so swapping contract and invoice changes the fingerprint.
+- **Same key, same fingerprint.** The stored terminal result is returned as `IDEMPOTENT_REPLAY` with a new execution ID, the original execution ID, and the original routing outcome. No provider call, no registry change, no new review item.
+- **Same key, different invoice, contract, or any policy version.** `IDEMPOTENCY_CONFLICT`, detected before any provider call. The stored original is unchanged.
+- **Terminal results stored under the key:** `READY_FOR_HUMAN_REVIEW`, `SOURCE_VERIFICATION_REQUIRED`, `BUSINESS_EXCEPTION`, `DUPLICATE_BLOCKED`, `DUPLICATE_CONFLICT`. **Not stored (the key stays usable):** `RETRYABLE_FAILURE`, `PROCESSING_FAILED`, `IDEMPOTENCY_CONFLICT`, `IDEMPOTENT_REPLAY`.
+- **Separate from invoice-level idempotency.** The workflow derives a deterministic invoice-level key (`wf-` plus the SHA-256 of the workflow key) for `DeduplicationService`. Invoice-level duplicate detection (different keys, same invoice) is unchanged and independent.
+- **Recovery.** If processing fails after the invoice was registered but before the workflow result was stored, a retry with the same key re-runs the pipelines (provider calls may occur again), reaches the same deduplication result by replay, creates no second invoice record, and creates the review item exactly once.
+- **Atomicity.** The ledger stores the terminal result and its review item in one lock-protected operation, first writer wins. The ledger and the invoice registry are separate stores; there is no atomic transaction across them. Not distributed, not persistent, not exactly-once across processes or restarts.
+- Test identifiers: WF-021 to WF-025, WF-027, WF-036, WF-038, WF-039.
+
+### REQ-025
+
+- **Events** carry sequence number, workflow execution ID, stage, subject (contract, invoice, or none), previous and next state, outcome, reason codes, related execution reference, and elapsed milliseconds. Only executed stages emit events. Sequence numbers are consecutive from 1, and the last event is the routing event with next state `ROUTED`.
+- **Result** carries workflow execution ID, policy versions, request fingerprint, idempotency outcome, both document identities, pipeline, extraction, verification, business, and deduplication references, stage results, events, final state, routing outcome, reason codes, exception, retry eligibility, duration, review item reference, and the preserved business and deduplication reports. Model validation rejects inconsistent combinations, such as `READY_FOR_HUMAN_REVIEW` without a passed business report and a `NEW_INVOICE` classification.
+- **Review items** are created only for `READY_FOR_HUMAN_REVIEW`, `SOURCE_VERIFICATION_REQUIRED`, `BUSINESS_EXCEPTION`, and `DUPLICATE_CONFLICT`. Each carries the reason, document references, verification evidence, business findings, and duplicate conflict findings. A review item is a recommendation: `financial_approval` and `payment_action` are `False`.
+- No full documents, secrets, or invented confidence scores are recorded. Evidence stays in memory.
+- Test identifiers: WF-020, WF-025, WF-031, WF-032, WF-035, WF-040.
+
 ## Verification status semantics
 
 Field statuses:
@@ -312,7 +375,7 @@ Pipeline outcomes:
 
 ## Requirement-to-test traceability matrix
 
-| Requirement | Evidence | Tests / artifacts | Coverage (through Day 002 Task 001) |
+| Requirement | Evidence | Tests / artifacts | Coverage (through Day 002 Task 003) |
 | --- | --- | --- | --- |
 | REQ-001 | Local TXT/PDF ingestion and foundation pipeline | ING-001–ING-018, E2E-001–E2E-004 | Implemented for local ingestion and offline foundation flow |
 | REQ-002 | Content identity preserved through the pipeline | ING-010–ING-012, EXT-016, VER-009, VER-010, E2E-012 | Implemented for identity assignment and pipeline identity checks |
@@ -322,12 +385,12 @@ Pipeline outcomes:
 | REQ-006 | Schema validity is not verification | EXT-018, VER-003, VER-024, E2E-007 | Implemented for schema-valid incorrect claims |
 | REQ-007 | Independent source-label checks for documented layouts | VER-001, VER-002, VER-005–VER-007, E2E-008, E2E-010 | Partial: in-document field verification only; cross-document business checks remain unimplemented |
 | REQ-008 | Exact-file identity, business-level duplicates, conflicts, idempotency | ING-010–ING-012, DUP-001–DUP-029 | Implemented for the in-memory scope only: no persistence, no distributed idempotency, invoice-level identity only |
-| REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028, BUS-007–BUS-010 | Partial: pipeline and business status routing only (`human_review_required`); no review UI |
-| REQ-010 | In-memory pipeline, verification, and business validation metadata | EXT-001, EXT-026, VER-027, E2E-013, BUS-013, BUS-022 | Partial: in-memory evidence only; no audit store |
-| REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006, BUS-008 | Implemented for extraction, verification, pipeline, and business-gate fail-safe handling |
+| REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028, BUS-007–BUS-010, WF-005–WF-010, WF-020, WF-031 | Partial: pipeline, business, and workflow routing create in-memory review items; no review UI, no persistent queue |
+| REQ-010 | In-memory pipeline, verification, and business validation metadata | EXT-001, EXT-026, VER-027, E2E-013, BUS-013, BUS-022, WF-031, WF-032 | Partial: in-memory evidence and ordered workflow events only; no audit store |
+| REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006, BUS-008, WF-011, WF-012, WF-030 | Implemented for extraction, verification, pipeline, business-gate, and workflow fail-closed handling |
 | REQ-012 | Placeholders, ignore rules, redacted errors | EXT-022, `tests/unit/test_repository_safety.py` | Implemented for repository hygiene |
 | REQ-013 | Untrusted instructions remain inert | EXT-017, VER-021, E2E-011 | Implemented for documented fixtures; not a complete prompt-injection defense |
-| REQ-014 | No payment path; verification and business validation are not approval | VER-026, E2E-014, BUS-015 | Partial: prohibition recorded and enforced in report types (`Literal[False]`); no payment subsystem exists |
+| REQ-014 | No payment path; verification and business validation are not approval | VER-026, E2E-014, BUS-015, WF-035 | Partial: prohibition recorded and enforced in report, result, and review item types (`Literal[False]`); no payment subsystem exists |
 | REQ-015 | Shared `.env` loading, precedence, malformed-input errors, secret redaction, offline test isolation, LF fixtures | CFG-001–CFG-017, `tests/unit/test_repository_safety.py` | Implemented for local configuration; live execution not exercised by tests |
 | REQ-016 | Verified input gate: evidence-based, not flag-based; structural vs source-verification routing | BUS-007–BUS-010, BUS-016, BUS-017, BUS-022 | Implemented for the documented synthetic scope |
 | REQ-017 | `business-policy-v1` rules RULE-001 to RULE-005 | BUS-001–BUS-006, BUS-011, BUS-012, BUS-018–BUS-020 | Implemented as a demonstration policy only; no duplicate, tax, installment, partial-payment, or amendment logic |
@@ -335,6 +398,10 @@ Pipeline outcomes:
 | REQ-019 | Verified-only identity; exact vs business duplicate; conflicts; precedence | DUP-001–DUP-012, DUP-021–DUP-023, DUP-026–DUP-028 | Implemented for `dedup-policy-v1`, in memory; no fuzzy vendor matching, no production-grade vendor identity |
 | REQ-020 | Idempotency key, canonical fingerprint, replay, key conflict, atomicity | DUP-013–DUP-016, DUP-018, DUP-024, DUP-025 | Implemented in process memory only; not distributed, not persistent, not exactly-once across restarts |
 | REQ-021 | Audit evidence, registry failure handling, no overwrite, provider independence, no approval | DUP-011, DUP-012, DUP-017, DUP-019, DUP-020, DUP-025–DUP-027 | Implemented in memory; no audit store |
+| REQ-022 | Deterministic state machine over existing components; stage statuses; provider independence | WF-001, WF-028, WF-029, WF-034, WF-035 | Implemented in process memory; no persistence, no web framework, no n8n |
+| REQ-023 | `workflow-policy-v1` routing precedence, fail-closed handling, exception categories, retry disposition | WF-001–WF-020, WF-026, WF-030, WF-033 | Implemented as a demonstration policy; no automatic retry |
+| REQ-024 | Workflow request fingerprint, replay, key conflicts, recovery after registration | WF-021–WF-025, WF-027, WF-036, WF-038, WF-039 | Implemented in process memory only; ledger and registry are separate stores; not distributed, not exactly-once |
+| REQ-025 | Ordered execution evidence, result invariants, review items without approval | WF-020, WF-025, WF-031, WF-032, WF-035, WF-040 | Implemented in memory; no persistent review queue, no human approval interface |
 
 ## Configuration test identifiers
 
@@ -423,6 +490,53 @@ Business tests run real ingestion, extraction orchestration, semantic verificati
 | DUP-027 | Registry contract: uniqueness and rollback |
 | DUP-028 | Failed ingestion (no fingerprint exists) and non-invoice documents are `VERIFICATION_REQUIRED` and are not recorded |
 | DUP-029 | The offline demo is reproducible, labels its output simulated, and shows the registry size after each operation |
+
+## Workflow test identifiers
+
+Expected routing outcomes are written in the test source and in `tests/fixtures/expected/business-scenarios.json`, independently of the workflow code. Every test runs the real ingestion, extraction orchestration, semantic verification, business validation, deduplication, and workflow routing. Only the provider boundary and explicitly injected fault boundaries are replaced.
+
+| ID | Check |
+| --- | --- |
+| WF-001 | A fully valid contract and invoice are `READY_FOR_HUMAN_REVIEW`; the invoice is registered; one review item exists |
+| WF-002 | Genuine overbilling is `BUSINESS_EXCEPTION`; the business report is preserved |
+| WF-003 | Genuine underbilling is `BUSINESS_EXCEPTION` |
+| WF-004 | A currency mismatch is `BUSINESS_EXCEPTION` and the amount rule is blocked |
+| WF-005 | A vendor mismatch is `BUSINESS_EXCEPTION` |
+| WF-006 | A contract reference mismatch is `BUSINESS_EXCEPTION` |
+| WF-007 | A schema-valid incorrect AI extraction is `SOURCE_VERIFICATION_REQUIRED`; business rules and deduplication do not run; nothing is registered |
+| WF-008 | Fabricated evidence is `SOURCE_VERIFICATION_REQUIRED`; nothing is registered |
+| WF-009 | Missing required information is `SOURCE_VERIFICATION_REQUIRED` with `MISSING_INFORMATION` |
+| WF-010 | Ambiguous source evidence is `SOURCE_VERIFICATION_REQUIRED` with `AMBIGUOUS_EVIDENCE` |
+| WF-011 | An invalid contract is `PROCESSING_FAILED`; no provider call, nothing registered |
+| WF-012 | An invalid invoice is `PROCESSING_FAILED`; nothing registered |
+| WF-013 | A provider timeout is `RETRYABLE_FAILURE` |
+| WF-014 | A provider rate limit is `RETRYABLE_FAILURE` |
+| WF-015 | A provider authentication failure is `PROCESSING_FAILED`, not retryable, intervention required |
+| WF-016 | A malformed provider response is `PROCESSING_FAILED` with `INVALID_PROVIDER_RESPONSE` |
+| WF-017 | An exact-file duplicate is `DUPLICATE_BLOCKED`; no second record and no second review item |
+| WF-018 | A business-level duplicate is `DUPLICATE_BLOCKED` |
+| WF-019 | A conflicting duplicate is `DUPLICATE_CONFLICT`; the original record is unchanged |
+| WF-020 | A business exception and a duplicate conflict are both preserved in the result and the review item |
+| WF-021 | The same key and the same request is an idempotent replay referencing the original execution |
+| WF-022 | The same key with a different invoice is `IDEMPOTENCY_CONFLICT` |
+| WF-023 | The same key with a different contract is `IDEMPOTENCY_CONFLICT` |
+| WF-024 | The same key under a different business, deduplication, or workflow policy version is `IDEMPOTENCY_CONFLICT` |
+| WF-025 | A replay creates no invoice record and no review item |
+| WF-026 | A registry failure is `RETRYABLE_FAILURE` and never a success outcome; nothing is stored |
+| WF-027 | A failure after registration is retryable and recovers without a second record and with exactly one review item |
+| WF-028 | Invalid state transitions are rejected explicitly |
+| WF-029 | Blocked and skipped stages are never marked completed |
+| WF-030 | An unknown component outcome fails closed to `PROCESSING_FAILED` |
+| WF-031 | Evidence references the correct document identities and component references |
+| WF-032 | State transition evidence is ordered, consecutive, and consistent |
+| WF-033 | Retry eligibility and intervention are explicit for every exception category |
+| WF-034 | Execution is provider-independent; the package imports no provider, framework, database, or n8n modules |
+| WF-035 | No result, event, or review item carries financial approval or a payment action |
+| WF-036 | Concurrent submissions with the same key create exactly one record, one ledger entry, and one review item |
+| WF-037 | A document that changes between the identity check and processing fails closed |
+| WF-038 | Non-terminal results are not stored and do not consume the key |
+| WF-039 | A replay and a key conflict make no provider call (observed with a counting provider) |
+| WF-040 | The offline workflow demo is reproducible, labels its output simulated, and reports registry size and review item count per step |
 
 ## Verification test identifiers
 

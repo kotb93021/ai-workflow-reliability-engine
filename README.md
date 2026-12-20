@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002). Workflow orchestration and persistent audit storage are **NOT IMPLEMENTED**, and the duplicate registry does not survive a process restart. Passing business rules is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Persistent storage, an API, n8n, a dashboard, an approval interface and persistent audit storage are **NOT IMPLEMENTED**, and the registry and the workflow ledger do not survive a process restart. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -24,8 +24,10 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Live Gemini smoke test | EXECUTED ONCE, PASSED (`gemini-3.8-flash`, one synthetic invoice; see `docs/verification/day-001-windows-setup.md`) |
 | Business validation (`business-policy-v1`, RULE-001 to RULE-005, verified input gate) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory; no duplicates, taxes, installments, partial payments, or amendments) |
 | Duplicate detection and idempotency (`dedup-policy-v1`: exact file hash, verified vendor + invoice ID identity, conflicts, idempotency keys, replay) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in-memory registry only; not persistent, not distributed, no fuzzy vendor matching) |
+| Workflow orchestration and exception routing (`workflow-policy-v1`: state machine, 14-row routing precedence, 15 exception categories with retry disposition, workflow-level idempotency ledger, in-memory review items, execution evidence) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory only; no automatic retry; not distributed; not exactly-once; provider calls may recur on retry) |
 | Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`) |
-| n8n, dashboard, persistent storage | NOT IMPLEMENTED |
+| Approval interface, persistent review queue, notifications | NOT IMPLEMENTED |
+| n8n, API, dashboard, persistent storage | NOT IMPLEMENTED (Day 003 and later) |
 
 ## Requirements
 
@@ -124,6 +126,14 @@ The first command contrasts an AI extraction error (`SOURCE_VERIFICATION_REQUIRE
 
 Runs eight steps (new invoice, identical file, renamed file, PDF re-export, conflicting amount, safe replay, key conflict, different invoice) and prints the in-memory registry size after each step. Extraction is simulated and registration means "seen", not approved. The registry is discarded when the process exits.
 
+### Workflow orchestration and exception routing demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offline_workflow_demo.py
+```
+
+Runs ten requests end to end (valid new invoice, incorrect AI extraction, genuine business discrepancy, exact duplicate, business duplicate, conflicting duplicate, provider timeout, idempotent replay, idempotency conflict, changed contract under an existing key). For each step it prints the stage results, routing outcome, reason codes, retry eligibility, provider calls, registry size, review item count and replay references. Extraction is simulated and is not Gemini output; no API key is used. The registry and the ledger are discarded when the process exits.
+
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -152,12 +162,16 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Windows setup verification: `docs/verification/day-001-windows-setup.md`
 - Business validation verification: `docs/verification/day-002-task-001.md`
 - Duplicate detection verification: `docs/verification/day-002-task-002.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`
+- Workflow orchestration verification: `docs/verification/day-002-task-003.md`
+- Day 002 quality gate: `docs/verification/day-002-quality-gate.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`
 - Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
 - Business identity and deduplication: `docs/decisions/ADR-013-business-identity-and-deduplication.md`
 - Idempotency and replay: `docs/decisions/ADR-014-idempotency-and-replay-policy.md`
+- Workflow state and routing policy: `docs/decisions/ADR-015-workflow-state-and-routing-policy.md`
+- Workflow idempotency and recovery: `docs/decisions/ADR-016-workflow-idempotency-and-recovery.md`
 
 ## Safety
 

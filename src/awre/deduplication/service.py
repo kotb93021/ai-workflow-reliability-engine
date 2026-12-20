@@ -58,6 +58,12 @@ class DeduplicationService:
         self._registry = registry
         self._policy = DEFAULT_DEDUP_POLICY if policy is None else policy
 
+    @property
+    def policy_version(self) -> str:
+        """Version of the deduplication policy this service applies (read-only)."""
+
+        return self._policy.version
+
     # ------------------------------------------------------------------ public
 
     def process(self, invoice_result: PipelineResult, idempotency_key: str) -> DeduplicationReport:

@@ -39,6 +39,12 @@ class BusinessValidationService:
     def __init__(self, policy: BusinessPolicy | None = None) -> None:
         self._policy = DEFAULT_POLICY if policy is None else policy
 
+    @property
+    def policy_version(self) -> str:
+        """Version of the business policy this service applies (read-only)."""
+
+        return self._policy.version
+
     def _view_integrity_findings(self, gate: GateResult) -> list[InputFinding]:
         findings: list[InputFinding] = []
         for role, assessment, required in (

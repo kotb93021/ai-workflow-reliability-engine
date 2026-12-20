@@ -99,3 +99,63 @@ class ScriptedMockProvider:
             usage=None,
             mock_generated=True,
         )
+
+
+class ScriptedByKindProvider:
+    """Offline provider that answers each request with the response scripted for its kind.
+
+    A two-document workflow needs one provider that can answer both a contract
+    request and an invoice request. Each request is routed by ``request.kind``.
+    A kind with no scripted provider raises ``KeyError`` so a missing script can
+    never be mistaken for an empty extraction.
+    """
+
+    name = "mock-scripted"
+    mode = "mock"
+    model = None
+
+    def __init__(self, providers: Mapping[DocumentKind, ScriptedMockProvider]) -> None:
+        self._providers = dict(providers)
+
+    def generate(self, request: ProviderRequest) -> ProviderResponse:
+        return self._providers[request.kind].generate(request)
+
+
+class FailingScriptedProvider:
+    """Offline provider that always raises the given extraction error.
+
+    Used to simulate provider timeouts, rate limits, and authentication failures
+    without a network. The error is raised as supplied, so tests and demos choose
+    the failure category explicitly.
+    """
+
+    name = "mock-failing"
+    mode = "mock"
+    model = None
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def generate(self, request: ProviderRequest) -> ProviderResponse:
+        raise self._error
+
+
+class RawResponseProvider:
+    """Offline provider that returns a fixed raw text, for malformed-response simulations."""
+
+    name = "mock-raw"
+    mode = "mock"
+    model = None
+
+    def __init__(self, raw_text: str | None) -> None:
+        self._raw_text = raw_text
+
+    def generate(self, request: ProviderRequest) -> ProviderResponse:
+        return ProviderResponse(
+            raw_text=self._raw_text,
+            provider_name=self.name,
+            model=self.model,
+            mode=self.mode,
+            usage=None,
+            mock_generated=True,
+        )
