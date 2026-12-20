@@ -16,7 +16,7 @@ Keep three distinct checks:
 2. **Independent evidence verification** — compare extracted amounts, currencies, vendor identities, and contract references with source evidence.
 3. **Business validation** — flag duplicates, inconsistencies, and policy violations, then route review cases.
 
-Day 001 implements schema types and independent fixture expectations only. Evidence verification and business-rule runtimes remain planned.
+Day 001 Task 004 implements independent evidence verification for documented synthetic layouts. Business-rule runtime remains planned.
 
 `ExtractionResult.factual_accuracy_verified` defaults to false so schema acceptance cannot be mistaken for factual proof.
 

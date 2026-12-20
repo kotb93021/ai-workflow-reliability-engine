@@ -1,0 +1,23 @@
+{
+  "fixture_id": "ver-f-multipage-repeated-001",
+  "source_path": "samples/invoices/ver-f-multipage-repeated-001.pdf",
+  "document_id": "SYN-VER-F-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "page_count": 2,
+  "fields": {
+    "invoice_id": "INV-F-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-06",
+    "currency": "USD",
+    "subtotal": "500.00",
+    "total_amount": "750.00",
+    "contract_reference": "CTR-1001"
+  },
+  "repeated_amount": "500.00",
+  "total_quote": "Total Amount: 750.00",
+  "total_page": 2,
+  "required_fields_present": true,
+  "human_review_required": true,
+  "notes": "Independently specified multi-page values. Repeated 500.00 is not the total."
+}

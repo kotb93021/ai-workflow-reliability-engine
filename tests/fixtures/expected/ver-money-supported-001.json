@@ -1,0 +1,18 @@
+{
+  "fixture_id": "ver-money-supported-001",
+  "source_path": "samples/invoices/ver-money-supported-001.txt",
+  "document_id": "SYN-VER-MONEY-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-M-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-08",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "source_total_text": "1,250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "required_fields_present": true,
+  "human_review_required": false
+}

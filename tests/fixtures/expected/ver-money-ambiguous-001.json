@@ -1,0 +1,18 @@
+{
+  "fixture_id": "ver-money-ambiguous-001",
+  "source_path": "samples/invoices/ver-money-ambiguous-001.txt",
+  "document_id": "SYN-VER-AMBIG-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-AMB-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-09",
+    "currency": "USD",
+    "total_amount": null,
+    "source_total_text": "1.250,00",
+    "contract_reference": "CTR-1001"
+  },
+  "human_review_required": true,
+  "notes": "Ambiguous monetary formatting must not be certified."
+}

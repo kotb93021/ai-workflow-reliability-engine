@@ -1,0 +1,24 @@
+{
+  "fixture_id": "ver-b-subtotal-fees-total-001",
+  "source_path": "samples/invoices/ver-b-subtotal-fees-total-001.txt",
+  "document_id": "SYN-VER-B-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-B-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-02",
+    "currency": "USD",
+    "subtotal": "1800.00",
+    "fees": "300.00",
+    "tax": "0.00",
+    "discount": "0.00",
+    "total_amount": "2100.00",
+    "contract_reference": "CTR-1001"
+  },
+  "subtotal_quote": "Subtotal: 1800.00",
+  "total_quote": "Total Amount: 2100.00",
+  "required_fields_present": true,
+  "human_review_required": false,
+  "notes": "Independently specified values. Subtotal must not verify the total."
+}

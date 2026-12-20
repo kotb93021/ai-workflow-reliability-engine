@@ -1,0 +1,19 @@
+{
+  "fixture_id": "ver-d-multiple-currencies-001",
+  "source_path": "samples/invoices/ver-d-multiple-currencies-001.txt",
+  "document_id": "SYN-VER-D-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-D-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-04",
+    "currency": null,
+    "total_amount": "2100.00",
+    "contract_reference": "CTR-1001"
+  },
+  "conflicting_currencies": ["USD", "EUR"],
+  "required_fields_present": false,
+  "human_review_required": true,
+  "notes": "Conflicting currency labels are independently specified."
+}

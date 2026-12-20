@@ -1,0 +1,17 @@
+{
+  "fixture_id": "ver-numeric-substring-001",
+  "source_path": "samples/invoices/ver-numeric-substring-001.txt",
+  "document_id": "SYN-VER-SUBSTR-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-S-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-10",
+    "currency": "USD",
+    "total_amount": "5000.00",
+    "claimed_incorrect_amount": "500.00",
+    "contract_reference": "CTR-1001"
+  },
+  "human_review_required": true
+}

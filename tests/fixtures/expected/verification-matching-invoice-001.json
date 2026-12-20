@@ -1,0 +1,16 @@
+{
+  "source_path": "samples/invoices/matching-invoice-001.txt",
+  "kind": "invoice",
+  "fields": {
+    "invoice_id": "INV-2001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-01",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "total_quote": "Total Amount: 1250.00",
+  "incorrect_extracted_amount": "9999.00",
+  "fabricated_quote": "FABRICATED QUOTE NOT IN SOURCE",
+  "wrong_currency": "EUR"
+}

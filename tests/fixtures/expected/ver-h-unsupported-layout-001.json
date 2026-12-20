@@ -1,0 +1,17 @@
+{
+  "fixture_id": "ver-h-unsupported-layout-001",
+  "source_path": "samples/invoices/ver-h-unsupported-layout-001.txt",
+  "document_id": null,
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": null,
+    "vendor_name": null,
+    "currency": null,
+    "total_amount": null,
+    "contract_reference": null
+  },
+  "unsupported_layout": true,
+  "human_review_required": true,
+  "notes": "Unsupported free-form layout. No labeled total is independently expected."
+}

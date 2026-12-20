@@ -1,0 +1,19 @@
+{
+  "fixture_id": "ver-c-conflicting-totals-001",
+  "source_path": "samples/invoices/ver-c-conflicting-totals-001.txt",
+  "document_id": "SYN-VER-C-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-C-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-03",
+    "currency": "USD",
+    "total_amount": null,
+    "contract_reference": "CTR-1001"
+  },
+  "conflicting_totals": ["2100.00", "2500.00"],
+  "required_fields_present": false,
+  "human_review_required": true,
+  "notes": "Conflicting total labels are independently specified. No single total is expected."
+}

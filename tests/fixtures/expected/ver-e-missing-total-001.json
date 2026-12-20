@@ -1,0 +1,19 @@
+{
+  "fixture_id": "ver-e-missing-total-001",
+  "source_path": "samples/invoices/ver-e-missing-total-001.txt",
+  "document_id": "SYN-VER-E-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-E-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-05",
+    "currency": "USD",
+    "total_amount": null,
+    "contract_reference": "CTR-1001"
+  },
+  "missing_required_fields": ["total_amount"],
+  "required_fields_present": false,
+  "human_review_required": true,
+  "notes": "Independently specified missing total."
+}

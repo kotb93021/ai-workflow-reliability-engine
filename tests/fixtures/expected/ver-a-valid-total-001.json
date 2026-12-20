@@ -1,0 +1,18 @@
+{
+  "fixture_id": "ver-a-valid-total-001",
+  "source_path": "samples/invoices/ver-a-valid-total-001.txt",
+  "document_id": "SYN-VER-A-001",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-A-001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-03-01",
+    "currency": "USD",
+    "total_amount": "2100.00",
+    "contract_reference": "CTR-1001"
+  },
+  "required_fields_present": true,
+  "human_review_required": false,
+  "notes": "Independently specified expected values for a labeled synthetic invoice total."
+}
