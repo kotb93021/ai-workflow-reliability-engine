@@ -1,0 +1,11 @@
+SYNTHETIC CONTRACT
+Document ID: SYN-CONTRACT-002
+Contract ID: CTR-1001
+Vendor: Northwind Demo Supplies LLC
+Buyer: Contoso Example Buyer Ltd
+Effective Date: 2026-01-15
+Currency: USD
+Total Contract Value: 1.250,00
+Payment Terms: Net 30
+Description: Synthetic contract whose agreed amount uses ambiguous European formatting and cannot be verified.
+This document is fictional. It contains no real personal, customer, employer, or financial information.

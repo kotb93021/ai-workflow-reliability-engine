@@ -1,0 +1,16 @@
+{
+  "fixture_id": "multiple-violations-invoice-001",
+  "source_path": "samples/invoices/multiple-violations-invoice-001.txt",
+  "document_id": "SYN-INVOICE-008",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2008",
+    "vendor_name": "Fabrikam Example Services Inc",
+    "invoice_date": "2026-02-08",
+    "currency": "USD",
+    "total_amount": "1400.00",
+    "contract_reference": "CTR-9999"
+  },
+  "notes": "Independently specified expected values. Vendor, contract reference, and amount all differ from contract CTR-1001."
+}

@@ -21,6 +21,9 @@ These requirements govern later implementation. A requirement listed here is not
 - **REQ-013.** documents shall be treated as untrusted data, not as executable instructions.
 - **REQ-014.** the system shall not initiate payments or autonomously approve financial transactions.
 - **REQ-015.** local configuration shall be loaded deterministically from the process environment and an ignored local `.env` file, without leaking secrets and without silently accepting malformed configuration.
+- **REQ-016.** business validation shall run only on a contract and an invoice whose source verification evidence is present, consistent, and complete; all other inputs shall be blocked or rejected, never evaluated.
+- **REQ-017.** business validation shall check, for a verified contract and invoice pair, the contract reference, vendor identity, currency, contractual amount, and required-information completeness under a documented, versioned demonstration policy.
+- **REQ-018.** business validation results shall be structured, traceable to verification evidence, distinguish extraction reliability problems from business exceptions, preserve original extracted values, and never approve or pay.
 
 ## Layer separation
 
@@ -35,7 +38,7 @@ Task 004 distinguishes these layers. Success at one layer is not success at a la
 7. Business validation
 8. Human approval
 
-A verified field is never an approved financial transaction. Business validation and human approval remain unimplemented in Task 005.
+A verified field is never an approved financial transaction. Business validation (layer 7) is implemented for the documented demonstration policy in Day 002 Task 001 (REQ-016 to REQ-018). Human approval (layer 8) remains unimplemented.
 
 Verification in this task checks evidence existence and, where deterministic verification is supported, whether that evidence supports the claimed field value. It is not a universal hallucination detector and it does not provide general semantic understanding.
 
@@ -95,11 +98,11 @@ Verification in this task checks evidence existence and, where deterministic ver
 - A numeric substring is insufficient. `500` must not support `5000`.
 - Unsupported or ambiguous layouts return `UNVERIFIABLE` or `AMBIGUOUS`.
 - Test identifiers: VER-001, VER-002, VER-005, VER-006, VER-007, VER-015, VER-016, VER-018, VER-019.
-- Cross-document invoice-to-contract business checks remain unimplemented.
+- Cross-document invoice-to-contract business checks are implemented in Day 002 Task 001 under REQ-016 to REQ-018. They consume verification results and do not replace or duplicate field-level verification.
 
 ### REQ-008
 
-- Business-level duplicate detection is not implemented in Task 004.
+- Business-level duplicate detection is not implemented. It was explicitly deferred out of Day 002 Task 001. Only exact-file hash identity exists, plus rejection of the same document in both contract and invoice roles (REQ-016).
 
 ### REQ-009
 
@@ -156,6 +159,55 @@ Verification in this task checks evidence existence and, where deterministic ver
 - Tracked fixtures are byte-stable on Windows. `.gitattributes` pins LF so `core.autocrlf=true` cannot change content hashes or PDF byte offsets.
 - The local `.env` is permitted to exist in the working tree. It must be ignored by Git, must not be tracked, and must not appear in history.
 - Test identifiers: CFG-001–CFG-017, `tests/unit/test_repository_safety.py`.
+
+### REQ-016
+
+Verified input gate. Business validation receives the `PipelineResult` of one contract and one invoice and checks the underlying evidence, not the outcome flag alone.
+
+- Each document must have: completed ingestion; successful, non-review extraction; a verification report; foundation outcome and verification outcome both `VERIFIED_WITHIN_SUPPORTED_SCOPE`.
+- Each policy-required field must be present in the extraction, have exactly one field verification result with status `VERIFIED`, have located evidence whose document identity and content hash equal the ingested document, and have a verification `original_extracted_value` equal to the extracted value.
+- Document identity (document ID and content hash) must agree across ingestion, extraction, extraction evidence, verification, and pipeline evidence. The verification report must link to the same extraction execution.
+- The contract slot must hold a contract and the invoice slot an invoice. The two documents must be different documents.
+- Outcome routing:
+  - Missing, failed, unverified, contradicted, ambiguous, uncertain, or incomplete source verification → `SOURCE_VERIFICATION_REQUIRED`.
+  - Wrong document type, inconsistent document identity, or an invalid association (same document in both roles) → `VALIDATION_FAILED`.
+  - Structural findings take precedence over source-verification findings.
+- When the gate does not pass, no business rule is evaluated. Every rule result is `BLOCKED`.
+- A successful status flag with missing or inconsistent evidence does not pass the gate.
+- Test identifiers: BUS-007, BUS-008, BUS-009, BUS-010, BUS-016, BUS-017, BUS-022.
+
+### REQ-017
+
+Demonstration business policy `business-policy-v1`. This is a synthetic policy for exercising the architecture. It is not a universal invoicing rule.
+
+| Rule | Check | PASS | FAIL |
+| --- | --- | --- | --- |
+| RULE-001 | Invoice `contract_reference` equals contract `contract_id` | equal after trimming and collapsing whitespace; case-sensitive | `CONTRACT_REFERENCE_MISMATCH` |
+| RULE-002 | Invoice vendor equals contract vendor | equal after Unicode NFC, whitespace collapse, and case folding; nothing else is normalized | `VENDOR_MISMATCH` |
+| RULE-003 | Invoice currency equals contract currency | identical three-letter codes; no conversion | `CURRENCY_MISMATCH` |
+| RULE-004 | Invoice `total_amount` equals contract `total_value` | `Decimal` equality | `AMOUNT_OVERBILLED` (invoice greater) or `AMOUNT_UNDERBILLED` (invoice less) |
+| RULE-005 | Required fields present and independently verified | all required fields verified with evidence | not applicable: incomplete information yields `BLOCKED` |
+
+- Required fields: contract `contract_id`, `vendor_name`, `currency`, `total_value`; invoice `invoice_id`, `vendor_name`, `contract_reference`, `currency`, `total_amount`.
+- Vendor comparison is never fuzzy. Punctuation, legal-suffix, and spelling differences are mismatches.
+- Amounts use `Decimal` throughout. The exact signed discrepancy (invoice minus contract) is recorded, so overbilling is positive and underbilling is negative.
+- If RULE-003 fails, RULE-004 is `BLOCKED` with `AMOUNT_NOT_COMPARABLE_CURRENCY_MISMATCH`. No currency conversion is attempted.
+- All rules that can be evaluated are evaluated, so all relevant failures are reported together.
+- The policy makes no assumptions about partial payments, taxes, installments, or amendments. The exact-match amount rule is a demonstration policy.
+- Each rule carries its own version (`v1`). The policy version is recorded on the report.
+- Test identifiers: BUS-001 to BUS-006, BUS-011, BUS-012, BUS-018, BUS-019, BUS-020.
+
+### REQ-018
+
+- Each rule result contains: rule ID, rule version, status (`PASS`, `FAIL`, `BLOCKED`), reason code, explanation, expected value, observed value, monetary discrepancy where applicable, contract document ID, invoice document ID, and evidence references.
+- Each evidence reference identifies the document role, document ID, content hash, field name, verification run, verification rule, verification status, page, source span, and located quote.
+- Document-level outcomes: `BUSINESS_RULES_PASSED`, `BUSINESS_EXCEPTION`, `SOURCE_VERIFICATION_REQUIRED`, `VALIDATION_FAILED`.
+- A schema-valid extraction error that verification contradicts is reported as `SOURCE_VERIFICATION_REQUIRED` (an extraction reliability problem), not as a business exception. A correctly extracted and verified value that violates the policy is reported as `BUSINESS_EXCEPTION`.
+- `BUSINESS_RULES_PASSED` means the invoice may continue through the workflow. It is not financial approval. `financial_approval` and `payment_action` are always `False` and cannot be set otherwise.
+- Original extracted values are preserved unchanged on the report. Inputs are never mutated.
+- The business package does not import provider SDKs, document parsers, persistence, or workflow platforms.
+- Business validation is provider-independent: equal verified inputs yield equal results regardless of provider.
+- Test identifiers: BUS-001 to BUS-024.
 
 ## Verification status semantics
 
@@ -222,7 +274,7 @@ Pipeline outcomes:
 
 ## Requirement-to-test traceability matrix
 
-| Requirement | Evidence | Tests / artifacts | Coverage in Day 001 Task 005 |
+| Requirement | Evidence | Tests / artifacts | Coverage (through Day 002 Task 001) |
 | --- | --- | --- | --- |
 | REQ-001 | Local TXT/PDF ingestion and foundation pipeline | ING-001–ING-018, E2E-001–E2E-004 | Implemented for local ingestion and offline foundation flow |
 | REQ-002 | Content identity preserved through the pipeline | ING-010–ING-012, EXT-016, VER-009, VER-010, E2E-012 | Implemented for identity assignment and pipeline identity checks |
@@ -232,13 +284,16 @@ Pipeline outcomes:
 | REQ-006 | Schema validity is not verification | EXT-018, VER-003, VER-024, E2E-007 | Implemented for schema-valid incorrect claims |
 | REQ-007 | Independent source-label checks for documented layouts | VER-001, VER-002, VER-005–VER-007, E2E-008, E2E-010 | Partial: in-document field verification only; cross-document business checks remain unimplemented |
 | REQ-008 | Exact-file hash identity only | ING-010–ING-012 | Not implemented: business duplicate detection absent |
-| REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028 | Partial: pipeline status routing only; no review UI |
-| REQ-010 | In-memory pipeline and verification metadata | EXT-001, EXT-026, VER-027, E2E-013 | Partial: in-memory evidence only; no audit store |
-| REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006 | Implemented for extraction, verification, and pipeline fail-safe handling |
+| REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028, BUS-007–BUS-010 | Partial: pipeline and business status routing only (`human_review_required`); no review UI |
+| REQ-010 | In-memory pipeline, verification, and business validation metadata | EXT-001, EXT-026, VER-027, E2E-013, BUS-013, BUS-022 | Partial: in-memory evidence only; no audit store |
+| REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006, BUS-008 | Implemented for extraction, verification, pipeline, and business-gate fail-safe handling |
 | REQ-012 | Placeholders, ignore rules, redacted errors | EXT-022, `tests/unit/test_repository_safety.py` | Implemented for repository hygiene |
 | REQ-013 | Untrusted instructions remain inert | EXT-017, VER-021, E2E-011 | Implemented for documented fixtures; not a complete prompt-injection defense |
-| REQ-014 | No payment path; verification is not approval | VER-026, E2E-014 | Partial: prohibition recorded; no payment subsystem exists |
+| REQ-014 | No payment path; verification and business validation are not approval | VER-026, E2E-014, BUS-015 | Partial: prohibition recorded and enforced in report types (`Literal[False]`); no payment subsystem exists |
 | REQ-015 | Shared `.env` loading, precedence, malformed-input errors, secret redaction, offline test isolation, LF fixtures | CFG-001–CFG-017, `tests/unit/test_repository_safety.py` | Implemented for local configuration; live execution not exercised by tests |
+| REQ-016 | Verified input gate: evidence-based, not flag-based; structural vs source-verification routing | BUS-007–BUS-010, BUS-016, BUS-017, BUS-022 | Implemented for the documented synthetic scope |
+| REQ-017 | `business-policy-v1` rules RULE-001 to RULE-005 | BUS-001–BUS-006, BUS-011, BUS-012, BUS-018–BUS-020 | Implemented as a demonstration policy only; no duplicate, tax, installment, partial-payment, or amendment logic |
+| REQ-018 | Structured traceable results; extraction error vs business exception; no approval | BUS-001–BUS-024 | Implemented in memory; no persistence, no review UI, no workflow routing |
 
 ## Configuration test identifiers
 
@@ -261,6 +316,37 @@ Pipeline outcomes:
 | CFG-015 | The smoke test passes `.env` key, model, and timeout to the provider without network access |
 | CFG-016 | An invalid `.env` value for a typed setting raises an explicit error |
 | CFG-017 | The smoke test prints all six invoice values, including `invoice_date`, offline with a stand-in provider |
+
+## Business validation test identifiers
+
+Business tests run real ingestion, extraction orchestration, semantic verification, and business validation. Only the external provider boundary is replaced by an offline scripted provider whose response is specified in `tests/fixtures/expected/business-scenarios.json`, separate from the source documents and from the expected results.
+
+| ID | Expectation |
+| --- | --- |
+| BUS-001 | Fully matching contract and invoice give `BUSINESS_RULES_PASSED`; all five rules `PASS` |
+| BUS-002 | Overbilling gives `BUSINESS_EXCEPTION`; RULE-004 `FAIL` / `AMOUNT_OVERBILLED`; exact discrepancy recorded |
+| BUS-003 | Underbilling gives `BUSINESS_EXCEPTION`; RULE-004 `FAIL` / `AMOUNT_UNDERBILLED`; negative discrepancy recorded |
+| BUS-004 | Currency mismatch gives RULE-003 `FAIL`; RULE-004 `BLOCKED`; no conversion |
+| BUS-005 | Vendor mismatch gives RULE-002 `FAIL`; a near-match is not accepted |
+| BUS-006 | Wrong contract reference gives RULE-001 `FAIL` |
+| BUS-007 | Missing required invoice information gives `SOURCE_VERIFICATION_REQUIRED`; every rule `BLOCKED` |
+| BUS-008 | Failed source verification (contradicted, ambiguous, failed ingestion, failed extraction) blocks processing |
+| BUS-009 | An incorrect AI amount is `SOURCE_VERIFICATION_REQUIRED`; a correct amount that violates the contract is `BUSINESS_EXCEPTION` |
+| BUS-010 | An unverified contract blocks processing even when the invoice is verified |
+| BUS-011 | Decimal precision is preserved: a 0.01 overbilling is detected exactly; equal values with different scale pass |
+| BUS-012 | All relevant rule failures are reported together |
+| BUS-013 | Rule results carry evidence references with document ID, hash, page, span, quote, and verification run |
+| BUS-014 | Results are provider-independent |
+| BUS-015 | Passing business rules never sets financial approval or payment action |
+| BUS-016 | Invalid associations (same document, swapped roles, wrong kind, inconsistent identity) give `VALIDATION_FAILED` |
+| BUS-017 | A successful status flag cannot bypass missing or inconsistent verification evidence |
+| BUS-018 | Vendor normalization is documented and not fuzzy |
+| BUS-019 | Amount comparison uses `Decimal` equality and records the signed discrepancy |
+| BUS-020 | A currency mismatch never triggers conversion: RULE-004 is `BLOCKED` whether or not the numeric amounts are equal |
+| BUS-021 | The business package imports no provider SDK, parser, persistence, or workflow module |
+| BUS-022 | Original extracted values are preserved and inputs are not mutated |
+| BUS-023 | Report invariants: outcome is consistent with rule statuses; approval flags cannot be set |
+| BUS-024 | The offline demo is reproducible, labels its output simulated, and shows the extraction-error versus business-exception distinction |
 
 ## Verification test identifiers
 

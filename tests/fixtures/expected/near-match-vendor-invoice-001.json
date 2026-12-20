@@ -1,0 +1,16 @@
+{
+  "fixture_id": "near-match-vendor-invoice-001",
+  "source_path": "samples/invoices/near-match-vendor-invoice-001.txt",
+  "document_id": "SYN-INVOICE-010",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2010",
+    "vendor_name": "Northwind Demo Supplies, LLC",
+    "invoice_date": "2026-02-10",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. The vendor differs from the contract vendor only by a comma; the policy does not accept fuzzy matches."
+}

@@ -1,0 +1,16 @@
+{
+  "fixture_id": "underbilled-invoice-001",
+  "source_path": "samples/invoices/underbilled-invoice-001.txt",
+  "document_id": "SYN-INVOICE-005",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2005",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-05",
+    "currency": "USD",
+    "total_amount": "1100.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. Invoice amount 1100.00 is below the contract amount 1250.00."
+}

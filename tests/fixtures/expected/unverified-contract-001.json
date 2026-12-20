@@ -1,0 +1,18 @@
+{
+  "fixture_id": "unverified-contract-001",
+  "source_path": "samples/contracts/unverified-contract-001.txt",
+  "document_id": "SYN-CONTRACT-002",
+  "kind": "contract",
+  "synthetic": true,
+  "fields": {
+    "contract_id": "CTR-1001",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "buyer_name": "Contoso Example Buyer Ltd",
+    "effective_date": "2026-01-15",
+    "currency": "USD",
+    "total_value": "1250.00",
+    "payment_terms": "Net 30"
+  },
+  "source_total_text": "1.250,00",
+  "notes": "Independently specified expected values. The source amount uses ambiguous European formatting. Verification must abstain, so the contract stays unverified."
+}

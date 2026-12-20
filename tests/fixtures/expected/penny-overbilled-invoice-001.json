@@ -1,0 +1,16 @@
+{
+  "fixture_id": "penny-overbilled-invoice-001",
+  "source_path": "samples/invoices/penny-overbilled-invoice-001.txt",
+  "document_id": "SYN-INVOICE-009",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2009",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-09",
+    "currency": "USD",
+    "total_amount": "1250.01",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. Invoice amount exceeds the contract amount 1250.00 by exactly 0.01."
+}

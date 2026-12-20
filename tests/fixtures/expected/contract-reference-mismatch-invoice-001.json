@@ -1,0 +1,16 @@
+{
+  "fixture_id": "contract-reference-mismatch-invoice-001",
+  "source_path": "samples/invoices/contract-reference-mismatch-invoice-001.txt",
+  "document_id": "SYN-INVOICE-007",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2007",
+    "vendor_name": "Northwind Demo Supplies LLC",
+    "invoice_date": "2026-02-07",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-9999"
+  },
+  "notes": "Independently specified expected values. The invoice cites CTR-9999 instead of CTR-1001."
+}

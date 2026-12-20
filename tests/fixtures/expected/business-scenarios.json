@@ -1,0 +1,253 @@
+{
+  "schema": "business-scenarios-v1",
+  "policy_version": "business-policy-v1",
+  "notes": [
+    "Source documents live under samples/. Per-document field truth lives in the other files in this directory.",
+    "'ai' describes the simulated provider response for each document. 'faithful' quotes the true source line and claims the true value. These are simulated responses, never real Gemini output.",
+    "'expected' is written by hand from the policy in docs/requirements/requirements.md (REQ-017). It is never derived by running the business code.",
+    "Discrepancy = invoice amount minus contract amount, as an exact decimal string."
+  ],
+  "scenarios": [
+    {
+      "id": "A",
+      "title": "Matching contract and invoice",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "matching-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_RULES_PASSED",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES", "expected_value": "CTR-1001", "observed_value": "CTR-1001"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES", "expected_value": "USD", "observed_value": "USD"},
+          "RULE-004": {"status": "PASS", "reason_code": "AMOUNT_MATCHES", "expected_value": "1250.00", "observed_value": "1250.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "B",
+      "title": "Invoice amount exceeds the contractual amount by one cent",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "penny-overbilled-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "FAIL", "reason_code": "AMOUNT_OVERBILLED", "expected_value": "1250.00", "observed_value": "1250.01", "monetary_discrepancy": "0.01"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "C",
+      "title": "Invoice amount is below the contractual amount",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "underbilled-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "FAIL", "reason_code": "AMOUNT_UNDERBILLED", "expected_value": "1250.00", "observed_value": "1100.00", "monetary_discrepancy": "-150.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "D",
+      "title": "Currency mismatch",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "currency-mismatch-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "FAIL", "reason_code": "CURRENCY_MISMATCH", "expected_value": "USD", "observed_value": "EUR"},
+          "RULE-004": {"status": "BLOCKED", "reason_code": "AMOUNT_NOT_COMPARABLE_CURRENCY_MISMATCH", "expected_value": "1250.00", "observed_value": "1250.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "E",
+      "title": "Vendor mismatch",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "vendor-mismatch-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "FAIL", "reason_code": "VENDOR_MISMATCH", "expected_value": "Northwind Demo Supplies LLC", "observed_value": "Fabrikam Example Services Inc"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "PASS", "reason_code": "AMOUNT_MATCHES"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "F",
+      "title": "Incorrect contract reference",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "contract-reference-mismatch-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "FAIL", "reason_code": "CONTRACT_REFERENCE_MISMATCH", "expected_value": "CTR-1001", "observed_value": "CTR-9999"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "PASS", "reason_code": "AMOUNT_MATCHES"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "G",
+      "title": "Missing required information (invoice total amount)",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "missing-required-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "SOURCE_VERIFICATION_REQUIRED",
+        "rules": {
+          "RULE-001": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-002": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-003": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-004": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-005": {"status": "BLOCKED", "reason_code": "REQUIRED_INFORMATION_INCOMPLETE"}
+        },
+        "findings": [
+          {"document_role": "invoice", "reason_code": "REQUIRED_FIELD_MISSING", "field_name": "total_amount"}
+        ],
+        "roles_without_findings": ["contract"]
+      }
+    },
+    {
+      "id": "H",
+      "title": "Schema-valid but incorrectly extracted amount",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {
+        "fixture": "matching-invoice-001",
+        "ai": {"mode": "incorrect", "value_overrides": {"total_amount": "9999.00"}}
+      },
+      "expected": {
+        "outcome": "SOURCE_VERIFICATION_REQUIRED",
+        "rules": {
+          "RULE-001": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-002": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-003": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-004": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-005": {"status": "BLOCKED", "reason_code": "REQUIRED_INFORMATION_INCOMPLETE"}
+        },
+        "findings": [
+          {"document_role": "invoice", "reason_code": "EVIDENCE_CONTRADICTED", "field_name": "total_amount"}
+        ],
+        "roles_without_findings": ["contract"],
+        "original_extracted_invoice_total": "9999.00",
+        "must_not_report_codes": ["AMOUNT_OVERBILLED", "AMOUNT_UNDERBILLED"]
+      }
+    },
+    {
+      "id": "I",
+      "title": "Verified invoice with a genuine business discrepancy",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "amount-discrepancy-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "FAIL", "reason_code": "AMOUNT_OVERBILLED", "expected_value": "1250.00", "observed_value": "1400.00", "monetary_discrepancy": "150.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "J",
+      "title": "Verified invoice associated with an unverified contract",
+      "contract": {
+        "fixture": "unverified-contract-001",
+        "ai": {"mode": "faithful", "quote_overrides": {"total_value": "Total Contract Value: 1.250,00"}}
+      },
+      "invoice": {"fixture": "matching-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "SOURCE_VERIFICATION_REQUIRED",
+        "rules": {
+          "RULE-001": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-002": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-003": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-004": {"status": "BLOCKED", "reason_code": "BLOCKED_BY_INPUT_GATE"},
+          "RULE-005": {"status": "BLOCKED", "reason_code": "REQUIRED_INFORMATION_INCOMPLETE"}
+        },
+        "findings": [
+          {"document_role": "contract", "reason_code": "EVIDENCE_AMBIGUOUS", "field_name": "total_value"}
+        ],
+        "roles_without_findings": ["invoice"]
+      }
+    },
+    {
+      "id": "K",
+      "title": "Multiple simultaneous violations",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "multiple-violations-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "FAIL", "reason_code": "CONTRACT_REFERENCE_MISMATCH", "expected_value": "CTR-1001", "observed_value": "CTR-9999"},
+          "RULE-002": {"status": "FAIL", "reason_code": "VENDOR_MISMATCH", "expected_value": "Northwind Demo Supplies LLC", "observed_value": "Fabrikam Example Services Inc"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "FAIL", "reason_code": "AMOUNT_OVERBILLED", "expected_value": "1250.00", "observed_value": "1400.00", "monetary_discrepancy": "150.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "L",
+      "title": "Near-match vendor is not accepted (comma difference)",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {"fixture": "near-match-vendor-invoice-001", "ai": {"mode": "faithful"}},
+      "expected": {
+        "outcome": "BUSINESS_EXCEPTION",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "FAIL", "reason_code": "VENDOR_MISMATCH", "expected_value": "Northwind Demo Supplies LLC", "observed_value": "Northwind Demo Supplies, LLC"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "PASS", "reason_code": "AMOUNT_MATCHES"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "M",
+      "title": "Thousands-separated source amount equals the contract amount",
+      "contract": {"fixture": "valid-contract-001", "ai": {"mode": "faithful"}},
+      "invoice": {
+        "fixture": "ver-money-supported-001",
+        "ai": {"mode": "faithful", "quote_overrides": {"total_amount": "Total Amount: 1,250.00"}}
+      },
+      "expected": {
+        "outcome": "BUSINESS_RULES_PASSED",
+        "rules": {
+          "RULE-001": {"status": "PASS", "reason_code": "CONTRACT_REFERENCE_MATCHES"},
+          "RULE-002": {"status": "PASS", "reason_code": "VENDOR_MATCHES"},
+          "RULE-003": {"status": "PASS", "reason_code": "CURRENCY_MATCHES"},
+          "RULE-004": {"status": "PASS", "reason_code": "AMOUNT_MATCHES", "expected_value": "1250.00", "observed_value": "1250.00"},
+          "RULE-005": {"status": "PASS", "reason_code": "REQUIRED_INFORMATION_COMPLETE"}
+        },
+        "findings": []
+      }
+    }
+  ]
+}

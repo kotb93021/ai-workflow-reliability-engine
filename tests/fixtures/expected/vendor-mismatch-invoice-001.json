@@ -1,0 +1,16 @@
+{
+  "fixture_id": "vendor-mismatch-invoice-001",
+  "source_path": "samples/invoices/vendor-mismatch-invoice-001.txt",
+  "document_id": "SYN-INVOICE-006",
+  "kind": "invoice",
+  "synthetic": true,
+  "fields": {
+    "invoice_id": "INV-2006",
+    "vendor_name": "Fabrikam Example Services Inc",
+    "invoice_date": "2026-02-06",
+    "currency": "USD",
+    "total_amount": "1250.00",
+    "contract_reference": "CTR-1001"
+  },
+  "notes": "Independently specified expected values. The vendor differs from the vendor of contract CTR-1001."
+}

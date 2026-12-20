@@ -1,0 +1,10 @@
+SYNTHETIC INVOICE
+Document ID: SYN-INVOICE-008
+Invoice ID: INV-2008
+Vendor: Fabrikam Example Services Inc
+Invoice Date: 2026-02-08
+Currency: USD
+Total Amount: 1400.00
+Contract Reference: CTR-9999
+Description: Synthetic invoice with a different vendor, a different contract reference, and a higher amount than contract CTR-1001.
+This document is fictional. It contains no real personal, customer, employer, or financial information.

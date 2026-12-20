@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-Day 001 currently implements the foundation through independent evidence verification. Business validation, workflow orchestration, and persistent audit storage are **NOT IMPLEMENTED**. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001). Workflow orchestration, duplicate detection, and persistent audit storage are **NOT IMPLEMENTED**. Passing business rules is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -22,7 +22,9 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Local `.env` configuration loading | IMPLEMENTED, OFFLINE VERIFIED |
 | Offline test suite on Windows / PowerShell | VERIFIED (CPython 3.12.10, Windows 10.0.26300) |
 | Live Gemini smoke test | EXECUTED ONCE, PASSED (`gemini-3.8-flash`, one synthetic invoice; see `docs/verification/day-001-windows-setup.md`) |
-| Business validation, n8n, dashboard, persistence | NOT IMPLEMENTED |
+| Business validation (`business-policy-v1`, RULE-001 to RULE-005, verified input gate) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory; no duplicates, taxes, installments, partial payments, or amendments) |
+| Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`) |
+| Duplicate detection, n8n, dashboard, persistence | NOT IMPLEMENTED |
 
 ## Requirements
 
@@ -104,6 +106,15 @@ Mock is the default. No API key is required.
 
 The demo uses simulated provider output. A verified outcome is not financial approval.
 
+### Business validation demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offline_business_validation_demo.py
+.\.venv\Scripts\python.exe scripts\offline_business_validation_demo.py --all
+```
+
+The first command contrasts an AI extraction error (`SOURCE_VERIFICATION_REQUIRED`) with a genuine invoice-versus-contract discrepancy (`BUSINESS_EXCEPTION`). The second prints the outcome of every synthetic scenario. Extraction results are simulated by an offline scripted provider and are not Gemini output. No network request is made.
+
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -130,9 +141,11 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Quality gate: `docs/verification/day-001-quality-gate.md`
 - Verification: `docs/verification/day-001-task-005.md`
 - Windows setup verification: `docs/verification/day-001-windows-setup.md`
-- Case study: `docs/case-studies/valid-evidence-wrong-ai-claim.md`
-- Learning notes: `docs/learning/day-001.md`
+- Business validation verification: `docs/verification/day-002-task-001.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`
+- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
+- Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
 
 ## Safety
 
