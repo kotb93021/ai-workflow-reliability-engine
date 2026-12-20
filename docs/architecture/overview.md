@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 001 Task 001.
+Status: Day 001 Task 002.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -20,40 +20,59 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 001 Task 001 status |
+| Stage | Intended responsibility | Day 001 Task 002 status |
 | --- | --- | --- |
-| Document Ingestion | Accept supported synthetic documents, read source bytes, preserve identity | **Planned.** Package `src/awre/ingestion/` exists as a placeholder. Sample documents exist under `samples/`. |
-| LLM Extraction | Map source text to structured fields through a provider-independent interface | **Planned.** Package `src/awre/extraction/` exists as a placeholder. No provider client is implemented. No live API calls are made. |
+| Document Ingestion | Accept supported synthetic documents, read source bytes, preserve identity, extract readable text | **Implemented** for local UTF-8 TXT and text-based PDF files in `src/awre/ingestion/`. |
+| LLM Extraction | Map source text to structured fields through a provider-independent interface | **Planned.** No provider client is implemented. ADR-006 records Gemini as the intended primary live provider, a mock provider for zero-cost testing and demos, and optional future OpenAI and Ollama providers. |
 | Structured Output Validation | Validate extracted payloads against typed schemas | **Partially implemented.** Pydantic schemas exist in `src/awre/schemas/`. A full validation service is not implemented. |
-| Independent Evidence Verification | Check amounts, currencies, vendors, and contract references against source evidence | **Planned.** Independent expected values exist for fixtures. No verification runtime is implemented. |
-| Business Rules | Flag duplicates, inconsistencies, and policy violations | **Planned.** Package `src/awre/validation/` is a placeholder. |
+| Independent Evidence Verification | Check amounts, currencies, vendors, and contract references against source evidence | **Planned.** Ingestion can supply source text and evidence references. No verification runtime is implemented. |
+| Business Rules | Flag duplicates, inconsistencies, and policy violations | **Planned.** Exact-file identity uses content hashes. Business-level duplicate detection is not implemented. |
 | Workflow Orchestration | Sequence stages, handle failures, and route review cases | **Planned.** Package `src/awre/workflows/` is a placeholder. |
 | Human Review | Require a person to resolve uncertain, conflicting, or failed results | **Planned.** Status schema can represent `needs_review`. No review interface is implemented. |
-| Audit Trail | Record traceable execution evidence for every run | **Planned.** Package `src/awre/persistence/` is a placeholder. `ProcessingStatus.run_id` exists as a schema field. |
+| Audit Trail | Record traceable execution evidence for every run | **Planned.** Ingestion returns identity and error evidence in memory. No persistent audit store is implemented. |
 
-## Implemented in Day 001 Task 001
+## Implemented in Day 001 Task 002
 
-- Repository layout and packaging
-- Requirements, architecture, and ADRs
-- Typed schemas for document metadata, evidence references, contract extraction, invoice extraction, extraction results, and processing status
-- Explicit missing/uncertain field representation
-- Deterministic synthetic fixtures and independent expected values
-- Unit tests for schemas, fixtures, configuration redaction, and repository safety
+- File validation for supported TXT and PDF documents
+- Bounded local reads
+- SHA-256 content identity
+- UTF-8 text extraction with original readable content preserved
+- Text-based PDF extraction with page boundaries
+- Explicit errors for missing, unsupported, empty, oversized, invalid, malformed, encrypted, no-text, and over-page-limit inputs
+- Source-evidence helpers over stored extracted text
+
+## Evidence conventions
+
+- Page numbers start at 1. TXT documents are treated as one page.
+- Line numbers start at 1 in the stored extracted text.
+- Character offsets are 0-based indexes into the stored extracted text.
+- PDF offsets do not refer to original PDF coordinates.
+- PDF pages are joined with a blank line (`\n\n`) in the stored extracted text.
+- TXT extraction applies no normalization.
+
+## Ingestion limits
+
+- Default maximum file size: 1,048,576 bytes (`AWRE_MAX_FILE_BYTES`)
+- Default maximum PDF pages: 20 (`AWRE_MAX_PDF_PAGES`)
 
 ## Not implemented
 
-- PDF or binary ingestion
+- OCR or scanned-PDF recovery
+- General-purpose table extraction
 - LLM calls or extraction adapters
 - Evidence verification engine
-- Business-rule engine
+- Business-level duplicate detection
 - Workflow runtime
 - Human-review application
 - Persistent audit store
 - Payment or approval actions
+- Production malware scanning or a complete hostile-document sandbox
 
 ## Trust boundaries
 
 - Documents are untrusted data.
+- Prompt-injection text is preserved as source text and is not executed.
+- PDF JavaScript, attachments, and external links are not executed or followed.
 - Schema validity is not factual accuracy.
 - External service failure must not become success.
 - Secrets stay out of version control.

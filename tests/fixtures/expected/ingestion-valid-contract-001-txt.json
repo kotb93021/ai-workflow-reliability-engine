@@ -1,0 +1,18 @@
+{
+  "test_ids": ["ING-001", "ING-010", "ING-013"],
+  "source_path": "samples/contracts/valid-contract-001.txt",
+  "source_filename": "valid-contract-001.txt",
+  "document_format": "txt",
+  "media_type": "text/plain",
+  "page_count": 1,
+  "byte_length": 410,
+  "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+  "must_contain": [
+    "SYNTHETIC CONTRACT",
+    "Document ID: SYN-CONTRACT-001",
+    "Contract ID: CTR-1001",
+    "Vendor: Northwind Demo Supplies LLC"
+  ],
+  "evidence_quote": "Contract ID: CTR-1001",
+  "notes": "Independently specified TXT ingestion expectations. Hash recorded with sha256sum."
+}

@@ -1,0 +1,17 @@
+{
+  "test_ids": ["ING-002"],
+  "source_path": "samples/invoices/matching-invoice-001.pdf",
+  "source_filename": "matching-invoice-001.pdf",
+  "document_format": "pdf",
+  "media_type": "application/pdf",
+  "page_count": 1,
+  "byte_length": 909,
+  "content_sha256": "9cf1599b8416a7e4f58daf03d013880a796770c76a679913c5b0b551fb334e1e",
+  "must_contain": [
+    "SYNTHETIC INVOICE",
+    "Invoice ID: INV-2001",
+    "Total Amount: 1250.00",
+    "Contract Reference: CTR-1001"
+  ],
+  "notes": "Independently specified invoice PDF ingestion expectations. Hash recorded with sha256sum."
+}

@@ -1,0 +1,8 @@
+{
+  "test_ids": ["ING-010", "ING-011", "ING-012"],
+  "original_path": "samples/contracts/valid-contract-001.txt",
+  "original_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+  "identical_copy_filename": "copied-contract-alias.txt",
+  "modified_suffix": "\nMUTATED SYNTHETIC LINE\n",
+  "notes": "Identical bytes must keep the original hash under a different filename. Appended bytes must change the hash."
+}

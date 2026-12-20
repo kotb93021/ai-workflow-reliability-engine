@@ -15,6 +15,11 @@ class DocumentKind(str, Enum):
     UNKNOWN = "unknown"
 
 
+class DocumentFormat(str, Enum):
+    TXT = "txt"
+    PDF = "pdf"
+
+
 class DocumentMetadata(BaseModel):
     """Identity of a source document. Contents are untrusted data."""
 
@@ -27,3 +32,5 @@ class DocumentMetadata(BaseModel):
     content_sha256: Sha256Hex
     byte_length: int = Field(ge=0)
     synthetic: bool
+    document_format: DocumentFormat | None = None
+    page_count: int | None = Field(default=None, ge=1)
