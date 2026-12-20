@@ -142,6 +142,7 @@ def _parse_sdk_response(response: Any, *, model: str | None) -> ProviderResponse
             blocked=blocked,
             refused=refused,
             mock_generated=False,
+            response_model_version=_model_version_from_response(response),
         )
     if text is None or str(text).strip() == "":
         raise InvalidResponseError("Gemini returned an empty response")
@@ -152,7 +153,16 @@ def _parse_sdk_response(response: Any, *, model: str | None) -> ProviderResponse
         mode="live",
         usage=_usage_from_response(response),
         mock_generated=False,
+        response_model_version=_model_version_from_response(response),
     )
+
+
+def _model_version_from_response(response: Any) -> str | None:
+    value = getattr(response, "model_version", None)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def _usage_from_response(response: Any) -> TokenUsage | None:

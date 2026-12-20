@@ -4,33 +4,30 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-This repository currently contains Day 001 foundations, local ingestion, offline extraction, and independent evidence verification for documented synthetic layouts. Business validation, workflow orchestration, and persistent audit storage are **planned, not implemented**. Live Gemini verification is **pending**.
+Day 001 currently implements the foundation through independent evidence verification. Business validation, workflow orchestration, and persistent audit storage are **NOT IMPLEMENTED**. Live Gemini verification is **PENDING**.
 
-## Current capabilities
+## Status summary
 
-- Typed Pydantic schemas and explicit missing/uncertain fields
-- Local ingestion of UTF-8 TXT and text-based PDF files
-- SHA-256 content identity independent of filename
-- Provider-independent extraction with a deterministic mock provider
-- Gemini adapter using the official `google-genai` SDK, disabled unless live execution is explicitly enabled
-- Independent verification of evidence existence and, where documented layouts support it, whether that evidence supports the claimed field
-- Offline unit and integration tests
-
-## Not implemented
-
-- Live Gemini verification
-- Business-rule execution, workflow orchestration, human-review UI, or persistent audit storage
-- Cross-document invoice-to-contract checks
-- Payment initiation or autonomous financial approval
-- General semantic understanding or universal hallucination detection
-- Production security claims
+| Capability | Status |
+| --- | --- |
+| Local TXT/PDF ingestion | IMPLEMENTED, OFFLINE VERIFIED |
+| Offline mock extraction | IMPLEMENTED, OFFLINE VERIFIED |
+| Schema validation | IMPLEMENTED, OFFLINE VERIFIED |
+| Independent evidence and semantic verification | IMPLEMENTED, OFFLINE VERIFIED |
+| Foundation pipeline and e2e tests | IMPLEMENTED, OFFLINE VERIFIED |
+| Offline demo | IMPLEMENTED, OFFLINE VERIFIED |
+| Gemini adapter and smoke-test guards | IMPLEMENTED, OFFLINE VERIFIED |
+| Live Gemini smoke test | PENDING |
+| Windows verification | PENDING |
+| Business validation, n8n, dashboard, persistence | NOT IMPLEMENTED |
 
 ## Requirements
 
 - Python 3.12 or later (verified on this implementation host with CPython 3.12.3)
 - Runtime packages pinned in `pyproject.toml`: `pydantic==2.14.4`, `pypdf==7.4.2`, `google-genai==3.12.0`
+- Test extra: `pytest==9.2.0` via `.[dev]`
 
-The original task requested a local Windows/PowerShell environment. The Day 001 implementation hosts were Linux with bash. Windows and PowerShell were not verified.
+The original task requested a local Windows/PowerShell environment. Day 001 implementation hosts were Linux with bash. Windows and PowerShell were not verified.
 
 ## Setup (Linux / bash, verified)
 
@@ -53,31 +50,16 @@ python3 -m pip install --target .venv/lib/python3.12/site-packages pip setuptool
 
 Mock is the default. No API key is required.
 
-Linux / bash:
-
 ```bash
 .venv/bin/python3 -m pytest
-.venv/bin/python3 scripts/offline_extract_demo.py
-.venv/bin/python3 scripts/offline_verification_demo.py
+.venv/bin/python3 scripts/offline_foundation_demo.py
 ```
 
-Windows PowerShell, documented but not verified on this host:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe scripts\offline_extract_demo.py
-.\.venv\Scripts\python.exe scripts\offline_verification_demo.py
-```
-
-The verification demo uses simulated provider output. A verified outcome is not financial approval.
+The demo uses simulated provider output. A verified outcome is not financial approval.
 
 ## Live Gemini smoke test
 
-Status: **PREPARED — LIVE VERIFICATION PENDING.**
-
-The smoke test is not run by the ordinary test suite. It requires an explicit `--live` flag, `AWRE_ENABLE_LIVE_LLM=true`, `GEMINI_API_KEY`, and `GEMINI_MODEL`. It performs at most one generation request and does not fall back to mock results.
-
-Linux / bash:
+Status: **LIVE SMOKE TEST PREPARED / LIVE EXECUTION PENDING.**
 
 ```bash
 export AWRE_ENABLE_LIVE_LLM=true
@@ -86,26 +68,75 @@ export GEMINI_MODEL=gemini-3.8-flash
 .venv/bin/python3 scripts/gemini_smoke_test.py --live
 ```
 
-Windows PowerShell, documented but not verified on this host:
+A successful API response does not pass if semantic verification fails. Do not put a real key in Git, chat, or command output. This repository does not claim current model availability or pricing.
+
+## Windows PowerShell instructions
+
+Documented, not verified. These commands assume the repository has already been transferred to the owner computer.
+
+Obtain the repository after an authorized transfer:
 
 ```powershell
-$env:AWRE_ENABLE_LIVE_LLM = "true"
-$env:GEMINI_MODEL = "gemini-3.8-flash"
-# GEMINI_API_KEY must already be present in the environment or in an ignored .env file.
-.\.venv\Scripts\python.exe scripts\gemini_smoke_test.py --live
+git clone https://github.com/kotb93021/ai-workflow-reliability-engine.git
+cd ai-workflow-reliability-engine
+git checkout cursor/day-001-task-001-setup-3a9d
+git rev-parse HEAD
+git branch --show-current
 ```
 
-Do not put a real key in Git, chat, or command output. Official Gemini docs list a free tier for `gemini-3.8-flash`; this repository does not enable billing.
+If using a Git bundle instead of GitHub, after the bundle file is actually available locally:
+
+```powershell
+git clone awre-day-001.bundle ai-workflow-reliability-engine
+cd ai-workflow-reliability-engine
+git checkout cursor/day-001-task-001-setup-3a9d
+git rev-parse HEAD
+```
+
+Create the environment and install the actual `pyproject.toml` dependencies:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -U pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe scripts\offline_foundation_demo.py
+```
+
+Live smoke test, with the key supplied locally and not written into the command:
+
+```powershell
+$env:GEMINI_MODEL = "gemini-3.8-flash"
+$env:AWRE_ENABLE_LIVE_LLM = "true"
+# Set GEMINI_API_KEY in this session from a local secret store or ignored .env file.
+# Do not paste the key into chat, Git, or a recorded command history if that history is shared.
+.\.venv\Scripts\python.exe scripts\gemini_smoke_test.py --live
+Remove-Item Env:GEMINI_API_KEY -ErrorAction SilentlyContinue
+Remove-Item Env:AWRE_ENABLE_LIVE_LLM -ErrorAction SilentlyContinue
+Remove-Item Env:GEMINI_MODEL -ErrorAction SilentlyContinue
+```
+
+## Owner transfer commands
+
+This agent did not push. After separate owner authorization, a transfer to the confirmed destination can use:
+
+```bash
+git remote -v
+git push -u origin cursor/day-001-task-001-setup-3a9d
+```
+
+Do not push to an unrelated repository. Do not force-push. Do not change repository visibility.
 
 ## Documentation
 
 - Requirements: `docs/requirements/requirements.md`
 - Architecture: `docs/architecture/overview.md`
-- Decisions: `docs/decisions/`
-- Verification: `docs/verification/day-001-task-004.md`
+- Quality gate: `docs/verification/day-001-quality-gate.md`
+- Verification: `docs/verification/day-001-task-005.md`
 - Case study: `docs/case-studies/valid-evidence-wrong-ai-claim.md`
 - Learning notes: `docs/learning/day-001.md`
+- Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 
 ## Safety
 
-Documents and model outputs are untrusted data. Extraction and verification do not approve payments. Schema validity is not factual accuracy. Evidence existence is not field support. Prompts are not a complete prompt-injection defense. This prototype is not a production security boundary.
+Documents and model outputs are untrusted data. Extraction and verification do not approve payments. Schema validity is not factual accuracy. Evidence existence is not field support. Live calls remain opt-in. This prototype is not a production security boundary.

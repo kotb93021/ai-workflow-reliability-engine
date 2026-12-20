@@ -41,6 +41,7 @@ class ProviderResponse:
     blocked: bool = False
     refused: bool = False
     mock_generated: bool = False
+    response_model_version: str | None = None
 
 
 class ExtractionProvider(Protocol):

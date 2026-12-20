@@ -455,6 +455,24 @@ def test_ext_026_execution_evidence_distinguishes_mock_and_live() -> None:
     assert live_outcome.evidence.model == "gemini-3.8-flash"
 
 
+def test_ext_028_unexpected_provider_exception_fails_safely() -> None:
+    class BoomProvider:
+        name = "boom"
+        mode = "mock"
+        model = None
+
+        def generate(self, request):
+            raise RuntimeError("provider exploded")
+
+    ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
+    outcome = ExtractionService(BoomProvider()).extract(ingested, kind=DocumentKind.INVOICE)
+    assert outcome.result.status.state is ProcessingState.FAILED
+    assert outcome.result.status.error_code == "unknown_provider_failure"
+    assert outcome.result.invoice is None
+    assert outcome.evidence.error_category == "unknown_provider_failure"
+    assert "provider exploded" not in (outcome.result.status.error_message or "")
+
+
 def test_ext_027_live_failure_does_not_fall_back_to_mock_success() -> None:
     ingested = _ingest("samples/invoices/matching-invoice-001.txt", DocumentKind.INVOICE)
     provider = GeminiExtractionProvider(

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Prepared live Gemini smoke test.
+"""Prepared live Gemini foundation smoke test.
 
-Status: PREPARED — LIVE VERIFICATION PENDING.
+Status: LIVE SMOKE TEST PREPARED / LIVE EXECUTION PENDING.
 
 This script performs at most one generation request. It never falls back to
 the mock provider, never prints credentials, and never activates billing.
+A successful API response alone does not pass if semantic verification fails.
 """
 
 from __future__ import annotations
@@ -16,12 +17,12 @@ from pathlib import Path
 
 from awre.config import load_settings
 from awre.extraction.providers.gemini import GeminiExtractionProvider
-from awre.extraction.service import ExtractionService
-from awre.ingestion.loader import ingest_document
+from awre.pipeline.models import FoundationOutcome
+from awre.pipeline.service import FoundationPipeline
 from awre.schemas.document import DocumentKind
-from awre.schemas.status import ProcessingState
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+SMOKE_FIXTURE = REPO_ROOT / "samples/invoices/matching-invoice-001.txt"
 
 
 def _load_ignored_dotenv(path: Path) -> None:
@@ -38,7 +39,7 @@ def _load_ignored_dotenv(path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Live Gemini smoke test")
+    parser = argparse.ArgumentParser(description="Live Gemini foundation smoke test")
     parser.add_argument(
         "--live",
         action="store_true",
@@ -61,36 +62,60 @@ def main(argv: list[str] | None = None) -> int:
         print("refusing to run: GEMINI_MODEL is not configured", file=sys.stderr)
         return 2
 
-    ingested = ingest_document(
-        REPO_ROOT / "samples/invoices/matching-invoice-001.txt",
-        kind=DocumentKind.INVOICE,
-    )
     provider = GeminiExtractionProvider(
         api_key=settings.gemini_api_key,
         model=settings.gemini_model,
         timeout_seconds=settings.gemini_timeout_seconds,
         enable_live=True,
     )
-    outcome = ExtractionService(provider).extract(ingested, kind=DocumentKind.INVOICE)
-    print("provider:", outcome.evidence.provider_name)
-    print("model:", outcome.evidence.model)
-    print("mode:", outcome.evidence.mode)
-    print("status:", outcome.result.status.state.value)
-    if outcome.evidence.token_usage is not None:
-        print("prompt_tokens:", outcome.evidence.token_usage.prompt_tokens)
-        print("output_tokens:", outcome.evidence.token_usage.output_tokens)
-        print("total_tokens:", outcome.evidence.token_usage.total_tokens)
-    if outcome.result.invoice is not None:
-        invoice = outcome.result.invoice
-        print("invoice_id:", invoice.invoice_id.value)
-        print("vendor_name:", invoice.vendor_name.value)
-        print("currency:", invoice.currency.value)
-        print("total_amount:", invoice.total_amount.value)
-        print("contract_reference:", invoice.contract_reference.value)
-    if outcome.result.status.state is not ProcessingState.SUCCEEDED:
-        print("error_category:", outcome.evidence.error_category)
-        return 1
-    return 0
+    result = FoundationPipeline(provider).run(SMOKE_FIXTURE, kind=DocumentKind.INVOICE)
+    evidence = result.evidence
+    print("provider:", evidence.provider_name)
+    print("configured_model:", settings.gemini_model)
+    extraction_evidence = result.extraction_evidence
+    response_model_version = (
+        None if extraction_evidence is None else extraction_evidence.response_model_version
+    )
+    print("response_model_version:", response_model_version)
+    print("mode:", evidence.mode)
+    print("document_id:", evidence.document_id)
+    print("content_sha256:", evidence.content_sha256)
+    print("duration_ms:", evidence.duration_ms)
+    print("outcome:", result.outcome.value)
+    print("financial_approval:", evidence.financial_approval)
+    print("payment_action:", evidence.payment_action)
+    if extraction_evidence is not None and extraction_evidence.token_usage is not None:
+        usage = extraction_evidence.token_usage
+        print("prompt_tokens:", usage.prompt_tokens)
+        print("output_tokens:", usage.output_tokens)
+        print("total_tokens:", usage.total_tokens)
+    if result.extraction is not None:
+        print("extraction_status:", result.extraction.status.state.value)
+        invoice = result.extraction.invoice
+        if invoice is not None:
+            print("invoice_id:", invoice.invoice_id.value)
+            print("vendor_name:", invoice.vendor_name.value)
+            print("currency:", invoice.currency.value)
+            print("total_amount:", invoice.total_amount.value)
+            print("contract_reference:", invoice.contract_reference.value)
+    if result.verification is not None:
+        print("verification_outcome:", result.verification.outcome.value)
+        for item in result.verification.field_results:
+            print(
+                "field:",
+                item.field_name,
+                "status:",
+                item.status.value,
+                "reason:",
+                item.reason_code,
+            )
+    if result.review_reasons:
+        print("review_reasons:", ", ".join(result.review_reasons))
+    if evidence.error_category is not None:
+        print("error_category:", evidence.error_category)
+    if result.outcome is FoundationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE:
+        return 0
+    return 1
 
 
 if __name__ == "__main__":

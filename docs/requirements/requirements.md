@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 001 Task 004.
+Status: Day 001 Task 005.
 
-These requirements govern later implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists. Task 004 adds independent evidence and field-verification acceptance criteria. It does not claim business validation, human approval, or live Gemini verification.
+These requirements govern later implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists. Task 005 adds foundation-pipeline acceptance criteria and end-to-end test identifiers. It does not claim business validation, human approval, or live Gemini verification.
 
 ## Requirement statements
 
@@ -34,7 +34,7 @@ Task 004 distinguishes these layers. Success at one layer is not success at a la
 7. Business validation
 8. Human approval
 
-A verified field is never an approved financial transaction. Business validation and human approval remain unimplemented in Task 004.
+A verified field is never an approved financial transaction. Business validation and human approval remain unimplemented in Task 005.
 
 Verification in this task checks evidence existence and, where deterministic verification is supported, whether that evidence supports the claimed field value. It is not a universal hallucination detector and it does not provide general semantic understanding.
 
@@ -65,7 +65,8 @@ Verification in this task checks evidence existence and, where deterministic ver
 - Uncertain values require a reason.
 - Missing required information stays incomplete or requires review. Placeholder financial values are not invented.
 - Verification does not fill missing required fields from source text or from the model.
-- Test identifiers: EXT-003, VER-008, VER-020.
+- An uncertain extracted field cannot produce a fully verified document outcome.
+- Test identifiers: EXT-003, VER-008, VER-020, VER-028, E2E-009.
 
 ### REQ-005
 
@@ -102,9 +103,10 @@ Verification in this task checks evidence existence and, where deterministic ver
 ### REQ-009
 
 - Failed and incomplete extraction results require human review.
-- Missing, contradictory, ambiguous, unsupported, or unverifiable required fields must not produce a fully verified outcome.
+- Missing, contradictory, ambiguous, unsupported, unverifiable, or uncertain required fields must not produce a fully verified outcome.
 - A confirmed contradiction and an inability to establish correctness are distinct reason codes. Both require review for required fields.
-- Test identifiers: EXT-003, EXT-009–EXT-014, VER-003, VER-008, VER-014, VER-015, VER-017, VER-019, VER-023, VER-024.
+- The foundation pipeline distinguishes ingestion failure, provider failure, response validation failure, extraction incomplete, verification failed, review required, and verified within supported scope.
+- Test identifiers: EXT-003, EXT-009–EXT-014, VER-003, VER-008, VER-014, VER-015, VER-017, VER-019, VER-023, VER-024, VER-028, E2E-004–E2E-010.
 
 ### REQ-010
 
@@ -117,8 +119,9 @@ Verification in this task checks evidence existence and, where deterministic ver
 
 - Provider failures, timeouts, refusals, empty responses, and invalid payloads do not become successful extractions.
 - Provider failure cannot yield a verified document.
+- Unexpected provider exceptions become explicit extraction failures. They do not crash into a success state and do not fall back to mock.
 - Live failure does not fall back to mock success.
-- Test identifiers: EXT-004, EXT-009–EXT-014, EXT-021, EXT-022, EXT-025, EXT-027, VER-023.
+- Test identifiers: EXT-004, EXT-009–EXT-014, EXT-021, EXT-022, EXT-025, EXT-027, EXT-028, VER-023, E2E-005.
 
 ### REQ-012
 
@@ -164,25 +167,63 @@ Aggregation rules:
 - Any required field that is not `VERIFIED` produces `REVIEW_REQUIRED`.
 - Identity, hash, type, or page-boundary mismatches produce `VERIFICATION_FAILED`.
 - `VERIFIED_WITHIN_SUPPORTED_SCOPE` is not financial approval.
+- Extraction `needs_review`, including uncertain fields, cannot produce a fully verified document outcome.
+
+## Foundation pipeline outcomes
+
+The Day 001 foundation pipeline connects ingestion, extraction, schema validation, evidence verification, and semantic verification. It does not run business rules or human approval.
+
+Pipeline outcomes:
+
+- `INGESTION_FAILED`
+- `PROVIDER_FAILED`
+- `RESPONSE_VALIDATION_FAILED`
+- `EXTRACTION_INCOMPLETE`
+- `VERIFICATION_FAILED`
+- `REVIEW_REQUIRED`
+- `VERIFIED_WITHIN_SUPPORTED_SCOPE`
+
+`VERIFIED_WITHIN_SUPPORTED_SCOPE` is never financial approval.
+
+## Foundation test identifiers
+
+| ID | Expectation |
+| --- | --- |
+| E2E-001 | Valid TXT invoice passes with mock |
+| E2E-002 | Valid PDF invoice passes |
+| E2E-003 | Valid contract passes |
+| E2E-004 | Malformed document stops before extraction |
+| E2E-005 | Provider failure cannot produce verified output |
+| E2E-006 | Invalid structured output cannot reach successful semantic verification |
+| E2E-007 | Schema-valid incorrect amount requires review |
+| E2E-008 | Genuine subtotal quote cannot verify the total |
+| E2E-009 | Missing required information cannot fully verify |
+| E2E-010 | Conflicting source values require review |
+| E2E-011 | Untrusted instructions cannot trigger actions |
+| E2E-012 | Document identity stays consistent |
+| E2E-013 | Mock output is labeled mock |
+| E2E-014 | Verified extraction does not pay or approve |
+| VER-028 | Uncertain extracted fields cannot fully verify |
+| EXT-028 | Unexpected provider exceptions fail safely |
 
 ## Requirement-to-test traceability matrix
 
-| Requirement | Evidence | Tests / artifacts | Coverage in Day 001 Task 004 |
+| Requirement | Evidence | Tests / artifacts | Coverage in Day 001 Task 005 |
 | --- | --- | --- | --- |
-| REQ-001 | Local TXT/PDF ingestion | ING-001–ING-018, VER fixtures A–H | Implemented for local ingestion |
-| REQ-002 | Content identity; verification uses ingestion identity | ING-010–ING-012, EXT-016, VER-009, VER-010 | Implemented for identity assignment and verification identity checks |
-| REQ-003 | Domain schemas and provider response models | EXT-001, EXT-002, EXT-005–EXT-008, VER-016 | Implemented for extraction schema validation |
-| REQ-004 | Explicit missing fields; verification does not invent values | EXT-003, VER-008, VER-020 | Implemented at extraction and verification completeness level |
+| REQ-001 | Local TXT/PDF ingestion and foundation pipeline | ING-001–ING-018, E2E-001–E2E-004 | Implemented for local ingestion and offline foundation flow |
+| REQ-002 | Content identity preserved through the pipeline | ING-010–ING-012, EXT-016, VER-009, VER-010, E2E-012 | Implemented for identity assignment and pipeline identity checks |
+| REQ-003 | Domain schemas and provider response models | EXT-001, EXT-002, EXT-005–EXT-008, E2E-006 | Implemented for extraction schema validation |
+| REQ-004 | Explicit missing and uncertain fields | EXT-003, VER-008, VER-020, VER-028, E2E-009 | Implemented at extraction, verification, and pipeline completeness level |
 | REQ-005 | Independently located quotes; derived offsets | EXT-001, EXT-019, VER-004, VER-011–VER-013 | Implemented for supported evidence location |
-| REQ-006 | Schema validity is not verification | EXT-018, VER-003, VER-024 | Implemented for schema-valid incorrect claims |
-| REQ-007 | Independent source-label checks for documented layouts | VER-001, VER-002, VER-005–VER-007, VER-015, VER-016, VER-018, VER-019 | Partial: in-document field verification only; cross-document business checks remain unimplemented |
+| REQ-006 | Schema validity is not verification | EXT-018, VER-003, VER-024, E2E-007 | Implemented for schema-valid incorrect claims |
+| REQ-007 | Independent source-label checks for documented layouts | VER-001, VER-002, VER-005–VER-007, E2E-008, E2E-010 | Partial: in-document field verification only; cross-document business checks remain unimplemented |
 | REQ-008 | Exact-file hash identity only | ING-010–ING-012 | Not implemented: business duplicate detection absent |
-| REQ-009 | Incomplete or unverified required fields require review | VER-008, VER-014, VER-015, VER-017, VER-019, VER-023, VER-024 | Partial: status routing only; no review UI |
-| REQ-010 | In-memory verification metadata | EXT-001, EXT-026, VER-027 | Partial: in-memory evidence only; no audit store |
-| REQ-011 | Provider failure cannot yield a verified document | EXT-004, EXT-009–EXT-014, VER-023 | Implemented for extraction and verification fail-safe handling |
+| REQ-009 | Incomplete or unverified results require review | E2E-004–E2E-010, VER-028 | Partial: pipeline status routing only; no review UI |
+| REQ-010 | In-memory pipeline and verification metadata | EXT-001, EXT-026, VER-027, E2E-013 | Partial: in-memory evidence only; no audit store |
+| REQ-011 | Provider failure cannot yield a verified document | EXT-028, VER-023, E2E-005, E2E-006 | Implemented for extraction, verification, and pipeline fail-safe handling |
 | REQ-012 | Placeholders, ignore rules, redacted errors | EXT-022, `tests/unit/test_repository_safety.py` | Implemented for repository hygiene |
-| REQ-013 | Untrusted instructions remain inert during verification | EXT-017, VER-021 | Implemented for documented fixtures; not a complete prompt-injection defense |
-| REQ-014 | No payment path; verification is not approval | VER-026, repository inspection | Partial: prohibition recorded; no payment subsystem exists |
+| REQ-013 | Untrusted instructions remain inert | EXT-017, VER-021, E2E-011 | Implemented for documented fixtures; not a complete prompt-injection defense |
+| REQ-014 | No payment path; verification is not approval | VER-026, E2E-014 | Partial: prohibition recorded; no payment subsystem exists |
 
 ## Verification test identifiers
 
@@ -218,7 +259,7 @@ Aggregation rules:
 
 ## Extraction test identifiers
 
-EXT-001 through EXT-027 remain as defined in Task 003.
+EXT-001 through EXT-027 remain as defined in Task 003. EXT-028 covers unexpected provider exceptions.
 
 ## Ingestion test identifiers
 

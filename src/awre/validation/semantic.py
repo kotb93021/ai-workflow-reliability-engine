@@ -302,6 +302,21 @@ def verify_field(
         _independent_source_observation(field_name, labeled, labels)
     )
 
+    if field.presence is FieldPresence.UNCERTAIN:
+        return _result(
+            field_name=field_name,
+            extracted=extracted,
+            source=source_value,
+            status=FieldVerificationStatus.AMBIGUOUS,
+            reason_code="EXTRACTION_UNCERTAIN",
+            explanation="extracted field is marked uncertain and cannot be fully verified",
+            document_id=document_id,
+            rule_id=rule_id,
+            page_number=None if source_item is None else source_item.page_number,
+            span=None if source_item is None else _span_from_label(source_item),
+            quote=None if source_item is None else source_item.line_text,
+        )
+
     if field.presence is FieldPresence.MISSING or field.value is None:
         status = FieldVerificationStatus.MISSING
         reason = "MISSING_REQUIRED_FIELD" if field_name != "currency" else "MISSING_CURRENCY"

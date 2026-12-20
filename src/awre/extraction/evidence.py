@@ -21,3 +21,4 @@ class ExecutionEvidence:
     duration_ms: int
     token_usage: TokenUsage | None
     mock_generated: bool
+    response_model_version: str | None = None

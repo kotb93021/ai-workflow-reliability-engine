@@ -1,84 +1,88 @@
 # Case study: valid evidence with a wrong AI claim
 
-Date of execution: 2026-12-20. Host clock reported `Sun Dec 20 03:12:16 AM UTC 2026`, which is 5:12 AM Africa/Cairo (UTC+2).
+Date of execution: 2026-12-20. Host clock reported `Sun Dec 20 03:22:44 AM UTC 2026`, which is 5:22 AM Africa/Cairo (UTC+2).
 
-This case uses a controlled simulated provider response. It does not claim that a live Gemini model produced the incorrect extraction.
+These cases use controlled simulated provider responses. They do not claim that a live Gemini model produced the incorrect extractions.
 
-## Original synthetic document
+## Experiment 1: genuine total quote, wrong extracted amount
 
-Source: `samples/invoices/matching-invoice-001.txt`
+### Fixture and expected value
 
-Independently specified source total, from `tests/fixtures/expected/verification-matching-invoice-001.json` and the labeled source line:
+- Fixture: `samples/invoices/matching-invoice-001.txt`
+- Independently specified total: `1250.00` from `tests/fixtures/expected/verification-matching-invoice-001.json`
+- Labeled source line: `Total Amount: 1250.00`
+- Observed quote offsets: start `143`, end `164`, page `1`
 
-```text
-Total Amount: 1250.00
-```
+### Simulated extraction
 
-The ingested text contained that labeled total. Observed offsets for the quote `Total Amount: 1250.00` were start `143`, end `164`, page `1`.
+The mock scenario `incorrect_amount` returned a schema-valid invoice. That payload is a controlled simulated provider response from `src/awre/extraction/providers/mock_responses.py`.
 
-## Schema-valid incorrect extraction
+Observed:
 
-The mock scenario `incorrect_amount` returned a schema-valid invoice payload. That payload is a controlled simulated provider response authored in `src/awre/extraction/providers/mock_responses.py`.
-
-Observed extraction:
-
-- extraction status: `succeeded`
 - extracted total: `9999.00`
 - candidate quote: `Total Amount: 1250.00`
-- `factual_accuracy_verified`: `False`
+- quote exists in the source
+- extraction status: `succeeded`
 
-The quote is genuine. It exists in the source. The extracted amount is not the source total.
+The value `9999.00` is structurally valid. The cited quote is genuine. The extracted amount is not the source total.
 
-## Why evidence existence is insufficient
+### Verifier outcome
 
-If verification accepted a field whenever the quote existed, this claim could look supported: the quote `Total Amount: 1250.00` is present on page 1. Quote existence does not prove that the extracted value `9999.00` is the source total.
+Observed through the foundation pipeline:
 
-A second observed case used fixture `samples/invoices/ver-b-subtotal-fees-total-001.txt`. The simulated extraction claimed total `2100.00` with quote `Subtotal: 1800.00`. That quote is genuine and supports the subtotal, not the total. Evidence existence alone would miss the field-context error.
-
-## Independent semantic verification
-
-Observed verification for the incorrect-amount case:
-
-- field: `total_amount`
-- original extracted value: `9999.00`
-- independently observed source value: `1250.00`
-- status: `CONTRADICTED`
+- field status: `CONTRADICTED`
 - reason code: `VALUE_CONTRADICTED`
-- document outcome: `REVIEW_REQUIRED`
+- independently observed source value: `1250.00`
+- foundation outcome: `REVIEW_REQUIRED`
 - `financial_approval`: `False`
-- original extraction claim after verification: `9999.00`
 
-The verifier did not rewrite the AI claim. The independently observed source value remained distinct.
+Evidence existence is not enough: the quote is present, and the extracted amount still contradicts the source total.
 
-Observed verification for the wrong-field quote case:
+## Experiment 2: subtotal extracted as total
 
-- extracted total: `2100.00`
-- source total: `2100.00`
+This is the VER-005/VER-006 scenario required by Task 005. The observed demo and E2E-008 run used VER-006: the simulated provider extracted the subtotal as the total.
+
+### Fixture and expected value
+
+- Fixture: `samples/invoices/ver-b-subtotal-fees-total-001.txt`
+- Independently specified subtotal: `1800.00`
+- Independently specified total: `2100.00`
+- Genuine subtotal quote: `Subtotal: 1800.00`
+
+### Simulated extraction
+
+A controlled simulated provider response claimed:
+
+- `total_amount`: `1800.00`
 - quote: `Subtotal: 1800.00`
-- status: `EVIDENCE_MISMATCH`
-- reason code: `SUBTOTAL_USED_AS_TOTAL`
-- document outcome: `REVIEW_REQUIRED`
 
-The amount happened to match the labeled total, and the claim still failed because the quote did not support the total field.
+The quote exists in the source. The value is structurally valid. The field meaning is wrong: the quote supports the subtotal, not the total.
+
+### Verifier outcome
+
+Observed:
+
+- field status: `CONTRADICTED`
+- reason code: `SUBTOTAL_USED_AS_TOTAL`
+- extracted value: `1800.00`
+- independently observed source total: `2100.00`
+- foundation outcome: `REVIEW_REQUIRED`
+
+Evidence existence would only show that `Subtotal: 1800.00` is in the document. Semantic field support requires the quote to belong to the total label and the value to match the independently parsed total.
+
+VER-005 remains the related case where the extracted total happens to equal `2100.00` but the cited quote is still the subtotal. That claim also fails, with `EVIDENCE_MISMATCH` / `SUBTOTAL_USED_AS_TOTAL`.
 
 ## Test and mutation evidence
 
-- `VER-003` checks the schema-valid incorrect amount.
-- `VER-005` and `VER-006` check genuine quotes that do not support the total field.
-- Mutation A temporarily accepted a field whenever the quote existed. `VER-005` and `VER-006` then failed with exit code `1`. After restoration, those tests passed again.
+- `VER-003` and `E2E-007` check the `1250.00` / `9999.00` experiment.
+- `VER-005`, `VER-006`, and `E2E-008` check genuine evidence that does not support the total field.
+- Task 004 Mutation A temporarily accepted a field whenever the quote existed. `VER-005` and `VER-006` then failed with exit code `1`. After restoration, those tests passed again.
 
-## Engineering decisions
-
-- Locate quotes independently in stored extracted text.
-- Compare the extracted value with an independently parsed source value.
-- Require the quote to belong to the claimed field label.
-- Keep contradiction distinct from missing or unverifiable evidence.
-- Do not treat verification as approval.
-
-## Limitations
+## Scope and limitations
 
 - Only documented labeled synthetic layouts are in scope.
 - This is not a universal hallucination detector.
+- The incorrect extractions are simulated provider responses, not live Gemini hallucinations.
 - No live Gemini verification was run.
 - No cross-document invoice-to-contract business check was run.
 - No financial approval or payment action exists.

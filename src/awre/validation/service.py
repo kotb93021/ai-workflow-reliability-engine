@@ -187,7 +187,10 @@ class VerificationService:
             if item.field_name not in required
             and item.status is not FieldVerificationStatus.VERIFIED
         ]
-        if fully_verified and not optional_blocking:
+        extraction_blocks_verification = extraction.status.review_required
+        if extraction_blocks_verification:
+            review_reasons.append("EXTRACTION_REVIEW_REQUIRED")
+        if fully_verified and not optional_blocking and not extraction_blocks_verification:
             outcome = DocumentVerificationOutcome.VERIFIED_WITHIN_SUPPORTED_SCOPE
         else:
             outcome = DocumentVerificationOutcome.REVIEW_REQUIRED

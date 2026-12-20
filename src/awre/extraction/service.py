@@ -20,6 +20,7 @@ from awre.extraction.errors import (
     ExtractionError,
     InvalidResponseError,
     RefusedOrBlockedError,
+    UnknownProviderError,
 )
 from awre.extraction.evidence import ExecutionEvidence
 from awre.extraction.money import parse_provider_money
@@ -92,6 +93,12 @@ class ExtractionService:
             outcome = "failed"
             error_category = exc.category
             response = None
+        except Exception:
+            wrapped = UnknownProviderError("provider failed unexpectedly")
+            result = _failed_result(document, execution_id, wrapped)
+            outcome = "failed"
+            error_category = wrapped.category
+            response = None
         duration_ms = int((time.perf_counter() - started) * 1000)
         evidence = ExecutionEvidence(
             execution_id=execution_id,
@@ -106,6 +113,9 @@ class ExtractionService:
             duration_ms=duration_ms,
             token_usage=None if response is None else response.usage,
             mock_generated=self._provider.mode == "mock",
+            response_model_version=(
+                None if response is None else response.response_model_version
+            ),
         )
         return ExtractionOutcome(result=result, evidence=evidence)
 

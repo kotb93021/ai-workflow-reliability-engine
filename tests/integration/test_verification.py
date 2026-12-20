@@ -608,6 +608,20 @@ def test_ver_model_offsets_are_ignored() -> None:
     assert total.source_span.start_offset != 0 or expected["total_quote"] == ingested.extracted_text[: len(expected["total_quote"])]
 
 
+def test_ver_028_uncertain_extracted_field_cannot_fully_verify() -> None:
+    expected = _expected("verification-matching-invoice-001.json")
+    ingested = _ingest(expected["source_path"], DocumentKind.INVOICE)
+    payload = json.loads(invoice_payload())
+    payload["invoice_id"]["uncertain"] = True
+    payload["invoice_id"]["uncertainty_reason"] = "simulated uncertainty"
+    outcome = _extract(ingested, StaticProvider(json.dumps(payload)))
+    report = _verify(ingested, outcome)
+    assert outcome.result.status.state is ProcessingState.NEEDS_REVIEW
+    assert _field(report, "invoice_id").status is FieldVerificationStatus.AMBIGUOUS
+    assert _field(report, "invoice_id").reason_code == "EXTRACTION_UNCERTAIN"
+    assert report.outcome is DocumentVerificationOutcome.REVIEW_REQUIRED
+
+
 def test_verification_fixtures_are_synthetic_and_independent() -> None:
     fixture_ids = [
         "ver-a-valid-total-001",
