@@ -45,8 +45,13 @@ EXPECTED_TABLES = {
     "workflow_executions",
     "workflow_events",
     "review_items",
+    # Schema version 2 (Day 003 Task 002, REQ-046)
+    "review_states",
+    "review_decisions",
 }
 EXPECTED_INDEXES = {
+    "idx_review_states_state",
+    "idx_review_decisions_item",
     "idx_dedup_registered_record",
     "idx_dedup_existing_record",
     "idx_workflow_dedup_execution",
@@ -74,7 +79,7 @@ def rw(path: Path) -> sqlite3.Connection:
 def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     assert not path.exists()
-    assert Database(path).initialize() == 1
+    assert Database(path).initialize() == 2
 
     assert tables(path) == EXPECTED_TABLES
     indexes = {
@@ -83,7 +88,10 @@ def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_
     }
     assert indexes == EXPECTED_INDEXES
     rows = query(path, "SELECT version, name FROM schema_migrations")
-    assert [tuple(row) for row in rows] == [(1, "initial persistence schema")]
+    assert [tuple(row) for row in rows] == [
+        (1, "initial persistence schema"),
+        (2, "review state and decision history"),
+    ]
     # WAL mode is persistent in the file, so an independent connection sees it.
     assert query(path, "PRAGMA journal_mode")[0][0] == "wal"
 
@@ -102,18 +110,18 @@ def test_per_002_repeated_initialization_changes_nothing(tmp_path: Path) -> None
     schema_before = [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")]
     applied_before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")]
     for _ in range(3):
-        assert Database(path).initialize() == 1
+        assert Database(path).initialize() == 2
     assert [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")] == schema_before
     assert [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")] == applied_before
     assert count(path, "invoice_records") == 1
-    assert Database(path).schema_version() == 1
+    assert Database(path).schema_version() == 2
 
 
 def test_per_003_newer_schema_is_rejected_without_modification(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     Database(path).initialize()
     conn = rw(path)
-    conn.execute("INSERT INTO schema_migrations VALUES (2, 'future', ?, '2030-01-01T00:00:00+00:00')", ("b" * 64,))
+    conn.execute("INSERT INTO schema_migrations VALUES (3, 'future', ?, '2030-01-01T00:00:00+00:00')", ("b" * 64,))
     conn.close()
     before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")]
 
@@ -634,7 +642,9 @@ def test_per_040_only_the_persistence_package_imports_sqlite() -> None:
         "awre/persistence/errors.py",
         "awre/persistence/ledger.py",
         "awre/persistence/migrations.py",
+        "awre/persistence/reads.py",
         "awre/persistence/registry.py",
+        "awre/persistence/reviews.py",
         "awre/persistence/serialization.py",
         "awre/persistence/unit_of_work.py",
     }

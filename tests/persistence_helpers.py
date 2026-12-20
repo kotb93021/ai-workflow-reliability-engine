@@ -180,3 +180,70 @@ EMPTY_COUNTS = {
     "workflow_events": 0,
     "review_items": 0,
 }
+
+# ----------------------------------------------------------------------------- schema version 1
+
+V1_TABLES = (
+    "invoice_records",
+    "deduplication_executions",
+    "workflow_executions",
+    "workflow_events",
+    "review_items",
+)
+
+
+def dump_v1_tables(path: Path) -> dict[str, list[tuple[Any, ...]]]:
+    """Every row of every version 1 table, read through an independent read-only connection."""
+
+    with raw_reader(path) as conn:
+        return {
+            table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()]  # noqa: S608
+            for table in V1_TABLES
+        }
+
+
+def make_v1_database_with_cases(path: Path) -> list[str]:
+    """A version 1 database holding real workflow results, written by the real workflow code.
+
+    Only migration 1 is applied and the stores are assembled by hand, so migration 2 is not run.
+    Returns the routing outcomes of the three runs.
+    """
+
+    from awre.persistence.database import Database
+    from awre.persistence.ledger import SqliteWorkflowLedger
+    from awre.persistence.migrations import MIGRATION_V1, apply_migrations
+    from awre.persistence.registry import SqliteRegistry
+    from awre.persistence.unit_of_work import SqliteFinalizationBoundary, SqliteSession
+    from tests.workflow_helpers import CONFLICT_AMOUNT, OTHER_INVOICE
+
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    try:
+        assert apply_migrations(conn, (MIGRATION_V1,)) == 1
+    finally:
+        conn.close()
+    session = SqliteSession(Database(path))
+    registry = SqliteRegistry(session)
+    ledger = SqliteWorkflowLedger(session)
+    provider = SwitchableProvider()
+    business = BusinessValidationService()
+    dedup = DeduplicationService(registry)
+    service = WorkflowService(
+        FoundationPipeline(provider), business, dedup, ledger, None, finalization=SqliteFinalizationBoundary(session)
+    )
+    harness = Harness(
+        provider=provider,
+        registry=registry,  # type: ignore[arg-type]
+        ledger=ledger,
+        service=service,
+        business=business,
+        dedup=dedup,
+    )
+    try:
+        results = [
+            harness.run(key="v1-a"),
+            harness.run(invoice=OTHER_INVOICE, key="v1-b"),
+            harness.run(invoice=CONFLICT_AMOUNT, key="v1-c"),
+        ]
+    finally:
+        session.close()
+    return [result.routing_outcome.value for result in results]

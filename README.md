@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. An API, n8n, webhooks, a dashboard, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. n8n, webhooks, a dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -28,8 +28,9 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Durable SQLite persistence (`awre.persistence`: schema v1 with checksummed migrations, persistent registry and ledger, persisted review items and ordered events, exact `Decimal` text, validated on load) | IMPLEMENTED, OFFLINE VERIFIED (standard-library `sqlite3`, one file on one machine, synthetic data; optional, in-memory remains the default) |
 | Atomic workflow finalization (registration, dedup result, workflow result, events and review item in one transaction; in-transaction idempotency recheck; fault points A to G; rolled-back and uncertain outcome classes) | IMPLEMENTED, OFFLINE VERIFIED (threads with separate connections and sequential separate processes; not distributed, not exactly-once, concurrent provider calls are not prevented) |
 | Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`; the database enforces both as 0) |
-| Approval interface, review queue interface, notifications | NOT IMPLEMENTED (review items are stored but nothing reads or resolves them) |
-| FastAPI, n8n, webhooks, dashboard | NOT IMPLEMENTED |
+| Local FastAPI backend (`awre.api`: submission with required `Idempotency-Key`, bounded uploads, durable history, invoice records, review queue, metrics, Swagger UI) | IMPLEMENTED, OFFLINE VERIFIED (default mode is the labeled offline simulation of 5 bundled synthetic documents; local and unauthenticated; no live provider call was made through the API) |
+| Human review state management (OPEN, ACKNOWLEDGED, CORRECTION_REQUESTED, CLOSED; optimistic version check; append-only decision history; schema v2 migration) | IMPLEMENTED, OFFLINE VERIFIED (a decision is a case event, not a financial approval; no reviewer identity) |
+| Approval interface, notifications, n8n, webhooks, dashboard, production authentication | NOT IMPLEMENTED |
 | Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
 | Static analysis (`ruff`, `mypy`) | NOT RUN (not installed in this environment) |
 
@@ -37,7 +38,9 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 
 - Python 3.12 or later (offline suite observed passing on CPython 3.12.10 on Windows)
 - Runtime packages pinned in `pyproject.toml`: `pydantic==2.14.4`, `pypdf==7.4.2`, `google-genai==3.12.0`
-- Test extra: `pytest==9.2.0` via `.[dev]`
+- API extra (`.[api]`): `fastapi==0.168.3`, `uvicorn==0.58.0`, `python-multipart==0.0.37`. The core engine does not import them.
+- Test extra (`.[dev]`): `pytest==9.2.0`, `httpx==0.29.0` (the API tests need both extras: `.[api,dev]`)
+- Observed in this environment: CPython 3.12.10, starlette 1.11.2 (installed by FastAPI), anyio 4.16.0, h11 0.16.0
 
 ## Setup on Windows (PowerShell)
 
@@ -49,7 +52,7 @@ git pull origin main
 
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -U pip
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[api,dev]"
 ```
 
 If the repository already exists locally, skip the clone and run `git checkout main` and `git pull origin main` inside it.
@@ -67,7 +70,7 @@ git checkout main && git pull origin main
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[api,dev]"
 ```
 
 The bash flow was verified on earlier Day 001 Linux hosts. It was not re-run in the most recent session.
@@ -162,6 +165,97 @@ stores.close()
 
 Build one `stores` per thread (one connection per thread). The registry, the ledger and the boundary from one `open_stores()` call share a connection, which is what makes the finalization transaction atomic. Database files (`*.db`, `*.db-wal`, `*.db-shm`, `*.db-journal`) are ignored by Git and must never be committed.
 
+## HTTP API (Day 003 Task 002)
+
+A small local FastAPI backend over the existing engine. **It is a local demo API: no authentication, no TLS, no rate limiting, offline and simulated by default.** It binds to `127.0.0.1` and must not be exposed to a network.
+
+### Start it (Windows PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[api,dev]"
+.\.venv\Scripts\python.exe -m awre.api
+```
+
+Then open Swagger UI at <http://127.0.0.1:8000/docs> (OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>, health: <http://127.0.0.1:8000/health>). Stop the server with `Ctrl+C`. Options: `--host`, `--port`. A non-loopback host is refused unless `--i-understand-this-api-is-unauthenticated` is also given. The database is `runtime\awre-api.db` (ignored by Git); override it with `$env:AWRE_API_DATABASE_PATH`.
+
+Submit the bundled synthetic documents from a second PowerShell window (use `curl.exe`, not the `curl` alias):
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/v1/workflows -H "Idempotency-Key: demo-001" `
+  -F "contract=@samples\contracts\valid-contract-001.txt;type=text/plain" `
+  -F "invoice=@samples\invoices\matching-invoice-001.txt;type=text/plain"
+```
+
+### Modes
+
+| Mode | How | Behavior |
+| --- | --- | --- |
+| `offline` (default) | nothing to set | The labeled `offline-demo-simulated` provider replays the five bundled synthetic documents (closed catalog keyed by content hash). It is **not an AI model** and refuses any other document (`DEMO_DOCUMENT_NOT_SUPPORTED`). `.env` is never read; no key is needed. |
+| `gemini` | server environment only: `AWRE_API_MODE=gemini`, `AWRE_PROVIDER=gemini`, `AWRE_ENABLE_LIVE_LLM=true`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Calls the live provider. Missing variables stop the server at start-up (naming only the variables); there is no silent fallback. **Not exercised in Day 003 Task 002.** |
+
+### Endpoints
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /health` | Service health, schema version, mode, `simulated`, `live_provider_called` |
+| `POST /api/v1/workflows` | Multipart `contract` + `invoice` files, required `Idempotency-Key` header; runs the workflow and stores the result |
+| `GET /api/v1/workflows` | Stored executions, oldest first; filter `outcome`; `limit` (1 to 200, default 50), `offset` |
+| `GET /api/v1/workflows/{execution_id}` | One stored execution with stage results, ordered events, business and duplicate reports |
+| `GET /api/v1/invoices` | Registered invoice records (exact decimal text); filters `invoice_id`, `currency` |
+| `GET /api/v1/reviews` | Review queue; filters `state`, `routing_outcome` |
+| `GET /api/v1/reviews/{review_item_id}` | One review item, its state and its decision history |
+| `POST /api/v1/reviews/{review_item_id}/decision` | JSON `{"disposition", "expected_version", "note"?}`; records a case decision |
+| `GET /api/v1/metrics` | Counts of persisted rows (executions by outcome, invoices, reviews by state, decisions, open cases) |
+
+Responses use `{"api_version": "v1", "data": ...}`; errors use `{"api_version": "v1", "error": {"code", "message", "retryable", "details"}}`. **HTTP 200 does not mean an invoice is correct:** read `data.outcome`. Retryable failures are 503; for `COMMIT_OUTCOME_UNCERTAIN` repeat the same request with the same key. The full status-code table is in `docs/requirements/requirements.md` and `docs/decisions/ADR-019-api-contract-and-error-semantics.md`.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    C[Client] --> U[Uvicorn 127.0.0.1]
+    U --> M[Body limit middleware]
+    M --> R[FastAPI routers]
+    R -->|worker thread| S[PersistentStores]
+    S --> W[WorkflowService: ingestion, extraction, verification,<br/>business rules, deduplication, routing]
+    W --> P[Provider: offline-demo-simulated<br/>or Gemini by server config]
+    S --> DB[(SQLite schema v2)]
+```
+
+### Human review states
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN
+    OPEN --> ACKNOWLEDGED: ACKNOWLEDGE
+    OPEN --> CORRECTION_REQUESTED: REQUEST_CORRECTION
+    OPEN --> CLOSED: CLOSE_CASE
+    ACKNOWLEDGED --> CORRECTION_REQUESTED: REQUEST_CORRECTION
+    ACKNOWLEDGED --> CLOSED: CLOSE_CASE
+    CORRECTION_REQUESTED --> ACKNOWLEDGED: ACKNOWLEDGE
+    CORRECTION_REQUESTED --> CLOSED: CLOSE_CASE
+```
+
+A decision must send the `expected_version` it last read; a stale version is a 409 and nothing is recorded. A decision is **not** a financial approval and triggers nothing: no payment, no notification, no webhook. The recorded actor is always `UNAUTHENTICATED_LOCAL_REQUEST`.
+
+### Database migration
+
+Schema version 2 adds `review_states` and the append-only `review_decisions` (ADR-020). The published version 1 migration is unchanged. An existing version 1 database upgrades in place on first start, and each existing review item becomes `OPEN` at version 1. A database from a newer version is refused.
+
+### Offline API demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offline_api_demo.py
+```
+
+Runs nine scenarios (valid new invoice, genuine overbilling, wrong simulated AI extraction, exact duplicate, idempotent replay, idempotency conflict, review acknowledgement, stale review version, persistent history after restart) on a temporary database, then starts a real server on a free `127.0.0.1` port for a loopback smoke test (health, Swagger UI, submission, replay, oversize upload, review decision, restart), and stops every server it started. The exit code is 0 only if all checks pass. Everything is simulated; no `.env` is read and no network request leaves the machine.
+
+### API security and deployment limits
+
+- No authentication or authorization, no TLS, no rate limiting, no CORS configuration: local use only.
+- Uploads: two files, per-file limit (`AWRE_MAX_FILE_BYTES`) and a total body limit of twice that plus 16 KiB, PDF page limit, content-based type detection, generated on-disk names, temporary directories removed after every request.
+- The persisted `source_filename` is the generated name; the client's filename is returned only in the submission response.
+- Not implemented: webhooks, n8n, dashboard, notifications, payment or approval endpoints, extraction caching, key expiry, multi-user review ownership.
 ## Live Gemini smoke test
 
 Status: **EXECUTED ONCE ON 2026-12-20 AND PASSED** (one synthetic invoice; details in `docs/verification/day-001-windows-setup.md`).
@@ -193,7 +287,8 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Workflow orchestration verification: `docs/verification/day-002-task-003.md`
 - Day 002 quality gate: `docs/verification/day-002-quality-gate.md`
 - Persistence and atomic finalization verification: `docs/verification/day-003-task-001.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`
+- API and human review verification: `docs/verification/day-003-task-002.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`
 - Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
@@ -203,6 +298,8 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Workflow idempotency and recovery: `docs/decisions/ADR-016-workflow-idempotency-and-recovery.md`
 - SQLite persistence: `docs/decisions/ADR-017-sqlite-persistence.md`
 - Atomic workflow finalization: `docs/decisions/ADR-018-atomic-workflow-finalization.md`
+- API contract and error semantics: `docs/decisions/ADR-019-api-contract-and-error-semantics.md`
+- Human review state management: `docs/decisions/ADR-020-human-review-state-management.md`
 
 ## Safety
 

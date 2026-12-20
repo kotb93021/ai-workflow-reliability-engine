@@ -1,0 +1,10 @@
+SYNTHETIC INVOICE
+Document ID: SYN-INVOICE-API-DEMO-001
+Invoice ID: INV-2090
+Vendor: Northwind Demo Supplies LLC
+Invoice Date: 2026-02-10
+Currency: USD
+Total Amount: 1250.00
+Contract Reference: CTR-1001
+Description: Synthetic invoice for the offline API demo. A simulated reader misreads its total.
+This document is fictional. It contains no real personal, customer, employer, or financial information.

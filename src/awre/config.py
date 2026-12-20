@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -189,13 +191,37 @@ class Settings:
     __str__ = __repr__
 
 
+#: Explicit settings for the current execution context (REQ-039). When set, ``load_settings()``
+#: returns them without reading the process environment or any ``.env`` file. A context
+#: variable is used instead of mutating ``os.environ`` so concurrent threads cannot affect one
+#: another; each worker thread sets and clears its own value.
+_SETTINGS_OVERRIDE: ContextVar[Settings | None] = ContextVar("awre_settings_override", default=None)
+
+
+@contextmanager
+def use_settings(settings: Settings) -> Iterator[None]:
+    """Make ``load_settings()`` return ``settings`` in this context only, reading no file."""
+
+    token = _SETTINGS_OVERRIDE.set(settings)
+    try:
+        yield
+    finally:
+        _SETTINGS_OVERRIDE.reset(token)
+
+
 def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings from the process environment and the local ``.env`` file.
 
     ``env_file`` overrides the default location. A missing file is not an
     error. Malformed content raises ``ConfigError``. Secrets are not required.
+    Inside ``use_settings(...)`` the explicit settings are returned instead and no file is
+    read, unless a specific ``env_file`` is requested.
     """
 
+    if env_file is None:
+        override = _SETTINGS_OVERRIDE.get()
+        if override is not None:
+            return override
     path = default_env_file() if env_file is None else env_file
     source = _Source(os.environ, read_dotenv(path))
     return Settings(

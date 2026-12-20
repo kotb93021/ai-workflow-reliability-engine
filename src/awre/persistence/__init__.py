@@ -31,8 +31,11 @@ from awre.persistence.faults import (
     AFTER_COMMIT,
     AFTER_DEDUP_RESULT,
     AFTER_INVOICE_REGISTRATION,
+    AFTER_REVIEW_DECISION_INSERT,
     AFTER_REVIEW_ITEM,
+    AFTER_REVIEW_STATE_UPDATE,
     AFTER_WORKFLOW_RESULT,
+    REVIEW_FAULT_POINTS,
     BEFORE_COMMIT,
     BEFORE_INVOICE_REGISTRATION,
     FAULT_POINTS,
@@ -42,7 +45,18 @@ from awre.persistence.faults import (
 )
 from awre.persistence.ledger import SqliteWorkflowLedger
 from awre.persistence.migrations import LATEST_SCHEMA_VERSION, MIGRATIONS
+from awre.persistence.reads import (
+    Page,
+    PersistedMetrics,
+    ReadBusyError,
+    ReadError,
+    ReadStoredDataError,
+    SqliteReadRepository,
+    StoredReview,
+    StoredWorkflow,
+)
 from awre.persistence.registry import SqliteRegistry
+from awre.persistence.reviews import DecisionOutcome, SqliteReviewStore
 from awre.persistence.unit_of_work import SqliteFinalizationBoundary, SqliteSession
 
 
@@ -59,6 +73,8 @@ class PersistentStores:
     registry: SqliteRegistry
     ledger: SqliteWorkflowLedger
     boundary: SqliteFinalizationBoundary
+    reviews: SqliteReviewStore
+    reads: SqliteReadRepository
 
     def close(self) -> None:
         self.session.close()
@@ -83,11 +99,26 @@ def open_stores(
         registry=SqliteRegistry(session),
         ledger=SqliteWorkflowLedger(session),
         boundary=SqliteFinalizationBoundary(session),
+        reviews=SqliteReviewStore(session),
+        reads=SqliteReadRepository(session),
     )
 
 
 __all__ = [
     "AFTER_COMMIT",
+    "AFTER_REVIEW_DECISION_INSERT",
+    "AFTER_REVIEW_STATE_UPDATE",
+    "DecisionOutcome",
+    "Page",
+    "PersistedMetrics",
+    "REVIEW_FAULT_POINTS",
+    "ReadBusyError",
+    "ReadError",
+    "ReadStoredDataError",
+    "SqliteReadRepository",
+    "SqliteReviewStore",
+    "StoredReview",
+    "StoredWorkflow",
     "AFTER_DEDUP_RESULT",
     "AFTER_INVOICE_REGISTRATION",
     "AFTER_REVIEW_ITEM",

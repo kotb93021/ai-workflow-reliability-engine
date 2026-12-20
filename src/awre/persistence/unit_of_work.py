@@ -98,6 +98,30 @@ class SqliteSession:
         except sqlite3.Error as error:
             raise translate_sqlite_error(error) from error
 
+    # -------------------------------------------------------------------- read
+
+    @contextmanager
+    def read(self) -> Iterator[None]:
+        """One consistent read snapshot for several queries (a deferred read transaction).
+
+        Under WAL a reader sees the database as of its first read and never blocks, or is
+        blocked by, the writer. Inside a write transaction, or inside another read, this does
+        nothing: the surrounding transaction already provides the snapshot.
+        """
+
+        if self._depth > 0 or self.conn.in_transaction:
+            yield
+            return
+        self.execute("BEGIN")
+        try:
+            yield
+        finally:
+            try:
+                if self.conn.in_transaction:
+                    self.conn.execute("ROLLBACK")
+            except sqlite3.Error as error:
+                raise translate_sqlite_error(error) from error
+
     # ------------------------------------------------------------------- write
 
     @contextmanager

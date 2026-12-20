@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 002 Task 003.
+Status: Day 003 Task 002.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). None of this claims human approval, an API, n8n, a dashboard, payment handling, production readiness, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). None of this claims financial approval, n8n, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -43,6 +43,18 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-035.** concurrent submissions through separate connections shall produce no duplicate invoice record, no second terminal result under one key, no duplicate review item, no partial state, and the documented conflict classifications; lock contention shall be bounded and explicit.
 - **REQ-036.** the database shall carry an explicit schema version in a migrations table with checksums; initialization shall be deterministic and repeatable, shall reject an unsupported newer schema and a tampered migration record, and shall never delete or recreate existing data on failure.
 - **REQ-037.** database failures shall map to explicit domain or operational failure results and never to a success; the in-memory implementations and their behavior shall remain available and unchanged; the database shall not store source documents or raw provider responses; no approval or payment action shall exist; database files shall not be tracked by Git.
+- **REQ-038.** the existing system shall be exposed through a small FastAPI application built by an application factory with injectable database configuration, provider factory, workflow-service factory, upload limits and runtime configuration; the domain, routing, workflow and persistence packages shall not import FastAPI; the application shall reuse `open_stores()`, `WorkflowService` and the finalization boundary rather than replace or duplicate them; each request shall create, use and close its own SQLite session in one thread, shall never share a session with a concurrent request, and shall not run synchronous document processing on the event loop.
+- **REQ-039.** the default API mode shall be offline and simulated. The offline provider shall answer only for the identified bundled synthetic demonstration documents, shall be labeled simulated, shall refuse every other document explicitly without fabricating an extraction, and shall not reuse test expected-value fixtures as an extraction implementation. Live Gemini shall be a separately configured mode enabled only by trusted server configuration; an HTTP request shall not be able to enable it, supply credentials, select a provider, or choose an external endpoint; there shall be no silent fallback from Gemini to the offline provider. The API, its tests and its demo shall not read the owner's `.env` file in offline mode.
+- **REQ-040.** `POST /api/v1/workflows` shall accept a multipart request with one contract file and one invoice file and a required `Idempotency-Key` header for the existing TXT and text-based PDF formats. The request body, each file and the multipart structure shall be bounded independently of `Content-Length`. File type shall not be trusted from the filename, extension or declared MIME type alone. Client filenames shall never be used as filesystem paths; files shall be written under application-controlled, isolated temporary directories that are removed after every request, and no filesystem path shall be exposed.
+- **REQ-041.** a submission shall run the existing `WorkflowService` with the persistent registry, ledger and finalization boundary and shall implement no extraction, verification, business or routing logic in the HTTP layer. The response shall preserve the workflow outcome, document identities, reason codes, execution references, review item reference, retry eligibility, idempotency outcome and provider mode, and shall always carry `financial_approval = false` and `payment_action = false`.
+- **REQ-042.** the API shall use a versioned (`api_version = "v1"`) JSON response envelope and a documented, tested mapping from workflow outcomes and failures to HTTP statuses and stable machine-readable error codes. A successful HTTP status shall not imply successful business validation. An unknown or unexpected outcome shall fail closed to a server error. Errors shall expose no stack trace, credential, raw SDK error, SQL, absolute path or raw provider request or response. For an uncertain commit the response shall instruct the client to retry the same request with the same idempotency key, and the server shall never generate a new key.
+- **REQ-043.** the API shall provide `GET /health`, `GET /api/v1/workflows`, `GET /api/v1/workflows/{execution_id}`, `GET /api/v1/invoices`, `GET /api/v1/reviews` and `GET /api/v1/reviews/{review_item_id}` through dedicated read methods with no SQL in HTTP handlers, validation of persisted models on load, bounded pagination, a stable documented order, documented filters, explicit 404 for an unknown resource, and dedicated response schemas that expose no complete source document or provider configuration. Health shall not call any provider.
+- **REQ-044.** `GET /api/v1/metrics` shall report only counts computed from persisted rows, read in one consistent snapshot, with documented definitions and limitations. It shall not report replays, conflicts, failures, provider calls or latencies, which are not recorded.
+- **REQ-045.** review management shall add the states `OPEN`, `ACKNOWLEDGED`, `CORRECTION_REQUESTED` and `CLOSED` with an explicit transition table. `POST /api/v1/reviews/{review_item_id}/decision` shall accept a disposition, an optional bounded note and the expected review version, shall record an append-only decision event (decision identity, review item, previous state, new state, resulting version, timestamp, note), shall update the state and write that event in one transaction, shall reject a stale version and an invalid transition explicitly, shall never alter the original workflow result, review item evidence or invoice record, shall make no claim of reviewer identity, and shall never approve, accept or pay anything. Closing a review closes the review case only.
+- **REQ-046.** review state and decision history shall be added by a new versioned migration (schema version 2). The published version 1 migration and its checksum shall not change. Existing databases shall migrate in place without data loss, existing review items shall become `OPEN` at version 1, and the migration shall be repeatable and shall never recreate a database.
+- **REQ-047.** the OpenAPI document served at `/openapi.json` and the interactive documentation at `/docs` shall describe the multipart fields, the idempotency header, response and error schemas, domain outcomes, HTTP mappings, review transitions, pagination, runtime modes and security limitations, with synthetic examples only and no credentials.
+- **REQ-048.** the API shall run locally on `127.0.0.1` by default. It is a local demonstration API with no authentication, authorization or TLS and shall not be described as publicly deployable. A reproducible offline demonstration (`scripts/offline_api_demo.py`) shall run against an isolated temporary database, label simulated provider results, require no API key, perform a real loopback HTTP smoke test, and stop every server it started.
+- **REQ-049.** the API shall not implement n8n, external webhooks, a dashboard, production authentication, financial approval, payment execution, extraction caching or automatic idempotency-key expiry.
 
 ## Layer separation
 
@@ -404,7 +416,7 @@ Pipeline outcomes:
 
 ## Requirement-to-test traceability matrix
 
-| Requirement | Evidence | Tests / artifacts | Coverage (through Day 002 Task 003) |
+| Requirement | Evidence | Tests / artifacts | Coverage (through Day 003 Task 002) |
 | --- | --- | --- | --- |
 | REQ-001 | Local TXT/PDF ingestion and foundation pipeline | ING-001–ING-018, E2E-001–E2E-004 | Implemented for local ingestion and offline foundation flow |
 | REQ-002 | Content identity preserved through the pipeline | ING-010–ING-012, EXT-016, VER-009, VER-010, E2E-012 | Implemented for identity assignment and pipeline identity checks |
@@ -441,8 +453,20 @@ Pipeline outcomes:
 | REQ-033 | Restart recovery by reopen and by separate process | PER-004, PER-015, PER-033 | Tested with reopened connections and one separate-process restart on Windows |
 | REQ-034 | Integrity: foreign keys, constraints, independent SQL checks, malformed data rejected | PER-009 to PER-011, PER-027, PER-028, PER-036, PER-038 | Implemented and verified by independent SQL |
 | REQ-035 | Concurrent submissions with separate connections | PER-024 to PER-026, PER-034 | Tested with threads and separate connections on one machine; provider calls may repeat; no production-scale claim |
-| REQ-036 | Schema versioning, migrations, newer schema rejected | PER-001 to PER-003 | Implemented; one migration (version 1) exists |
+| REQ-036 | Schema versioning, migrations, newer schema rejected | PER-001 to PER-003 | Implemented; two migrations (versions 1 and 2) exist |
 | REQ-037 | Safe failure mapping, in-memory preserved, no documents stored, no approval, no tracked database files | PER-027, PER-030, PER-031, PER-037, PER-039, PER-040 | Implemented; not a privacy-safe production store |
+| REQ-038 | Application factory, injectable configuration, per-request single-thread sessions, domain independent of FastAPI | API-001, API-043, API-047 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-039 | Offline simulated default provider, bundled-documents-only catalog, live mode only by server configuration, `.env` not read | API-042, API-048, API-049 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-040 | Multipart submission, idempotency header, bounded sizes, content checks, filename and path safety, temporary file cleanup | API-003, API-008, API-009, API-013 to API-020, API-046 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-041 | Durable submission through the existing workflow; preserved fields; approval and payment flags false | API-003 to API-007, API-010 to API-012, API-044 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-042 | Versioned envelope; outcome and failure to HTTP mapping; fail closed; sanitized errors; uncertain-commit retry instruction | API-004 to API-007, API-010, API-011, API-021 to API-025, API-040, API-045 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-043 | Health and persisted read endpoints; pagination; ordering; filters; 404 | API-002, API-026 to API-032 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-044 | Metrics from persisted data only | API-039 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-045 | Review states, transition table, decision endpoint, optimistic concurrency, atomic decision, immutable evidence | API-033 to API-037, API-044, REV-001 to REV-008 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-046 | Migration to schema version 2; version 1 unchanged; existing review items become OPEN | API-038, REV-009 to REV-011 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-047 | OpenAPI document and Swagger UI | API-041 | Implemented; offline verified (Day 003 Task 002) |
+| REQ-048 | Loopback default, offline API demo, real loopback smoke test | API-050, API-051, `scripts/offline_api_demo.py` | Implemented; offline verified (Day 003 Task 002) |
+| REQ-049 | Out-of-scope features absent | API-052 | Implemented; offline verified (Day 003 Task 002) |
 
 ## Configuration test identifiers
 
@@ -585,7 +609,7 @@ Expected rows, counts, and outcomes are written as literals in the tests or come
 
 | ID | Check |
 | --- | --- |
-| PER-001 | A new database is created with the six tables, the expected indexes, and schema version 1 |
+| PER-001 | A new database is created with the expected tables (the five version 1 data tables plus the migration record, and, since Day 003 Task 002, the two review tables), the expected indexes, and the latest schema version (2) |
 | PER-002 | Repeated initialization is safe and changes nothing |
 | PER-003 | A newer schema, a tampered migration record, and a foreign non-AWRE database are rejected without being modified |
 | PER-004 | A registered invoice survives closing and reopening, with the same values |
@@ -626,6 +650,143 @@ Expected rows, counts, and outcomes are written as literals in the tests or come
 | PER-039 | Database files, journals, and WAL files are ignored by Git |
 | PER-040 | Domain, routing, and workflow modules do not import `sqlite3` |
 | PER-041 | The offline persistence demo runs on a temporary database with simulated extraction, matches the expected table written as literals, is reproducible, and leaves nothing behind |
+
+## API contract (Day 003 Task 002, REQ-038 to REQ-049)
+
+This section is the acceptance contract the API tests are written against. The tests state these values as literals; they are not computed by the API code.
+
+### Envelope
+
+Success: `{"api_version": "v1", "data": ...}`; lists add `"page": {"limit", "offset", "total", "next_offset"}`. Error: `{"api_version": "v1", "error": {"code", "message", "retryable", "details"}}`, plus a `"workflow"` summary when a workflow ran. `retry_with_same_request` appears in `details` for every retryable submission failure.
+
+### HTTP mapping for `POST /api/v1/workflows`
+
+| Condition | HTTP | Code |
+| --- | --- | --- |
+| `READY_FOR_HUMAN_REVIEW`, `SOURCE_VERIFICATION_REQUIRED`, `BUSINESS_EXCEPTION`, `DUPLICATE_BLOCKED`, `DUPLICATE_CONFLICT`, `IDEMPOTENT_REPLAY` | 200 | none; the workflow outcome is in `data.outcome` |
+| `IDEMPOTENCY_CONFLICT` | 409 | `IDEMPOTENCY_KEY_CONFLICT` |
+| `RETRYABLE_FAILURE`, provider timeout | 503 | `PROVIDER_TIMEOUT` |
+| `RETRYABLE_FAILURE`, provider rate limit | 503 | `PROVIDER_RATE_LIMITED` |
+| `RETRYABLE_FAILURE`, provider unavailable | 503 | `PROVIDER_UNAVAILABLE` |
+| `RETRYABLE_FAILURE`, write lock not acquired | 503 | `DATABASE_BUSY` |
+| `RETRYABLE_FAILURE`, transaction rolled back or store failure | 503 | `TRANSACTION_ROLLED_BACK` or `STORAGE_FAILURE_RETRYABLE` |
+| `RETRYABLE_FAILURE`, commit outcome uncertain | 503 | `COMMIT_OUTCOME_UNCERTAIN` |
+| `PROCESSING_FAILED`, ingestion: unsupported format | 415 | `UNSUPPORTED_DOCUMENT_FORMAT` |
+| `PROCESSING_FAILED`, ingestion: file too large | 413 | `FILE_TOO_LARGE` |
+| `PROCESSING_FAILED`, ingestion or business input invalid (empty, not UTF-8, malformed or encrypted PDF, no text, page limit) | 422 | `DOCUMENT_INVALID` or `DOCUMENT_STRUCTURALLY_INVALID` |
+| `PROCESSING_FAILED`, provider authentication | 502 | `PROVIDER_AUTHENTICATION_FAILED` |
+| `PROCESSING_FAILED`, provider configuration, offline mode (document not in the bundled catalog) | 422 | `DEMO_DOCUMENT_NOT_SUPPORTED` |
+| `PROCESSING_FAILED`, provider configuration, Gemini mode | 502 | `PROVIDER_CONFIGURATION_ERROR` |
+| `PROCESSING_FAILED`, invalid provider response | 502 | `PROVIDER_INVALID_RESPONSE` |
+| `PROCESSING_FAILED`, any other or unknown outcome | 500 | `WORKFLOW_PROCESSING_FAILED` |
+| `Idempotency-Key` header missing or invalid | 422 | `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_INVALID` |
+| missing or invalid form field, invalid query parameter | 422 | `REQUEST_VALIDATION_FAILED` |
+| malformed multipart body, extra fields, too many files | 400 | `MALFORMED_REQUEST` |
+| request body over the limit | 413 | `REQUEST_TOO_LARGE` |
+| a file over the per-file limit | 413 | `FILE_TOO_LARGE` |
+| file type not supported by content, or extension, content and declared type disagree | 415 | `UNSUPPORTED_DOCUMENT_FORMAT`, `DOCUMENT_TYPE_MISMATCH` |
+| empty file | 422 | `DOCUMENT_EMPTY` |
+| unknown persisted resource | 404 | `RESOURCE_NOT_FOUND` |
+| unknown route, wrong method | 404, 405 | `NOT_FOUND`, `METHOD_NOT_ALLOWED` |
+| review decision with a stale expected version | 409 | `REVIEW_VERSION_CONFLICT` |
+| review decision not allowed from the current state | 409 | `REVIEW_TRANSITION_INVALID` |
+| database busy or unavailable on a read or a review decision, including a storage failure that rolled a decision back | 503 | `DATABASE_BUSY`, `DATABASE_UNAVAILABLE` |
+| stored data that fails validation when loaded | 500 | `STORED_DATA_INVALID` |
+| unexpected internal failure | 500 | `INTERNAL_ERROR` |
+
+### Review transition table
+
+| From | `ACKNOWLEDGE` | `REQUEST_CORRECTION` | `CLOSE_CASE` |
+| --- | --- | --- | --- |
+| `OPEN` | `ACKNOWLEDGED` | `CORRECTION_REQUESTED` | `CLOSED` |
+| `ACKNOWLEDGED` | not allowed | `CORRECTION_REQUESTED` | `CLOSED` |
+| `CORRECTION_REQUESTED` | `ACKNOWLEDGED` | not allowed | `CLOSED` |
+| `CLOSED` | not allowed | not allowed | not allowed |
+
+A new review item starts at `OPEN`, version 1. Each recorded decision increases the version by 1. The check order is: unknown review item (404), stale expected version (409), invalid transition (409).
+
+### Pagination, order and filters
+
+`limit` defaults to 50, minimum 1, maximum 200; `offset` defaults to 0, minimum 0. Lists are in ascending creation order (oldest first), so new rows never move earlier pages. Filters: workflows by `outcome`; invoices by `invoice_id` and `currency`; reviews by `state` and `routing_outcome`. An unknown filter value is a 422.
+
+### Metric definitions
+
+All values are counts of persisted rows read in one snapshot: stored workflow executions in total and per stored routing outcome, registered invoice records, review items in total and per review state, review decisions in total, and open review cases (state not `CLOSED`). Replays, idempotency conflicts, rejected and failed submissions, provider calls and latencies are not stored and are therefore not reported.
+
+## API test identifiers
+
+Expected values are literals written in the tests. Persisted side effects are verified with independent read-only SQL, never through the stores under test. Tests use the real FastAPI application through an HTTP test client, real SQLite files in temporary directories and the real workflow components; only the extraction provider and named fault points are replaced.
+
+| ID | Check |
+| --- | --- |
+| API-001 | The factory builds independent applications; startup initializes the schema; a newer-schema database fails startup explicitly |
+| API-002 | `/health` reports status, mode and schema version, and calls no provider |
+| API-003 | A valid contract and invoice produce 200, `READY_FOR_HUMAN_REVIEW`, a review item and persisted rows |
+| API-004 | A genuine overbilling invoice produces 200 `BUSINESS_EXCEPTION` with the discrepancy preserved |
+| API-005 | A wrong simulated extraction produces 200 `SOURCE_VERIFICATION_REQUIRED` and no registered invoice |
+| API-006 | An exact duplicate under a new key produces 200 `DUPLICATE_BLOCKED` and no new invoice or review item |
+| API-007 | A conflicting duplicate produces 200 `DUPLICATE_CONFLICT` with a review item and the original record unchanged |
+| API-008 | A missing `Idempotency-Key` produces 422 `IDEMPOTENCY_KEY_REQUIRED` and no side effect |
+| API-009 | An invalid key produces 422 `IDEMPOTENCY_KEY_INVALID` and no side effect |
+| API-010 | The same key and request produce 200 `IDEMPOTENT_REPLAY` referencing the original execution |
+| API-011 | The same key with a different request produces 409 `IDEMPOTENCY_KEY_CONFLICT` and no side effect |
+| API-012 | A replay and a key conflict make no provider call |
+| API-013 | An unsupported document format is 415 with no side effect |
+| API-014 | An invalid or corrupted document is rejected (415 or 422) with no side effect |
+| API-015 | An empty document is 422 `DOCUMENT_EMPTY` |
+| API-016 | A file over the per-file limit is 413 `FILE_TOO_LARGE` and is not processed |
+| API-017 | A request over the total limit is 413 `REQUEST_TOO_LARGE` and is not processed |
+| API-018 | A misleading, absent or chunked body length cannot bypass the limits |
+| API-019 | Malicious filenames and path traversal never reach a path outside the request's temporary directory and are sanitized in responses |
+| API-020 | Temporary files are removed after successful and failed requests |
+| API-021 | A provider timeout is 503 `PROVIDER_TIMEOUT`, retryable, and consumes no key |
+| API-022 | A provider authentication failure is 502 `PROVIDER_AUTHENTICATION_FAILED`, non-retryable, with no provider message |
+| API-023 | A busy database is 503 `DATABASE_BUSY`, retryable, with nothing stored |
+| API-024 | An uncertain commit is 503 `COMMIT_OUTCOME_UNCERTAIN` with the retry-same-key instruction, and the retry replays the committed result |
+| API-025 | An unexpected internal error is 500 `INTERNAL_ERROR` with no exception text, path or SQL in the body |
+| API-026 | Workflow history lists stored executions in the documented order with the documented fields |
+| API-027 | Workflow detail exposes stages, events, reason codes, business findings and duplicate evidence |
+| API-028 | An unknown persisted resource is 404 `RESOURCE_NOT_FOUND` |
+| API-029 | Pagination bounds and filters are enforced and the order is stable across pages and new inserts |
+| API-030 | Invoice history returns exact decimal amounts and registered identities |
+| API-031 | The review queue lists review items with their state and version, and filters by state |
+| API-032 | Review detail exposes the original item, the current state and the decision history |
+| API-033 | A valid transition updates the state, increments the version and records one decision event |
+| API-034 | An invalid transition is 409 `REVIEW_TRANSITION_INVALID` with no change |
+| API-035 | A stale version is 409 `REVIEW_VERSION_CONFLICT` with no change; concurrent decisions record exactly one |
+| API-036 | A failure between the decision insert and the state update rolls back both |
+| API-037 | Decision history persists across a restart, in order, with the previous and new states |
+| API-038 | A version 1 database migrates to version 2 in place; existing review items become OPEN version 1; no data is lost |
+| API-039 | Metrics equal independently counted persisted rows and report no unrecorded statistics |
+| API-040 | No response, log line or OpenAPI document contains a secret, an absolute path or a SQL statement |
+| API-041 | The OpenAPI document describes every endpoint, schema, error and the idempotency header; `/docs` is served |
+| API-042 | No request field, header or query parameter can change the provider mode or enable live execution |
+| API-043 | Concurrent requests use separate sessions on separate threads, and the event loop stays responsive during processing |
+| API-044 | Review actions never change the stored `financial_approval` or `payment_action` values, the workflow result, or the invoice records |
+| API-045 | An unknown or unsupported component outcome is a server error, never a 200 success; every routing outcome has a documented mapping |
+| API-046 | Extra multipart fields and files, and an excessive number of parts, are refused |
+| API-047 | Domain, routing, workflow and persistence modules do not import FastAPI; only `awre.api` does |
+| API-048 | The API in offline mode and its tests do not read any `.env` file |
+| API-049 | The offline catalog matches the bundled documents; unknown documents are refused, not fabricated |
+| API-050 | The launcher binds to `127.0.0.1` by default and refuses a non-loopback host without an explicit acknowledgement |
+| API-051 | The offline API demo runs on a temporary database, matches the literal expectations, stops its server and leaves nothing behind |
+| API-052 | No route exists for approval, payment, webhooks, notifications or caching |
+
+## Review test identifiers
+
+| ID | Check |
+| --- | --- |
+| REV-001 | The transition table equals the literal table above for every state and disposition |
+| REV-002 | The pure decision plan rejects a stale version before an invalid transition and returns the new state and version |
+| REV-003 | The reviewer note is bounded and control characters are refused |
+| REV-004 | A decision for an unknown review item is an explicit not-found error |
+| REV-005 | The store records the decision and the state change in one transaction |
+| REV-006 | Decision history is append-only: the database refuses an update or a delete |
+| REV-007 | The database stores no reviewer identity claim and no approval or payment flag other than zero |
+| REV-008 | Review decisions leave the workflow result, review item and invoice rows byte-identical |
+| REV-009 | The version 1 migration checksum is unchanged |
+| REV-010 | A database created by the version 1 migration alone upgrades to version 2 with data preserved |
+| REV-011 | A review item inserted after the upgrade starts OPEN at version 1 by the same transaction |
 
 ## Verification test identifiers
 

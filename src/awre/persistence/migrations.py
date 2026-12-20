@@ -156,6 +156,68 @@ _V1_STATEMENTS: tuple[str, ...] = (
 )
 
 
+REVIEW_STATES_SQL = ("OPEN", "ACKNOWLEDGED", "CORRECTION_REQUESTED", "CLOSED")
+REVIEW_DISPOSITIONS_SQL = ("ACKNOWLEDGE", "REQUEST_CORRECTION", "CLOSE_CASE")
+
+# Version 2 (Day 003 Task 002, REQ-045, REQ-046, ADR-020): review state and decision history.
+# Nothing in version 1 is altered. ``review_items`` (the original, immutable recommendation)
+# keeps its shape. The current state is a separate row per review item and every decision is
+# an appended event.
+_V2_STATEMENTS: tuple[str, ...] = (
+    f"""
+    CREATE TABLE review_states (
+        review_item_id TEXT NOT NULL PRIMARY KEY REFERENCES review_items (review_item_id),
+        state TEXT NOT NULL CHECK (state IN ({_in_list(REVIEW_STATES_SQL)})),
+        version INTEGER NOT NULL CHECK (version >= 1),
+        updated_at TEXT NOT NULL CHECK (length(updated_at) > 0)
+    )
+    """,
+    f"""
+    CREATE TABLE review_decisions (
+        decision_id TEXT NOT NULL PRIMARY KEY CHECK (length(decision_id) > 0),
+        review_item_id TEXT NOT NULL REFERENCES review_items (review_item_id),
+        version INTEGER NOT NULL CHECK (version >= 2),
+        disposition TEXT NOT NULL CHECK (disposition IN ({_in_list(REVIEW_DISPOSITIONS_SQL)})),
+        previous_state TEXT NOT NULL CHECK (previous_state IN ({_in_list(REVIEW_STATES_SQL)})),
+        new_state TEXT NOT NULL CHECK (new_state IN ({_in_list(REVIEW_STATES_SQL)})),
+        reviewer_note TEXT CHECK (reviewer_note IS NULL OR (length(reviewer_note) >= 1 AND length(reviewer_note) <= 500)),
+        decided_at TEXT NOT NULL CHECK (length(decided_at) > 0),
+        actor TEXT NOT NULL CHECK (actor = 'UNAUTHENTICATED_LOCAL_REQUEST'),
+        financial_approval INTEGER NOT NULL CHECK (financial_approval = 0),
+        payment_action INTEGER NOT NULL CHECK (payment_action = 0),
+        CHECK (previous_state <> new_state),
+        UNIQUE (review_item_id, version)
+    )
+    """,
+    "CREATE INDEX idx_review_states_state ON review_states (state)",
+    "CREATE INDEX idx_review_decisions_item ON review_decisions (review_item_id, version)",
+    # The decision history is append-only. The database itself refuses to change or remove it.
+    """
+    CREATE TRIGGER review_decisions_no_update BEFORE UPDATE ON review_decisions
+    BEGIN SELECT RAISE(ABORT, 'review decisions are append-only'); END
+    """,
+    """
+    CREATE TRIGGER review_decisions_no_delete BEFORE DELETE ON review_decisions
+    BEGIN SELECT RAISE(ABORT, 'review decisions are append-only'); END
+    """,
+    # Every review item that exists now gets OPEN at version 1 ...
+    """
+    INSERT INTO review_states (review_item_id, state, version, updated_at)
+    SELECT review_item_id, 'OPEN', 1, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00'
+    FROM review_items ORDER BY rowid
+    """,
+    # ... and every review item inserted later gets it in the same transaction as the insert, so
+    # the ledger needs no change and a rolled back finalization rolls the state row back with it.
+    """
+    CREATE TRIGGER review_items_initial_state AFTER INSERT ON review_items
+    BEGIN
+        INSERT INTO review_states (review_item_id, state, version, updated_at)
+        VALUES (NEW.review_item_id, 'OPEN', 1, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00');
+    END
+    """,
+)
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -168,7 +230,13 @@ class Migration:
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
-MIGRATIONS: tuple[Migration, ...] = (Migration(1, "initial persistence schema", _V1_STATEMENTS),)
+MIGRATION_V1 = Migration(1, "initial persistence schema", _V1_STATEMENTS)
+MIGRATION_V2 = Migration(2, "review state and decision history", _V2_STATEMENTS)
+
+#: The published version 1 checksum. A test pins this literal (REV-009): editing the version 1
+#: statements would change it, and every database already migrated to version 1 would then be
+#: rejected as tampered.
+MIGRATIONS: tuple[Migration, ...] = (MIGRATION_V1, MIGRATION_V2)
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version
 
 EXPECTED_TABLES = frozenset(
@@ -179,6 +247,8 @@ EXPECTED_TABLES = frozenset(
         "workflow_executions",
         "workflow_events",
         "review_items",
+        "review_states",
+        "review_decisions",
     }
 )
 

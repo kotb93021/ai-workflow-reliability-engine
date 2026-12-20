@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 003 Task 001.
+Status: Day 003 Task 002.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 003 Task 001 status |
+| Stage | Intended responsibility | Day 003 Task 002 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
 | LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
@@ -32,10 +32,11 @@ flowchart LR
 | Business Rules | Flag duplicates, inconsistencies, and policy violations | **PARTIALLY IMPLEMENTED, OFFLINE VERIFIED.** `awre.business` implements a verified input gate and demonstration policy `business-policy-v1` (RULE-001 to RULE-005: contract reference, vendor, currency, exact amount, required information) for one contract and one invoice. Taxes, installments, partial payments, and amendments are **NOT IMPLEMENTED.** See ADR-012. |
 | Duplicate Detection and Idempotency | Detect repeated files and repeated business invoices, and make repeated requests safe | **IMPLEMENTED, OFFLINE VERIFIED.** `awre.deduplication` implements policy `dedup-policy-v1`: exact-file duplicates by content SHA-256, business identity from independently verified vendor and invoice ID, conflicting-duplicate detection, idempotency keys, replay, and key conflicts, over an injectable registry. The in-memory registry is the default; `awre.persistence` provides a durable SQLite registry with the same behavior (Day 003 Task 001). Distributed idempotency, fuzzy vendor matching, and corrected-invoice supersession are **NOT IMPLEMENTED.** See ADR-013, ADR-014 and ADR-017. |
 | Workflow Orchestration | Sequence the stages for one contract and one invoice, route outcomes, make requests idempotent | **IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED.** `awre.workflows` implements an explicit state machine, routing policy `workflow-policy-v1`, 15 exception categories with a retry disposition, a workflow-level idempotency ledger, and structured results with execution evidence. In memory by default; with an optional storage-neutral finalization boundary and the SQLite stores, the registration, results, events and review item commit in one transaction (ADR-018). No automatic retry, no distributed idempotency, no n8n, no web framework. See ADR-015, ADR-016 and ADR-018. |
-| Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v1, checksummed migrations, one file on one machine). Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
-| Human Review | Require a person to resolve uncertain or failed results | **Review items only.** The workflow creates review items (a recommendation, never an approval), durable when the SQLite stores are used. An approval interface, a review queue interface, and notification are **NOT IMPLEMENTED.** |
+| Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v2 with checksummed migrations 1 and 2, one file on one machine). Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
+| Human Review | Require a person to resolve uncertain or failed results | **IMPLEMENTED AS CASE MANAGEMENT, OFFLINE VERIFIED.** The workflow creates review items (a recommendation, never an approval). Through the local API a person can list the queue and record `ACKNOWLEDGE`, `REQUEST_CORRECTION` or `CLOSE_CASE` decisions with optimistic version checking and an append-only history (`awre.reviews`, schema v2; ADR-020). A decision is **not** a financial approval. A review UI, assignment, notification and reviewer identity are **NOT IMPLEMENTED.** |
 | Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
-| FastAPI, n8n, webhooks, dashboard, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
+| HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, OFFLINE VERIFIED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode is the offline simulated provider for five bundled synthetic documents; live Gemini by server configuration only and never exercised through the API. See ADR-019. |
+| n8n, webhooks, dashboard, production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
 
@@ -184,6 +185,35 @@ Dotted arrows are implementations of an interface. The three SQLite classes buil
 
 No mode is exactly-once or distributed.
 
+## HTTP API and review management
+
+```mermaid
+flowchart TB
+    Client[HTTP client] --> Uvicorn[Uvicorn on 127.0.0.1]
+    Uvicorn --> Limit[BodyLimitMiddleware]
+    Limit --> Routers[Routers: health, workflows, invoices, reviews, metrics]
+    Routers --> Uploads[uploads: type from bytes, generated names, temp dir]
+    Routers --> Mapping[outcomes + errors: stable codes, fail closed]
+    Routers -->|run_in_threadpool| Worker[Worker thread]
+    Worker --> Stores[PersistentStores: one per request, same thread]
+    Stores --> Service[WorkflowService]
+    Stores --> Reviews[SqliteReviewStore]
+    Stores --> Reads[SqliteReadRepository]
+    Service --> Provider[Provider]
+    Stores --> DB[(SQLite file, schema v2)]
+```
+
+Layering rules, each checked by a test (API-047):
+
+- `awre.api` is the only package that imports FastAPI and the only one that knows HTTP. It contains no SQL.
+- `awre.workflows`, `awre.business`, `awre.deduplication`, `awre.persistence`, `awre.reviews` and the rest of the engine do not import FastAPI.
+- `awre.reviews` is pure (states, transitions, version rule, note validation). `awre.persistence.reviews` stores decisions; `awre.persistence.reads` provides read-only queries and counts.
+- The provider is chosen by trusted server configuration (`ApiSettings`) when the application is created, never by a request. The offline provider (`awre.extraction.providers.offline_demo`) is a labeled closed catalog, not a model.
+- Settings reach the ingestion layer through a context-local override, so the offline API never reads `.env`.
+
+Review item lifecycle (ADR-020): `OPEN` (version 1) can become `ACKNOWLEDGED`, `CORRECTION_REQUESTED` or `CLOSED`; `ACKNOWLEDGED` and `CORRECTION_REQUESTED` can move to each other or to `CLOSED`; `CLOSED` is terminal. Each decision is appended to `review_decisions`, which the database refuses to update or delete.
+
+Known limits: no authentication, no TLS, no rate limiting; a decision records the fixed actor `UNAUTHENTICATED_LOCAL_REQUEST`; persisted `source_filename` is the generated name; metrics are counts only.
 ## Trust boundaries
 
 - Documents and model output are untrusted data.
@@ -196,4 +226,7 @@ No mode is exactly-once or distributed.
 - Stored rows cannot claim an approval or a payment: `financial_approval` and `payment_action` are `CHECK = 0` in the database as well as `Literal[False]` in the types.
 - Stored data is validated when loaded. A malformed or inconsistent row is an error, never a replay.
 - Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002 or Day 003.
+- The HTTP status never carries the business decision: a 200 can hold a business exception; an unknown outcome is a 500.
+- File names and review notes from a client are untrusted display text. They never become paths and are never interpreted.
+- A review decision is a recorded case event. It cannot approve or pay, and the database enforces both flags as 0.
 - Secrets stay out of version control.

@@ -43,6 +43,16 @@ FAULT_POINTS = (
     AFTER_COMMIT,
 )
 
+# Review decision transaction (Day 003 Task 002, REQ-045). Kept apart from the finalization
+# points above, which describe the seven places in the workflow transaction.
+AFTER_REVIEW_DECISION_INSERT = "after_review_decision_insert"
+AFTER_REVIEW_STATE_UPDATE = "after_review_state_update"
+
+REVIEW_FAULT_POINTS = (
+    AFTER_REVIEW_DECISION_INSERT,
+    AFTER_REVIEW_STATE_UPDATE,
+)
+
 
 class InjectedFault(PersistenceError):
     """A simulated storage failure at a named point."""
@@ -56,7 +66,7 @@ class FaultInjector:
         self.reached: Counter[str] = Counter()
 
     def arm(self, point: str, *, times: int = 1) -> None:
-        if point not in FAULT_POINTS:
+        if point not in FAULT_POINTS and point not in REVIEW_FAULT_POINTS:
             raise ValueError(f"unknown fault point: {point}")
         if times < 1:
             raise ValueError("times must be at least 1")
