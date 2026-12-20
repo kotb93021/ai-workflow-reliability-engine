@@ -464,7 +464,7 @@ def test_per_022_a_failure_just_before_commit_is_reported_as_rolled_back_not_unc
     finally:
         stores.close()
     # The rolled-back probe (version 99) is absent; only the real migrations remain.
-    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations")] == [1, 2]
+    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations")] == [1, 2, 3]
 
 
 def test_per_022_a_commit_refused_by_a_deferred_foreign_key_is_reported_as_rolled_back(tmp_path: Path) -> None:
@@ -522,7 +522,7 @@ def test_per_023_the_uncertain_boundary_error_is_distinct_and_rows_are_committed
                 )
     finally:
         stores.close()
-    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 99]
+    assert [r[0] for r in query(path, "SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 99]
 
 
 def test_per_035_every_fault_point_has_a_documented_outcome_class(tmp_path: Path) -> None:

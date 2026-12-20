@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from awre.api.schemas import (
+    ExecutionProvenanceOut,
     ExecutionReferences,
     ReviewDecisionOut,
     ReviewDetailOut,
@@ -74,6 +75,10 @@ def summary_fields(result: WorkflowResult, review: ReviewStatus | None) -> dict[
             verification_run_ids=dict(result.verification_run_ids),
             business_validation_run_id=result.business_validation_run_id,
             deduplication_execution_id=result.deduplication_execution_id,
+        ),
+        "execution_provenance": ExecutionProvenanceOut(
+            contract=result.contract_provenance,
+            invoice=result.invoice_provenance,
         ),
         "workflow_policy_version": result.workflow_policy_version,
         "business_policy_version": result.business_policy_version,

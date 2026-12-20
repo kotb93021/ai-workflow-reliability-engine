@@ -103,7 +103,7 @@ def test_api_026_workflow_history_lists_stored_executions_oldest_first_with_the_
             "original_workflow_execution_id", "original_outcome", "reason_codes", "exception_category",
             "retry_eligible", "requires_intervention", "contract", "invoice", "business_outcome",
             "deduplication_classification", "invoice_registered_by_this_execution", "registered_record_id",
-            "review", "execution_references", "workflow_policy_version", "business_policy_version",
+                "review", "execution_references", "execution_provenance", "workflow_policy_version", "business_policy_version",
             "dedup_policy_version", "financial_approval", "payment_action",
         ]
     )
@@ -517,7 +517,7 @@ def test_api_038_starting_on_a_version_1_database_migrates_it_and_serves_the_old
     assert rows(env, "SELECT MAX(version) FROM schema_migrations") == [(1,)]
 
     with env.client() as client:
-        assert client.get("/health").json()["schema_version"] == 2
+        assert client.get("/health").json()["schema_version"] == 3
         queue = client.get("/api/v1/reviews").json()
         history = client.get("/api/v1/workflows").json()
         assert [i["routing_outcome"] for i in queue["data"]] == [
@@ -531,7 +531,7 @@ def test_api_038_starting_on_a_version_1_database_migrates_it_and_serves_the_old
         assert client.get("/api/v1/invoices").json()["page"]["total"] == 2
     after = dump_v1_tables(env.db)
     assert after == before  # no version 1 row was touched by the upgrade or by the decision
-    assert rows(env, "SELECT version FROM schema_migrations ORDER BY version") == [(1,), (2,)]
+    assert rows(env, "SELECT version FROM schema_migrations ORDER BY version") == [(1,), (2,), (3,)]
 
 
 # ------------------------------------------------------------------------------------- API-039
@@ -568,7 +568,7 @@ def test_api_039_metrics_equal_independently_counted_rows_and_report_nothing_unr
     zero_outcomes = {o: 0 for o in SEEDED_OUTCOMES}
     zero_states = {"OPEN": 0, "ACKNOWLEDGED": 0, "CORRECTION_REQUESTED": 0, "CLOSED": 0}
     assert {k: v for k, v in empty.items() if k not in ("definitions", "not_reported")} == {
-        "schema_version": 2,
+        "schema_version": 3,
         "workflow_executions_total": 0,
         "workflow_executions_by_outcome": zero_outcomes,
         "invoice_records_total": 0,
@@ -578,7 +578,7 @@ def test_api_039_metrics_equal_independently_counted_rows_and_report_nothing_unr
         "open_review_cases": 0,
     }
     assert {k: v for k, v in initial.items() if k not in ("definitions", "not_reported")} == {
-        "schema_version": 2,
+        "schema_version": 3,
         "workflow_executions_total": 5,
         "workflow_executions_by_outcome": {o: 1 for o in SEEDED_OUTCOMES},
         "invoice_records_total": 2,
@@ -588,7 +588,7 @@ def test_api_039_metrics_equal_independently_counted_rows_and_report_nothing_unr
         "open_review_cases": 4,
     }
     assert {k: v for k, v in final.items() if k not in ("definitions", "not_reported")} == {
-        "schema_version": 2,
+        "schema_version": 3,
         "workflow_executions_total": 5,
         "workflow_executions_by_outcome": {o: 1 for o in SEEDED_OUTCOMES},
         "invoice_records_total": 2,

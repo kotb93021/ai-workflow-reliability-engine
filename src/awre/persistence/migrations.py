@@ -230,13 +230,46 @@ class Migration:
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
+# Version 3 (Day 004 Task 001, REQ-066, ADR-024): extraction provenance per stored workflow.
+# Additive only. Historical workflow rows are not rewritten. A missing provenance row means
+# the execution predates this table, and readers return NOT_RECORDED.
+_V3_STATEMENTS: tuple[str, ...] = (
+    """
+    CREATE TABLE extraction_provenance (
+        workflow_execution_id TEXT NOT NULL
+            REFERENCES workflow_executions (workflow_execution_id),
+        role TEXT NOT NULL CHECK (role IN ('contract', 'invoice')),
+        record_status TEXT NOT NULL CHECK (record_status IN ('RECORDED', 'NOT_RECORDED')),
+        document_id TEXT NOT NULL CHECK (length(document_id) > 0),
+        content_sha256 TEXT NOT NULL CHECK (length(content_sha256) > 0),
+        extraction_execution_id TEXT NOT NULL CHECK (length(extraction_execution_id) > 0),
+        provider_name TEXT NOT NULL CHECK (length(provider_name) > 0),
+        execution_mode TEXT NOT NULL CHECK (length(execution_mode) > 0),
+        simulated TEXT NOT NULL CHECK (simulated IN ('true', 'false', 'NOT_RECORDED')),
+        configured_model TEXT NOT NULL CHECK (length(configured_model) > 0),
+        response_model TEXT NOT NULL CHECK (length(response_model) > 0),
+        prompt_version TEXT NOT NULL CHECK (length(prompt_version) > 0),
+        token_usage_status TEXT NOT NULL CHECK (token_usage_status IN ('RECORDED', 'NOT_RECORDED')),
+        prompt_tokens INTEGER,
+        output_tokens INTEGER,
+        total_tokens INTEGER,
+        extraction_outcome TEXT NOT NULL CHECK (length(extraction_outcome) > 0),
+        successful_live_execution INTEGER NOT NULL CHECK (successful_live_execution IN (0, 1)),
+        PRIMARY KEY (workflow_execution_id, role),
+        CHECK (successful_live_execution = 0 OR (execution_mode = 'live' AND simulated = 'false'))
+    )
+    """,
+)
+
+
 MIGRATION_V1 = Migration(1, "initial persistence schema", _V1_STATEMENTS)
 MIGRATION_V2 = Migration(2, "review state and decision history", _V2_STATEMENTS)
+MIGRATION_V3 = Migration(3, "extraction provenance", _V3_STATEMENTS)
 
 #: The published version 1 checksum. A test pins this literal (REV-009): editing the version 1
 #: statements would change it, and every database already migrated to version 1 would then be
 #: rejected as tampered.
-MIGRATIONS: tuple[Migration, ...] = (MIGRATION_V1, MIGRATION_V2)
+MIGRATIONS: tuple[Migration, ...] = (MIGRATION_V1, MIGRATION_V2, MIGRATION_V3)
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version
 
 EXPECTED_TABLES = frozenset(
@@ -249,6 +282,7 @@ EXPECTED_TABLES = frozenset(
         "review_items",
         "review_states",
         "review_decisions",
+        "extraction_provenance",
     }
 )
 
@@ -353,6 +387,8 @@ def apply_migrations(
                 continue
             for statement in migration.statements:
                 conn.execute(statement)
+            if migration.version == 3:
+                _backfill_provenance_already_in_result_json(conn)
             conn.execute(
                 "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)",
                 (
@@ -369,6 +405,71 @@ def apply_migrations(
             raise DatabaseOperationError(f"migration failed and was rolled back: {error}") from error
         raise
     return latest
+
+
+def _backfill_provenance_already_in_result_json(conn: sqlite3.Connection) -> None:
+    """Copy provenance that a result already stored. Do not invent missing history.
+
+    A version 1 or 2 ``result_json`` has no provenance fields. Those rows stay without a
+    provenance record, and readers return ``NOT_RECORDED``. A result that already contains
+    validated provenance (written after this code existed, including migration fixtures)
+    is copied into the new table so the row and the JSON stay consistent.
+    """
+
+    import json
+
+    from awre.workflows.provenance import DocumentExecutionProvenance
+
+    rows = conn.execute("SELECT workflow_execution_id, result_json FROM workflow_executions").fetchall()
+    for execution_id, result_json in rows:
+        try:
+            payload = json.loads(result_json)
+        except (TypeError, ValueError) as error:
+            raise SchemaVersionError("a stored workflow result is not valid JSON") from error
+        if not isinstance(payload, dict):
+            raise SchemaVersionError("a stored workflow result is not a JSON object")
+        if "contract_provenance" not in payload and "invoice_provenance" not in payload:
+            continue
+        try:
+            contract = DocumentExecutionProvenance.model_validate(payload["contract_provenance"])
+            invoice = DocumentExecutionProvenance.model_validate(payload["invoice_provenance"])
+        except (KeyError, ValueError) as error:
+            raise SchemaVersionError("stored provenance in a workflow result failed validation") from error
+        for role, provenance in (("contract", contract), ("invoice", invoice)):
+            simulated = provenance.simulated
+            if simulated is True:
+                simulated_text = "true"
+            elif simulated is False:
+                simulated_text = "false"
+            else:
+                simulated_text = "NOT_RECORDED"
+            conn.execute(
+                "INSERT INTO extraction_provenance (workflow_execution_id, role, record_status, document_id, "
+                "content_sha256, extraction_execution_id, provider_name, execution_mode, simulated, "
+                "configured_model, response_model, prompt_version, token_usage_status, prompt_tokens, "
+                "output_tokens, total_tokens, extraction_outcome, successful_live_execution) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    execution_id,
+                    role,
+                    provenance.record_status,
+                    provenance.document_id,
+                    provenance.content_sha256,
+                    provenance.extraction_execution_id,
+                    provenance.provider_name,
+                    provenance.execution_mode,
+                    simulated_text,
+                    provenance.configured_model,
+                    provenance.response_model,
+                    provenance.prompt_version,
+                    provenance.token_usage_status,
+                    provenance.prompt_tokens,
+                    provenance.output_tokens,
+                    provenance.total_tokens,
+                    provenance.extraction_outcome,
+                    int(provenance.successful_live_execution),
+                ),
+            )
 
 
 def _rollback_quietly(conn: sqlite3.Connection) -> None:

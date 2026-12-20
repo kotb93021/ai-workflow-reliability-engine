@@ -37,7 +37,7 @@ Every response from the workflow, success or failure, is the same versioned JSON
 | 400, 413, 415, 422 (not retryable) | `REQUEST_REJECTED` | `REQUEST_REJECTED` | AWRE's status |
 | any other non-retryable error: 5xx, 404, 405, or a 409 that is not an idempotency-key conflict | `OPERATOR` | `OPERATOR_INTERVENTION_REQUIRED` | 502 |
 | no response, timeout | `SAFE_RETRY` | `RETRY_SAFELY_WITH_SAME_KEY` | 503 |
-| rejected before any backend call | `GATEWAY_REJECTED` | `REQUEST_REJECTED_AT_GATEWAY` | 400 or 422 |
+| rejected before any backend call | `GATEWAY_REJECTED` | `REQUEST_REJECTED_AT_GATEWAY` | 400, 413 or 422 |
 | anything that fails the structural checks (including a `retryable: true` error with a status other than 503, and any status not listed above) | `FAILED_CLOSED` | `FAILED_CLOSED_INVALID_BACKEND_RESPONSE` | 502 |
 | unknown route (cannot happen by construction) | `FAILED_CLOSED` | `FAILED_CLOSED_UNRECOGNIZED_ROUTE` | 502 |
 
@@ -53,11 +53,13 @@ HTTP 200 from the automation means "AWRE reached a stored, explainable conclusio
 
 ### 5. Limits
 
-The documented, bounded limits are: per-file 1 MiB and total body 2 MiB plus 16 KiB, enforced by AWRE (unchanged, and still the authoritative ones); n8n bounds of 4 MiB per form-data file (`N8N_FORMDATA_FILE_SIZE_MAX=4`) and 4 MiB payload (`N8N_PAYLOAD_SIZE_MAX=4`), deliberately looser than AWRE's so that AWRE's contract, not n8n's, decides every request AWRE can see; 30 s to the backend; 90 s per execution.
+The documented, bounded limits are: per-file 1 MiB and total body 2 MiB plus 16 KiB, enforced by AWRE (unchanged, and still the authoritative ones). Day 004 Task 001 sets n8n bounds of 2 MiB form-data (`N8N_FORMDATA_FILE_SIZE_MAX=2`) and 3 MiB payload (`N8N_PAYLOAD_SIZE_MAX=3`). In the pinned n8n, that form-data value is both the per-file and the total file-byte bound. The workflow rejects a file over 1 MiB, and a confirmed multipart lower bound over AWRE's total limit, with HTTP 413 and no retry. Other timeouts stay 30 s to the backend and 90 s per execution. Remaining transport limits are recorded in `docs/verification/day-004-task-001.md`.
 
-What was **observed** (n8n 2.50.16, N8N-017): a file just over AWRE's per-file limit passes n8n and is refused by AWRE with `FILE_TOO_LARGE` (HTTP 413) in the automation envelope; a 5 MiB part is refused by n8n itself with HTTP 413 in n8n's own response format and nothing reaches AWRE. It is **not** claimed that n8n stops reading the body before it parses it, and `N8N_PAYLOAD_SIZE_MAX` was not shown to be the limit that applies to multipart bodies.
+Day 003 observation (n8n 2.50.16, N8N-017), kept as historical evidence: with the earlier looser n8n bounds, a file just over AWRE's per-file limit passed n8n and was refused by AWRE with `FILE_TOO_LARGE` (HTTP 413) in the automation envelope. A 5 MiB part was refused by n8n itself with HTTP 413 in n8n's own response format, and nothing reached AWRE. It was not claimed that n8n stops reading the body before it parses it.
 
-A known rough edge, also observed: when the *total* body is above AWRE's total limit but below n8n's, AWRE refuses from the `Content-Length` header without reading the body. Depending on timing, n8n then sees either AWRE's 413 or a connection closed while it was still sending, which the workflow reports as `BACKEND_UNAVAILABLE` (retryable). Repeating that request fails the same way. Nothing is stored and nothing succeeds in either case; the guidance in the second case is merely unhelpful. Closing the gap needs a size pre-check in the gateway that duplicates AWRE's limit, which this task chose not to do (see "Recommended next scope" in the verification record).
+Day 004 Task 001 changed the gateway check and the n8n bounds. A file one byte over 1 MiB is now rejected by the workflow with HTTP 413 `FILE_TOO_LARGE` and no retry, using the bytes received. A confirmed multipart lower bound over AWRE's total limit is rejected with HTTP 413 `REQUEST_TOO_LARGE` and `retry: null`. n8n's own form-data 413 remains n8n's response format, not the automation envelope.
+
+A remaining transport limit, observed in Day 004: a request that declared `Content-Length: 12` and then sent a larger body reset the connection. The client received no HTTP response. That failure is not given a size diagnosis. If a connection fails and the cause is unknown, the workflow still reports `BACKEND_UNAVAILABLE` rather than inventing a size rejection.
 
 ### 6. Failure of n8n itself
 

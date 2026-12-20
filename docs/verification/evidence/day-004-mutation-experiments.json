@@ -1,0 +1,51 @@
+{
+  "note": "Mutations were applied one at a time and restored. Temporary n8n instances only. The owner's runtime folder was not used.",
+  "mutation_a": {
+    "mutation": "prepare_workflow deletes the n8n data directory before a changed workflow is imported",
+    "command": "python -m pytest -m n8n_runtime tests/integration/test_n8n_reliability.py::test_rel_001_to_007_owner_and_unrelated_workflow_survive_a_published_update --tb=short",
+    "exit_code": 1,
+    "failed_assertion": "Unrelated Reliability Workflow was not in the workflow names after the update",
+    "observed_names": ["AWRE Document Processing"],
+    "independent_observation": {
+      "setup_status": 200,
+      "synthetic_owner_rows_before": 1,
+      "synthetic_owner_rows_after": 0,
+      "database_exists_after": true,
+      "workflows_after": ["AWRE Document Processing"]
+    },
+    "restored": true
+  },
+  "mutation_b": {
+    "mutation": "the gateway forwards a confirmed oversized multipart body instead of rejecting it",
+    "command": "python -m pytest -m n8n_runtime tests/integration/test_n8n_reliability.py::test_rel_012_to_015_and_026_oversized_rejection_and_provenance --tb=short",
+    "exit_code": 1,
+    "failed_assertion": "framed response status 503 == 413",
+    "independent_observation": {
+      "status": 503,
+      "automation_status": "RETRY_SAFELY_WITH_SAME_KEY",
+      "error_code": "BACKEND_UNAVAILABLE",
+      "retry_allowed": true,
+      "workflow_rows": 0
+    },
+    "restored": true
+  },
+  "mutation_c": {
+    "mutation": "historical NOT_RECORDED provenance is replaced with the current offline simulated provider",
+    "command": "python -m pytest tests/integration/test_provenance.py::test_rel_019_a_historical_row_without_provenance_returns_not_recorded --tb=short",
+    "exit_code": 1,
+    "failed_assertion": "record_status RECORDED == NOT_RECORDED",
+    "restored": true
+  },
+  "mutation_d": {
+    "mutation": "provenance is inserted after the finalization transaction has rolled back",
+    "first_attempt": {
+      "mutation": "insert provenance on a second SQLite connection before the finalization transaction",
+      "exit_code": 0,
+      "result": "REL-025 still passed. A separate diagnostic counted 0 provenance rows after rollback. This attempt is not evidence that separate commit is safe."
+    },
+    "command": "python -m pytest tests/integration/test_provenance.py::test_rel_025_a_rolled_back_finalization_leaves_no_provenance_row --tb=short",
+    "exit_code": 1,
+    "failed_assertion": "extraction_provenance count 2 == 0",
+    "restored": true
+  }
+}

@@ -4,7 +4,7 @@ This folder holds the isolated n8n workflow that receives two documents, calls t
 
 This is a **local, unauthenticated, offline prototype**. It is not production-ready. Anything that can reach `127.0.0.1:5678` can submit documents. Do not expose it, do not put it behind a public tunnel, and do not treat a routed result as a financial approval. `financial_approval` and `payment_action` are always `false`.
 
-Decisions: [ADR-021](../../docs/decisions/ADR-021-external-automation-boundaries.md), [ADR-022](../../docs/decisions/ADR-022-webhook-and-retry-semantics.md). Verification record: [day-003-task-003.md](../../docs/verification/day-003-task-003.md).
+Decisions: [ADR-021](../../docs/decisions/ADR-021-external-automation-boundaries.md), [ADR-022](../../docs/decisions/ADR-022-webhook-and-retry-semantics.md), [ADR-023](../../docs/decisions/ADR-023-non-destructive-runtime-updates.md), [ADR-024](../../docs/decisions/ADR-024-persistent-execution-provenance.md). Verification records: [day-003-task-003.md](../../docs/verification/day-003-task-003.md), [day-004-task-001.md](../../docs/verification/day-004-task-001.md).
 
 ## What runs
 
@@ -74,7 +74,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install_local_n8n.ps
 
 The script downloads the official Node.js `v24.24.0` Windows zip from nodejs.org, checks its SHA-256 against `SHASUMS256.txt`, extracts it under `runtime\n8n\node`, and installs `n8n@2.50.16` into `runtime\n8n\app`. Nothing is installed globally. `runtime\` is git-ignored. The install contacts nodejs.org and registry.npmjs.org. It creates no account and uses no paid service.
 
-Pinned versions used for this task: Node.js `v24.24.0`, npm `11.21.3`, n8n `2.50.16`. The n8n 2.x npm package is deprecated; that line receives security fixes only.
+Pinned versions: Node.js `v24.24.0`, npm `11.21.3`, n8n `2.50.16`. The n8n process logs that the npm package is deprecated since v3 and that this 2.x line only receives security fixes. Official install documentation says n8n 3.0 and later is not published to npm, and the npm package stays on the last 2.x release. This repository stays on 2.50.16. It does not upgrade to n8n 3 in this task. The same log also warns that internal task-runner mode is deprecated.
 
 ## Start, status, stop
 
@@ -95,7 +95,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_local_stack.ps
 
 Both processes bind to `127.0.0.1`. An occupied port is an error. The launcher stops only the process ids it recorded in `runtime\n8n\stack\pids.json`. It does not kill processes by name. Child processes receive a minimal environment: no Gemini key, and the owner's `.env` is not read. AWRE is pointed at a non-existent env-file path.
 
-If the workflow file has not changed since the last import, the isolated n8n data folder is left in place, so an owner account created in the editor is kept. If the workflow file changes, that folder is recreated and the local owner account has to be created again. Do not point this launcher at a personal n8n installation.
+A workflow update does not delete the isolated n8n data folder. The launcher imports the workflow, unpublishes it, publishes the current draft, checks the published export, starts n8n, and writes the hash marker only after the webhook is registered. The local owner account and unrelated workflows stay in that folder. A failed import or publication restores the local backup when one was taken. Do not point this launcher at a personal n8n installation.
+
+An alternate AWRE port rewrites only the imported local copy, and only for `127.0.0.1`. A webhook caller cannot choose the destination. The launcher stops a recorded process only when its pid, creation time and command line still match.
 
 ### Editor owner account
 
@@ -112,7 +114,7 @@ $env:N8N_USER_FOLDER = "$PWD\runtime\n8n\stack\n8n-data"
 .\runtime\n8n\node\node.exe .\runtime\n8n\app\node_modules\n8n\bin\n8n publish:workflow --id=<id printed by list:workflow>
 ```
 
-`--activeState=fromJson` is rejected outside queue mode. In this single-process setup the supported activation is `publish:workflow`. Re-importing an existing id updates the draft and does not refresh the published version, which is why a changed workflow file recreates the isolated data folder.
+`--activeState=fromJson` is rejected outside queue mode. In this single-process setup the supported activation is `unpublish:workflow` followed by `publish:workflow`. Import updates the draft. Publication is what makes the webhook serve the new version. The data folder is not recreated.
 
 To re-export from a running isolated instance after it has been stopped:
 
@@ -143,7 +145,7 @@ The same request with `Invoke-RestMethod` is awkward for multipart uploads on Wi
 
 A successful new invoice returns HTTP 200 and a body whose `automation_status` is `HUMAN_REVIEW_REQUIRED` and whose `awre.outcome` is `READY_FOR_HUMAN_REVIEW`. That is a recommendation for a person. It is not an approval.
 
-Repeating the identical request with the same key returns `REPLAY_OF_STORED_RESULT` and `result_origin` `STORED_RESULT_REPLAY`. A replay is a stored result, not a fresh execution. AWRE does not persist the provider mode of historical records, so the response sets `historical_provider_mode` to `NOT_RECORDED` and reports only the server's current mode.
+Repeating the identical request with the same key returns `REPLAY_OF_STORED_RESULT` and `result_origin` `STORED_RESULT_REPLAY`. A replay is a stored result, not a fresh execution. The response separates `current_server_provider_mode` from `execution_provenance`. A record stored before provenance support returns `NOT_RECORDED`. The current server mode is not used to fill that gap.
 
 ## Routing
 
@@ -159,12 +161,12 @@ Repeating the identical request with the same key returns `REPLAY_OF_STORED_RESU
 | retryable 503, or no backend response | `RETRY_SAFELY_WITH_SAME_KEY` | 503 |
 | AWRE 400, 413, 415, 422 | `REQUEST_REJECTED` | AWRE's status |
 | other non-retryable backend error | `OPERATOR_INTERVENTION_REQUIRED` | 502 |
-| rejected before any backend call | `REQUEST_REJECTED_AT_GATEWAY` | 400 or 422 |
+| rejected before any backend call | `REQUEST_REJECTED_AT_GATEWAY` | 400, 413 or 422 |
 | reply fails the structural checks | `FAILED_CLOSED_INVALID_BACKEND_RESPONSE` | 502 |
 
 HTTP 200 from the automation means AWRE reached a stored conclusion and the workflow routed it. A `BUSINESS_EXCEPTION` is HTTP 200 and is **not** sent to the human-review branch.
 
-Gateway codes: `IDEMPOTENCY_KEY_REQUIRED` and `IDEMPOTENCY_KEY_INVALID` (422), `MISSING_DOCUMENT` (422), `UNEXPECTED_INPUT` (400). Submitted extra values are not echoed.
+Gateway codes: `IDEMPOTENCY_KEY_REQUIRED` and `IDEMPOTENCY_KEY_INVALID` (422), `MISSING_DOCUMENT` (422), `UNEXPECTED_INPUT` (400), `FILE_TOO_LARGE` and `REQUEST_TOO_LARGE` (413). A gateway size rejection is not retryable. Submitted extra values are not echoed.
 
 ## Retry
 
@@ -174,13 +176,16 @@ When a retry is safe, the response says to repeat the identical request: the sam
 
 ## Limits
 
-AWRE remains authoritative: 1 MiB per file by default, and a total body limit of twice that plus 16 KiB. n8n is configured with looser bounds (`N8N_FORMDATA_FILE_SIZE_MAX=4` and `N8N_PAYLOAD_SIZE_MAX=4`, in MiB) so that a request AWRE can see is decided by AWRE.
+AWRE remains authoritative: 1 MiB per file by default, and a total body limit of twice that plus 16 KiB. The launcher sets `N8N_FORMDATA_FILE_SIZE_MAX=2` and `N8N_PAYLOAD_SIZE_MAX=3`, in MiB. Official n8n documentation describes both variables as MiB limits. In this pinned version, formidable sets the total file-byte limit to the same value as the per-file limit.
 
 Observed with this pinned n8n, and not assumed beyond the observation:
 
-- A file one byte over AWRE's per-file limit passes n8n and is refused by AWRE with `FILE_TOO_LARGE`.
-- A 5 MiB part is refused by n8n itself with HTTP 413 in n8n's own response format, and nothing reaches AWRE. This does **not** show that n8n refuses the body before parsing it.
-- A body over AWRE's total limit but under n8n's bound is refused by AWRE from `Content-Length` without reading the body. n8n then sees either AWRE's 413 or a closed connection, which the workflow reports as `BACKEND_UNAVAILABLE`. Nothing is stored in either case. In the second case the retry guidance is unhelpful, because repeating the same oversized body fails again.
+- A file one byte over 1 MiB is rejected by the workflow with HTTP 413 `FILE_TOO_LARGE` and no retry. The check uses the bytes received, not `Content-Length`.
+- Two 1.5 MB files exceed the observed 2 MiB total file-byte bound. n8n answered with its own HTTP 413, `The submitted form data exceeds the allowed size.`
+- Two 1 MiB files with a long filename made a body larger than AWRE's total limit. The workflow rejected that confirmed lower bound with HTTP 413 `REQUEST_TOO_LARGE` and no retry.
+- A 5 MiB part is refused by n8n itself with HTTP 413 in n8n's own response format. This does **not** show that n8n refuses the body before parsing it.
+- A `Content-Length` of 12 with a larger body reset the connection. The client received no HTTP response. That failure is not given a size diagnosis.
+- If the connection fails and the cause is unknown, the workflow still reports `BACKEND_UNAVAILABLE`. It does not invent a size rejection.
 
 ## Tests
 

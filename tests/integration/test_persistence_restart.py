@@ -119,5 +119,5 @@ def test_a_crash_does_not_leave_a_journal_that_blocks_the_next_open(tmp_path: Pa
     db = tmp_path / "awre.db"
     assert worker(db, "k", "--crash-at", point).returncode == CRASH_EXIT_CODE
     # A hot WAL or journal may remain after an abrupt exit. Opening must recover it, not fail.
-    assert Database(db).schema_version() == 2
+    assert Database(db).schema_version() == 3
     assert Database(db).check_integrity().clean

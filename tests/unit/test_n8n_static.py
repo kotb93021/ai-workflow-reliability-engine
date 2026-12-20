@@ -252,9 +252,11 @@ def test_n8n_stack_refuses_an_occupied_port_without_touching_the_process() -> No
 def test_n8n_workflow_fingerprint_refuses_to_recreate_a_data_folder_outside_the_runtime(tmp_path: Path) -> None:
     config = stack.StackConfig(runtime_dir=tmp_path / "rt", state_root=tmp_path / "elsewhere")
     (config.n8n_data_dir).mkdir(parents=True)
+    marker = config.n8n_data_dir / "keep-me.txt"
+    marker.write_text("owner-state", encoding="utf-8")
     with pytest.raises(stack.StackError, match="outside the runtime directory"):
         stack.prepare_workflow(config, WORKFLOW_FILE)
-    assert config.n8n_data_dir.exists()
+    assert marker.read_text(encoding="utf-8") == "owner-state"
 
 
 def test_n8n_runtime_directories_are_ignored_by_git() -> None:

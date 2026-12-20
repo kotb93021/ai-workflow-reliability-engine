@@ -15,6 +15,7 @@ from awre.business import BusinessValidationReport
 from awre.deduplication import DeduplicationReport, InvoiceRecord
 from awre.reviews import ReviewDisposition, ReviewState
 from awre.workflows.models import DocumentRef, ExceptionInfo, StageResult, WorkflowEvent
+from awre.workflows.provenance import DocumentExecutionProvenance
 
 T = TypeVar("T")
 
@@ -175,6 +176,14 @@ class ExecutionReferences(BaseModel):
     deduplication_execution_id: str | None
 
 
+class ExecutionProvenanceOut(BaseModel):
+    """Original extraction provenance. Distinct from the server's current mode."""
+
+    model_config = _OUT
+    contract: DocumentExecutionProvenance
+    invoice: DocumentExecutionProvenance
+
+
 class WorkflowSummary(BaseModel):
     model_config = _OUT
     workflow_execution_id: str
@@ -196,6 +205,13 @@ class WorkflowSummary(BaseModel):
     registered_record_id: str | None
     review: ReviewRef | None
     execution_references: ExecutionReferences
+    execution_provenance: ExecutionProvenanceOut = Field(
+        description=(
+            "Provenance of the extraction that produced this stored result. "
+            "NOT_RECORDED when the execution predates provenance storage. "
+            "This is not the server's current mode."
+        )
+    )
     workflow_policy_version: str
     business_policy_version: str
     dedup_policy_version: str
@@ -204,8 +220,12 @@ class WorkflowSummary(BaseModel):
 
 
 class SubmissionData(WorkflowSummary):
-    provider_mode: Literal["offline", "gemini"] = Field(description="Server-configured extraction mode.")
-    simulated: bool = Field(description="True when extraction is the labeled offline simulation, not a model.")
+    provider_mode: Literal["offline", "gemini"] = Field(
+        description="Current server extraction mode. Not historical execution provenance."
+    )
+    simulated: bool = Field(
+        description="True when the current server mode is the labeled offline simulation, not a model."
+    )
     submitted_filenames: dict[str, str] = Field(
         description="Sanitized display names of the uploaded files. They are not stored and never used as paths."
     )

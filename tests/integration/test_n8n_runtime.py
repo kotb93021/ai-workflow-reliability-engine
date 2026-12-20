@@ -203,10 +203,12 @@ def test_n8n_007_a_valid_pair_is_routed_to_human_review_with_the_existing_review
     assert rows(live.db, "SELECT review_item_id, workflow_execution_id FROM review_items") == [
         (awre["review_item_id"], awre["workflow_execution_id"])
     ]
-    # Provider mode: current server mode only. Historical provenance is explicitly not recorded.
+    # Current server mode is separate from the stored execution provenance.
     assert body["provenance"]["current_server_provider_mode"] == "offline"
     assert body["provenance"]["current_server_simulated"] is True
-    assert body["provenance"]["historical_provider_mode"] == "NOT_RECORDED"
+    assert body["provenance"]["historical_provider_mode"] == "mock"
+    assert body["provenance"]["execution_provenance"]["contract"]["provider_name"] == "offline-demo-simulated"
+    assert body["provenance"]["execution_provenance"]["invoice"]["simulated"] is True
     assert body["safety"] == SAFETY_ALL_FALSE
     assert response.headers["cache-control"] == "no-store"
 
@@ -269,7 +271,8 @@ def test_n8n_012_a_replay_is_a_stored_result_that_references_the_original(n8n: N
     assert replay["awre"]["review_item_id"] == first["awre"]["review_item_id"]  # the same review item
     assert replay["next_action"] == "REFERENCE_ORIGINAL_EXECUTION"
     assert "not new output" in replay["message"]
-    assert replay["provenance"]["historical_provider_mode"] == "NOT_RECORDED"
+    assert replay["provenance"]["historical_provider_mode"] == "mock"
+    assert replay["provenance"]["execution_provenance"] == first["provenance"]["execution_provenance"]
     assert "stored result" in replay["provenance"]["note"]
     assert count(live.db, "workflow_executions") == 1  # nothing new was stored
 
@@ -399,19 +402,20 @@ def test_n8n_017_awre_upload_limits_stay_effective_behind_n8n(n8n: N8nRuntime, t
         just_over = b"a" * (1_048_576 + 1)  # AWRE's default per-file limit is 1 MiB
         one = submit(n8n, "n8n-017-a", invoice=just_over)
         assert one.status_code == 413
-        assert one.json()["awre"]["error_code"] == "FILE_TOO_LARGE" and one.json()["branch"] == "REQUEST_REJECTED"
+        assert one.json()["rejection"]["code"] == "FILE_TOO_LARGE"
+        assert one.json()["branch"] == "GATEWAY_REJECTED"
         assert one.json()["retry"] is None  # sending the same oversized file again cannot succeed
-        # Both files within n8n's own bound (4 MiB) but over AWRE's total upload bound.
-        # AWRE refuses such a body from its Content-Length header without reading it. Depending on timing,
-        # n8n therefore sees either AWRE's HTTP 413 or a connection closed while it was still sending
-        # (reported as BACKEND_UNAVAILABLE, retryable). Both are observed; neither may store or succeed.
+        # Two 1.5 MB files exceed n8n's observed total file-byte bound of 2 MiB, so n8n
+        # answers with its own HTTP 413. The response is not a retryable backend outage.
         two = submit(n8n, "n8n-017-b", contract=b"c" * 1_500_000, invoice=b"i" * 1_500_000)
-        assert two.status_code in (413, 503)
-        if two.status_code == 413:
-            assert two.json()["awre"]["error_code"] in ("FILE_TOO_LARGE", "REQUEST_TOO_LARGE")
+        assert two.status_code == 413
+        assert "BACKEND_UNAVAILABLE" not in two.text
+        two_body = two.json()
+        if "automation_version" in two_body:
+            assert two_body["rejection"]["code"] == "FILE_TOO_LARGE"
+            assert two_body["retry"] is None
         else:
-            assert two.json()["awre"]["error_code"] == "BACKEND_UNAVAILABLE"
-        assert two.json()["automation_status"] in ("REQUEST_REJECTED", "RETRY_SAFELY_WITH_SAME_KEY")
+            assert two_body == {"code": 413, "message": "The submitted form data exceeds the allowed size."}
         assert table_counts(live.db) == NOTHING
         assert live.provider.calls == 0
         # AWRE is still healthy and serves a valid request afterwards.
@@ -421,7 +425,7 @@ def test_n8n_017_awre_upload_limits_stay_effective_behind_n8n(n8n: N8nRuntime, t
 def test_n8n_017_what_n8n_itself_does_with_a_file_over_its_own_bound_is_recorded_and_not_assumed(
     n8n: N8nRuntime,
 ) -> None:
-    """Observed behavior of n8n 2.50.16 with N8N_FORMDATA_FILE_SIZE_MAX=4 (MiB): a 5 MiB part is refused with
+    """Observed behavior of n8n 2.50.16 with N8N_FORMDATA_FILE_SIZE_MAX=2 (MiB): a 5 MiB part is refused with
     HTTP 413 by n8n itself, in n8n's own response format, and nothing reaches the backend. This test pins
     the observation. It does NOT claim that n8n refuses the request *before* it has read the body."""
 

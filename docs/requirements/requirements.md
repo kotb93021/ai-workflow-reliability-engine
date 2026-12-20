@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 003 Task 002.
+Status: Day 004 Task 001.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
 
 ## Requirement statements
 
@@ -65,6 +65,16 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-057.** the exported workflow `integrations/n8n/workflows/awre-document-processing.json` shall be exported from a real n8n instance, sanitized of credentials, instance and account identifiers, execution data and private paths without breaking execution, re-imported into the pinned n8n and executed. n8n runtime data and logs shall not be tracked.
 - **REQ-058.** `scripts/start_local_stack.ps1` shall verify dependencies, start AWRE (offline) and the isolated n8n from documented runtime directories, check readiness, print the actual URLs, refuse an occupied port explicitly, stop only processes it started, and never load or display secrets.
 - **REQ-059.** verification shall distinguish static, offline-application and actual-n8n-runtime tests. The default Python suite shall run without n8n; the n8n runtime suite shall be a separate explicit command. Controlled mutation experiments and an offline end-to-end demo (`scripts/offline_n8n_demo.py`, labeled SIMULATED) shall be run against actual n8n executions, and a workflow that was not executed shall not be called verified. The unauthenticated prototype shall not be described as production-ready.
+- **REQ-060.** (Day 004 Task 001) updating the isolated n8n workflow shall not delete or recreate the n8n user directory, the n8n database, the encryption state, the owner account, unrelated workflows or credentials. The update shall use the pinned n8n CLI (`import:workflow`, `unpublish:workflow`, `publish:workflow`) and shall verify that the published workflow, not only the draft, serves requests. The hash marker shall be written only after that verification. A failed import, failed publication or interrupted update shall leave the previous published workflow and the account data intact, and a retry shall be safe. A local git-ignored backup shall be taken before the owner's instance is modified. Destructive fault injection shall use temporary instances only.
+- **REQ-061.** the stack launcher shall stop a process only after verifying that the recorded process identity still matches the process it started. A stale PID file or a reused PID shall not stop an unrelated process. An occupied port shall be rejected without stopping the listener. Concurrent launcher starts shall not create conflicting runtime state. Partial startup failure shall stop only the processes that start created. All listeners remain loopback-only.
+- **REQ-062.** the exported workflow calls AWRE on port 8000. The launcher may configure that trusted local port only by rewriting the imported copy for `127.0.0.1`. A webhook caller shall not supply the destination. An unsupported port value shall be rejected.
+- **REQ-063.** a confirmed oversized upload at the gateway shall return HTTP 413 or an explicit non-retryable size rejection. It shall not be classified as `BACKEND_UNAVAILABLE` or as retryable. The check shall use bytes actually received, not only `Content-Length`. AWRE's independent upload and ingestion limits remain in force. A rejected upload shall create no invoice, workflow or review record. If a connection fails and the cause is unknown, the response shall not invent a size diagnosis. A genuine backend outage remains retryable.
+- **REQ-064.** each stored workflow execution shall persist separate extraction provenance for the contract and the invoice, captured from the execution evidence that actually ran. Available fields are document identity, extraction execution id, provider name, execution mode, simulated classification, configured model, response model if reported, prompt version, and token usage if reported. Unavailable fields are `NOT_RECORDED`. Provenance shall not contain API keys, request headers, raw provider responses, complete source documents, confidence scores or prices.
+- **REQ-065.** provenance shall be written in the same atomic finalization transaction as the workflow result. A rollback shall leave no provenance row. A failed or skipped extraction shall not be stored as a successful live execution.
+- **REQ-066.** schema version 3 shall be an additive migration. Version 1 and version 2 migrations and their checksums shall not change. Historical rows created before provenance support shall be returned as `NOT_RECORDED`. Current server settings shall not be used to reconstruct historical provenance.
+- **REQ-067.** submission, historical workflow detail and idempotent replay responses shall distinguish the current server mode from the original execution provenance. A replay shall return the stored provenance even if the current server mode differs, and shall not re-extract. Idempotency semantics are unchanged. Approval and payment flags remain false.
+- **REQ-068.** the n8n normalizer shall preserve available provenance from the AWRE response and shall not invent missing provenance values. A replay shall be labeled as a stored result.
+- **REQ-069.** Day 004 verification shall keep the default suite separate from the n8n runtime suite, run controlled mutations A to D against temporary instances or targeted tests, and shall not mark static analysis or live Gemini as passed. The n8n npm deprecation shall be documented. This task shall not upgrade n8n to version 3.
 
 ## Layer separation
 
@@ -479,7 +489,7 @@ Pipeline outcomes:
 | REQ-049 | Out-of-scope features absent | API-052 | Implemented; offline verified (Day 003 Task 002) |
 | REQ-050 | AWRE stays the decision engine; no duplicated logic in n8n | N8N-002, N8N-007, N8N-023, N8N-027 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
 | REQ-051 | Isolated runtime, loopback only, clean environment, no telemetry | N8N-003, N8N-025, N8N-028 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
-| REQ-052 | Webhook contract, binary and key forwarding, fixed target, rejected inputs, limits | N8N-004 to N8N-006, N8N-015 to N8N-017, N8N-027 | Implemented; n8n-runtime verified, with the observed oversized-body limitation (Day 003 Task 003) |
+| REQ-052 | Webhook contract, binary and key forwarding, fixed target, rejected inputs, limits | N8N-004 to N8N-006, N8N-015 to N8N-017, N8N-027 | Implemented; n8n-runtime verified (Day 003 Task 003). Day 004 Task 001 replaced the oversized-body limitation with gateway rejection for the cases recorded in the Day 004 verification note. |
 | REQ-053 | Structure validation, fail closed, nine-way routing | N8N-007 to N8N-012, N8N-021, N8N-022 | Implemented; n8n-runtime verified (Day 003 Task 003) |
 | REQ-054 | Sanitized versioned response; replay and provenance labeling | N8N-007, N8N-012, N8N-024 | Implemented; n8n-runtime verified (Day 003 Task 003) |
 | REQ-055 | No automatic retry; same-key guidance; no fabricated success | N8N-013, N8N-014, N8N-018 to N8N-020 | Implemented; n8n-runtime verified (Day 003 Task 003) |
@@ -487,6 +497,16 @@ Pipeline outcomes:
 | REQ-057 | Exported, sanitized, re-imported and executed workflow | N8N-001, N8N-003, N8N-028 | Implemented; static and n8n-runtime verified (Day 003 Task 003) |
 | REQ-058 | Local stack launcher | N8N-025, N8N-028, `scripts/start_local_stack.ps1` | Implemented; launcher checked statically, stack module exercised by the runtime suite and the demo (Day 003 Task 003) |
 | REQ-059 | Separated test classes, mutation experiments, SIMULATED demo | all N8N tests, `scripts/offline_n8n_demo.py` | Implemented; default suite, n8n-runtime suite, four mutation experiments and the demo were run (Day 003 Task 003) |
+| REQ-060 | Non-destructive n8n workflow update; owner and unrelated state preserved | REL-001 to REL-007 | Implemented; n8n-runtime verified on temporary instances (Day 004 Task 001) |
+| REQ-061 | Process identity, stale PID, occupied port, concurrent start, partial cleanup | REL-008, REL-009, REL-011 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-062 | Trusted local AWRE port; callers cannot choose the destination | REL-010, N8N-027 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-063 | Confirmed oversized upload is a non-retryable rejection | REL-012 to REL-015 | Implemented; n8n-runtime verified, with the remaining transport limits recorded in the Day 004 verification note (Day 004 Task 001) |
+| REQ-064 | Separate contract and invoice provenance from execution evidence | REL-016 to REL-018, REL-020, REL-027 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-065 | Provenance commits with finalization; failed extraction is not live success | REL-020, REL-025 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-066 | Schema version 3; historical provenance stays NOT_RECORDED; old checksums unchanged | REL-019, REL-023, REL-024 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-067 | API distinguishes current server mode from stored provenance; replay keeps original | REL-021, REL-022, REL-028 | Implemented; default-suite verified (Day 004 Task 001) |
+| REQ-068 | n8n preserves provenance and does not invent values | REL-026 | Implemented; n8n-runtime verified (Day 004 Task 001) |
+| REQ-069 | Separated suites, mutations, honest gates | REL tests, default suite, n8n runtime suite | Implemented; default suite, n8n runtime suite, mutations A to D and the offline demo were run (Day 004 Task 001). Static analysis and live Gemini remain NOT RUN. |
 
 ## Configuration test identifiers
 
@@ -842,6 +862,41 @@ Class: **S** = static inspection of the exported JSON (not runtime verification)
 | N8N-026 | R | No approval, payment or notification is produced; every response says both flags are false |
 | N8N-027 | S+R | The only outbound target is the fixed AWRE URL; caller-supplied URLs, paths and overrides are not honored |
 | N8N-028 | R | The sanitized artifact imports into the pinned n8n, activates and executes end to end |
+
+## Reliability hardening test identifiers (Day 004 Task 001, REQ-060 to REQ-069)
+
+Class: **S** = static or default-suite check that does not need n8n; **R** = actual n8n runtime on a temporary instance; **D** = default suite with real SQLite and the API.
+
+| ID | Class | Check |
+| --- | --- | --- |
+| REL-001 | R | An existing n8n owner survives a workflow update |
+| REL-002 | R | An unrelated workflow remains after the AWRE workflow is updated |
+| REL-003 | R | The updated published workflow, not only the draft, serves requests |
+| REL-004 | R | A failed import preserves the previous published workflow and account state |
+| REL-005 | R | A failed publication preserves the previous published workflow |
+| REL-006 | R | The hash marker is updated only after successful runtime verification |
+| REL-007 | R | Repeated startup with an unchanged workflow is safe |
+| REL-008 | S | A stale or reused PID does not stop an unrelated process |
+| REL-009 | S | An occupied port is rejected and the listener stays up |
+| REL-010 | S | An alternate AWRE port is applied only to the trusted local import, or rejected |
+| REL-011 | S | A partial startup failure stops only the processes that start created |
+| REL-012 | R | A confirmed oversized request is rejected with HTTP 413 or an explicit size rejection |
+| REL-013 | R | That rejection is not retryable and is not `BACKEND_UNAVAILABLE` |
+| REL-014 | R | A rejected oversized upload creates no invoice, workflow or review record |
+| REL-015 | R | A genuine backend outage remains retryable |
+| REL-016 | D | A new execution persists provenance |
+| REL-017 | D | Contract and invoice provenance are stored separately |
+| REL-018 | D | Simulated extraction is labeled simulated |
+| REL-019 | D | A historical row without provenance returns `NOT_RECORDED` |
+| REL-020 | D | A failed extraction is not stored as successful live execution |
+| REL-021 | D | A replay returns the original stored provenance |
+| REL-022 | D | Changing the current server mode does not rewrite stored provenance |
+| REL-023 | D | A version 2 database migrates to version 3 with existing rows preserved |
+| REL-024 | D | Version 1 and version 2 migration checksums are unchanged |
+| REL-025 | D | A rolled-back finalization leaves no provenance row |
+| REL-026 | R | The n8n response provenance matches the AWRE response |
+| REL-027 | D | Provenance contains no secret, header, raw response or source document |
+| REL-028 | D | Approval and payment flags remain false |
 
 ## Verification test identifiers
 

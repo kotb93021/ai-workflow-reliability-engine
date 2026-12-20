@@ -4,7 +4,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. Day 003 Task 003 adds a local n8n workflow that forwards documents to that API and routes the reply. The workflow is unauthenticated, bound to loopback, and not production-ready. A dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. Day 003 Task 003 adds a local n8n workflow that forwards documents to that API and routes the reply. Day 004 Task 001 hardens that local stack: workflow updates keep the n8n data directory, oversized uploads are rejected without a retry, and each stored execution keeps the extraction provenance that produced it. The workflow is unauthenticated, bound to loopback, and not production-ready. A dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed; this is not evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -25,12 +25,13 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Business validation (`business-policy-v1`, RULE-001 to RULE-005, verified input gate) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory; no duplicates, taxes, installments, partial payments, or amendments) |
 | Duplicate detection and idempotency (`dedup-policy-v1`: exact file hash, verified vendor + invoice ID identity, conflicts, idempotency keys, replay) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in-memory registry only; not persistent, not distributed, no fuzzy vendor matching) |
 | Workflow orchestration and exception routing (`workflow-policy-v1`: state machine, 14-row routing precedence, 15 exception categories with retry disposition, workflow-level idempotency ledger, in-memory review items, execution evidence) | IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED (in memory only; no automatic retry; not distributed; not exactly-once; provider calls may recur on retry) |
-| Durable SQLite persistence (`awre.persistence`: schema v1 with checksummed migrations, persistent registry and ledger, persisted review items and ordered events, exact `Decimal` text, validated on load) | IMPLEMENTED, OFFLINE VERIFIED (standard-library `sqlite3`, one file on one machine, synthetic data; optional, in-memory remains the default) |
+| Durable SQLite persistence (`awre.persistence`: schema v3 with checksummed migrations, persistent registry and ledger, persisted review items and ordered events, extraction provenance, exact `Decimal` text, validated on load) | IMPLEMENTED, OFFLINE VERIFIED (standard-library `sqlite3`, one file on one machine, synthetic data; optional, in-memory remains the default) |
 | Atomic workflow finalization (registration, dedup result, workflow result, events and review item in one transaction; in-transaction idempotency recheck; fault points A to G; rolled-back and uncertain outcome classes) | IMPLEMENTED, OFFLINE VERIFIED (threads with separate connections and sequential separate processes; not distributed, not exactly-once, concurrent provider calls are not prevented) |
 | Financial approval, payment handling | NOT IMPLEMENTED (reports fix `financial_approval=False`, `payment_action=False`; the database enforces both as 0) |
 | Local FastAPI backend (`awre.api`: submission with required `Idempotency-Key`, bounded uploads, durable history, invoice records, review queue, metrics, Swagger UI) | IMPLEMENTED, OFFLINE VERIFIED (default mode is the labeled offline simulation of 5 bundled synthetic documents; local and unauthenticated; no live provider call was made through the API) |
 | Human review state management (OPEN, ACKNOWLEDGED, CORRECTION_REQUESTED, CLOSED; optimistic version check; append-only decision history; schema v2 migration) | IMPLEMENTED, OFFLINE VERIFIED (a decision is a case event, not a financial approval; no reviewer identity) |
 | Local n8n workflow (`integrations/n8n`: webhook, binary forwarding, outcome routing, same-key retry guidance) | IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n 2.50.16 (loopback only, unauthenticated, simulated extraction; not production-ready) |
+| Non-destructive n8n updates, process-identity checks, oversized-upload rejection, persistent execution provenance (schema v3) | IMPLEMENTED, OFFLINE VERIFIED (Day 004 Task 001; live Gemini not run) |
 | Approval interface, notifications, dashboard, production authentication | NOT IMPLEMENTED |
 | Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
 | Static analysis (`ruff`, `mypy`) | NOT RUN (not installed in this environment) |
@@ -192,7 +193,7 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/workflows -H "Idempotency-Key: dem
 | Mode | How | Behavior |
 | --- | --- | --- |
 | `offline` (default) | nothing to set | The labeled `offline-demo-simulated` provider replays the five bundled synthetic documents (closed catalog keyed by content hash). It is **not an AI model** and refuses any other document (`DEMO_DOCUMENT_NOT_SUPPORTED`). `.env` is never read; no key is needed. |
-| `gemini` | server environment only: `AWRE_API_MODE=gemini`, `AWRE_PROVIDER=gemini`, `AWRE_ENABLE_LIVE_LLM=true`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Calls the live provider. Missing variables stop the server at start-up (naming only the variables); there is no silent fallback. **Not exercised in Day 003 Task 002.** |
+| `gemini` | server environment only: `AWRE_API_MODE=gemini`, `AWRE_PROVIDER=gemini`, `AWRE_ENABLE_LIVE_LLM=true`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Calls the live provider. Missing variables stop the server at start-up (naming only the variables); there is no silent fallback. **Not exercised in Day 003 Task 002 or Day 004 Task 001.** |
 
 ### Endpoints
 
@@ -201,7 +202,7 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/workflows -H "Idempotency-Key: dem
 | `GET /health` | Service health, schema version, mode, `simulated`, `live_provider_called` |
 | `POST /api/v1/workflows` | Multipart `contract` + `invoice` files, required `Idempotency-Key` header; runs the workflow and stores the result |
 | `GET /api/v1/workflows` | Stored executions, oldest first; filter `outcome`; `limit` (1 to 200, default 50), `offset` |
-| `GET /api/v1/workflows/{execution_id}` | One stored execution with stage results, ordered events, business and duplicate reports |
+| `GET /api/v1/workflows/{execution_id}` | One stored execution with stage results, ordered events, business and duplicate reports, and the original execution provenance |
 | `GET /api/v1/invoices` | Registered invoice records (exact decimal text); filters `invoice_id`, `currency` |
 | `GET /api/v1/reviews` | Review queue; filters `state`, `routing_outcome` |
 | `GET /api/v1/reviews/{review_item_id}` | One review item, its state and its decision history |
@@ -209,6 +210,8 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/workflows -H "Idempotency-Key: dem
 | `GET /api/v1/metrics` | Counts of persisted rows (executions by outcome, invoices, reviews by state, decisions, open cases) |
 
 Responses use `{"api_version": "v1", "data": ...}`; errors use `{"api_version": "v1", "error": {"code", "message", "retryable", "details"}}`. **HTTP 200 does not mean an invoice is correct:** read `data.outcome`. Retryable failures are 503; for `COMMIT_OUTCOME_UNCERTAIN` repeat the same request with the same key. The full status-code table is in `docs/requirements/requirements.md` and `docs/decisions/ADR-019-api-contract-and-error-semantics.md`.
+
+A submission, a historical detail and an idempotent replay report the current server mode separately from `execution_provenance`. New executions store the provider evidence that actually ran, separately for the contract and the invoice. A record written before provenance support returns `NOT_RECORDED`. The current server mode is not copied into that historical field. A replay returns the stored provenance and does not re-extract because the provider configuration changed. `financial_approval` and `payment_action` stay false. See ADR-024.
 
 ### Architecture
 
@@ -220,7 +223,7 @@ flowchart LR
     R -->|worker thread| S[PersistentStores]
     S --> W[WorkflowService: ingestion, extraction, verification,<br/>business rules, deduplication, routing]
     W --> P[Provider: offline-demo-simulated<br/>or Gemini by server config]
-    S --> DB[(SQLite schema v2)]
+    S --> DB[(SQLite schema v3)]
 ```
 
 ### Human review states
@@ -241,7 +244,7 @@ A decision must send the `expected_version` it last read; a stale version is a 4
 
 ### Database migration
 
-Schema version 2 adds `review_states` and the append-only `review_decisions` (ADR-020). The published version 1 migration is unchanged. An existing version 1 database upgrades in place on first start, and each existing review item becomes `OPEN` at version 1. A database from a newer version is refused.
+Schema version 2 adds `review_states` and the append-only `review_decisions` (ADR-020). Schema version 3 adds `extraction_provenance` (ADR-024). The published version 1 and version 2 migrations are unchanged. An existing database upgrades in place on first start. Historical rows without provenance stay valid and are returned as `NOT_RECORDED`. A database from a newer version is refused.
 
 ### Offline API demo
 
@@ -317,9 +320,11 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - API and human review verification: `docs/verification/day-003-task-002.md`
 - n8n integration verification: `docs/verification/day-003-task-003.md`
 - Day 003 quality gate: `docs/verification/day-003-quality-gate.md`
+- Day 004 hardening verification: `docs/verification/day-004-task-001.md`
+- Reliability risk register: `docs/reliability/risk-register.md`
 - n8n integration guide: `integrations/n8n/README.md`
-- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`
-- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`
+- Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`, `docs/case-studies/trustworthy-ai-execution-provenance.md`
+- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`, `docs/learning/day-004.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
 - Business identity and deduplication: `docs/decisions/ADR-013-business-identity-and-deduplication.md`
@@ -332,6 +337,8 @@ Without the opt-in the script refuses and exits with code 2 without any network 
 - Human review state management: `docs/decisions/ADR-020-human-review-state-management.md`
 - External automation boundaries: `docs/decisions/ADR-021-external-automation-boundaries.md`
 - Webhook and retry semantics: `docs/decisions/ADR-022-webhook-and-retry-semantics.md`
+- Non-destructive runtime updates: `docs/decisions/ADR-023-non-destructive-runtime-updates.md`
+- Persistent execution provenance: `docs/decisions/ADR-024-persistent-execution-provenance.md`
 
 ## Safety
 

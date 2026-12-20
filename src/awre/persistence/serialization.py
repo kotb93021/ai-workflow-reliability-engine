@@ -36,6 +36,7 @@ from awre.deduplication.models import (
 from awre.persistence.errors import StoredDataError
 from awre.workflows.ledger import LedgerEntry
 from awre.workflows.models import ReviewItem, WorkflowEvent, WorkflowResult
+from awre.workflows.provenance import NOT_RECORDED, DocumentExecutionProvenance
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -283,6 +284,114 @@ def check_workflow_row(row: sqlite3.Row, result: WorkflowResult, review_item_id:
     # The column is NULL when the deduplication result was not a stored (terminal) one.
     if row["deduplication_execution_id"] not in (None, result.deduplication_execution_id):
         raise StoredDataError("workflow_executions.deduplication_execution_id disagrees with the stored result")
+
+
+def _simulated_text(value: bool | str) -> str:
+    if value == NOT_RECORDED:
+        return NOT_RECORDED
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    raise StoredDataError("provenance simulated flag is not a recorded boolean")
+
+
+def provenance_to_row(execution_id: str, role: str, provenance: DocumentExecutionProvenance) -> tuple[object, ...]:
+    return (
+        execution_id,
+        role,
+        provenance.record_status,
+        provenance.document_id,
+        provenance.content_sha256,
+        provenance.extraction_execution_id,
+        provenance.provider_name,
+        provenance.execution_mode,
+        _simulated_text(provenance.simulated),
+        provenance.configured_model,
+        provenance.response_model,
+        provenance.prompt_version,
+        provenance.token_usage_status,
+        provenance.prompt_tokens,
+        provenance.output_tokens,
+        provenance.total_tokens,
+        provenance.extraction_outcome,
+        int(provenance.successful_live_execution),
+    )
+
+
+def provenance_from_row(row: sqlite3.Row) -> DocumentExecutionProvenance:
+    simulated_raw = row["simulated"]
+    if simulated_raw == "true":
+        simulated: bool | str = True
+    elif simulated_raw == "false":
+        simulated = False
+    elif simulated_raw == NOT_RECORDED:
+        simulated = NOT_RECORDED
+    else:
+        raise StoredDataError("stored provenance simulated flag is not recognized")
+    live = row["successful_live_execution"]
+    if live not in (0, 1):
+        raise StoredDataError("stored provenance live flag is not 0 or 1")
+    try:
+        return DocumentExecutionProvenance(
+            record_status=row["record_status"],
+            document_id=row["document_id"],
+            content_sha256=row["content_sha256"],
+            extraction_execution_id=row["extraction_execution_id"],
+            provider_name=row["provider_name"],
+            execution_mode=row["execution_mode"],
+            simulated=simulated,  # type: ignore[arg-type]
+            configured_model=row["configured_model"],
+            response_model=row["response_model"],
+            prompt_version=row["prompt_version"],
+            token_usage_status=row["token_usage_status"],
+            prompt_tokens=row["prompt_tokens"],
+            output_tokens=row["output_tokens"],
+            total_tokens=row["total_tokens"],
+            extraction_outcome=row["extraction_outcome"],
+            successful_live_execution=bool(live),
+        )
+    except (ValidationError, ValueError) as error:
+        raise StoredDataError("stored provenance failed validation") from error
+
+
+def provenance_table_present(session_execute: object) -> bool:
+    """True when schema version 3 created ``extraction_provenance``."""
+
+    row = session_execute(  # type: ignore[operator]
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'extraction_provenance'"
+    ).fetchone()
+    return row is not None
+
+
+def attach_stored_provenance(
+    result: WorkflowResult, rows: Sequence[sqlite3.Row]
+) -> WorkflowResult:
+    """Replace result provenance with the stored rows.
+
+    No rows means the execution was stored before provenance support. The historical
+    answer is ``NOT_RECORDED``. Current server settings are not consulted. A result that
+    claims recorded provenance without matching rows is rejected.
+    """
+
+    if not rows:
+        if (
+            result.contract_provenance.record_status == "RECORDED"
+            or result.invoice_provenance.record_status == "RECORDED"
+        ):
+            raise StoredDataError("recorded provenance is missing its stored rows")
+        return result.model_copy(
+            update={
+                "contract_provenance": DocumentExecutionProvenance.not_recorded(),
+                "invoice_provenance": DocumentExecutionProvenance.not_recorded(),
+            }
+        )
+    by_role = {row["role"]: provenance_from_row(row) for row in rows}
+    if set(by_role) != {"contract", "invoice"}:
+        raise StoredDataError("stored provenance must contain both the contract and the invoice")
+    if by_role["contract"] != result.contract_provenance or by_role["invoice"] != result.invoice_provenance:
+        raise StoredDataError("stored provenance disagrees with the workflow result")
+    return result
 
 
 def ledger_entry_from_row(

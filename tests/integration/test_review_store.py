@@ -233,7 +233,7 @@ def test_rev_008_decisions_leave_the_workflow_evidence_byte_identical(tmp_path: 
 def test_rev_009_the_published_version_1_migration_is_unchanged() -> None:
     assert MIGRATIONS[0] is MIGRATION_V1
     assert MIGRATION_V1.checksum == PUBLISHED_V1_CHECKSUM
-    assert [m.version for m in MIGRATIONS] == [1, 2]
+    assert [m.version for m in MIGRATIONS] == [1, 2, 3]
 
 
 # ------------------------------------------------------------------------------ REV-010, REV-011
@@ -248,12 +248,13 @@ def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(
     before = dump_v1_tables(path)
     assert len(before["review_items"]) == 3
 
-    assert Database(path).initialize() == 2  # upgrade in place
+    assert Database(path).initialize() == 3  # upgrade in place
 
     assert dump_v1_tables(path) == before  # nothing lost, nothing changed
     assert [tuple(r) for r in query(path, "SELECT version, name FROM schema_migrations ORDER BY version")] == [
         (1, "initial persistence schema"),
         (2, "review state and decision history"),
+        (3, "extraction provenance"),
     ]
     item_ids = [r[0] for r in query(path, "SELECT review_item_id FROM review_items ORDER BY rowid")]
     states = query(path, "SELECT review_item_id, state, version FROM review_states ORDER BY rowid")
@@ -264,7 +265,7 @@ def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
 
     # Upgrading again changes nothing, and decisions work on the migrated data.
-    assert Database(path).initialize() == 2
+    assert Database(path).initialize() == 3
     stores = open_stores(path)
     try:
         assert stores.reviews.decide(item_ids[1], ReviewDisposition.CLOSE_CASE, None, 1).status.version == 2
@@ -275,7 +276,7 @@ def test_rev_010_a_version_1_database_upgrades_in_place_with_its_data_preserved(
 def test_rev_011_a_review_item_created_after_the_upgrade_starts_open_at_version_1(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     make_v1_database_with_cases(path)
-    assert Database(path).initialize() == 2
+    assert Database(path).initialize() == 3
     old_items = {r[0] for r in query(path, "SELECT review_item_id FROM review_items")}
 
     new_item = _create_case(path, key="after-upgrade", invoice=OVERBILLED)  # a new case: BUSINESS_EXCEPTION

@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 003 Task 003.
+Status: Day 004 Task 001.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Component status
 
-| Stage | Intended responsibility | Day 003 Task 003 status |
+| Stage | Intended responsibility | Day 004 Task 001 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
 | LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
@@ -32,11 +32,11 @@ flowchart LR
 | Business Rules | Flag duplicates, inconsistencies, and policy violations | **PARTIALLY IMPLEMENTED, OFFLINE VERIFIED.** `awre.business` implements a verified input gate and demonstration policy `business-policy-v1` (RULE-001 to RULE-005: contract reference, vendor, currency, exact amount, required information) for one contract and one invoice. Taxes, installments, partial payments, and amendments are **NOT IMPLEMENTED.** See ADR-012. |
 | Duplicate Detection and Idempotency | Detect repeated files and repeated business invoices, and make repeated requests safe | **IMPLEMENTED, OFFLINE VERIFIED.** `awre.deduplication` implements policy `dedup-policy-v1`: exact-file duplicates by content SHA-256, business identity from independently verified vendor and invoice ID, conflicting-duplicate detection, idempotency keys, replay, and key conflicts, over an injectable registry. The in-memory registry is the default; `awre.persistence` provides a durable SQLite registry with the same behavior (Day 003 Task 001). Distributed idempotency, fuzzy vendor matching, and corrected-invoice supersession are **NOT IMPLEMENTED.** See ADR-013, ADR-014 and ADR-017. |
 | Workflow Orchestration | Sequence the stages for one contract and one invoice, route outcomes, make requests idempotent | **IMPLEMENTED AS A DEMONSTRATION POLICY, OFFLINE VERIFIED.** `awre.workflows` implements an explicit state machine, routing policy `workflow-policy-v1`, 15 exception categories with a retry disposition, a workflow-level idempotency ledger, and structured results with execution evidence. In memory by default; with an optional storage-neutral finalization boundary and the SQLite stores, the registration, results, events and review item commit in one transaction (ADR-018). No automatic retry, no distributed idempotency, no n8n, no web framework. See ADR-015, ADR-016 and ADR-018. |
-| Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v2 with checksummed migrations 1 and 2, one file on one machine). Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
+| Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v3 with checksummed migrations 1 to 3, one file on one machine). Version 3 adds extraction provenance. Historical rows without provenance stay `NOT_RECORDED`. Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
 | Human Review | Require a person to resolve uncertain or failed results | **IMPLEMENTED AS CASE MANAGEMENT, OFFLINE VERIFIED.** The workflow creates review items (a recommendation, never an approval). Through the local API a person can list the queue and record `ACKNOWLEDGE`, `REQUEST_CORRECTION` or `CLOSE_CASE` decisions with optimistic version checking and an append-only history (`awre.reviews`, schema v2; ADR-020). A decision is **not** a financial approval. A review UI, assignment, notification and reviewer identity are **NOT IMPLEMENTED.** |
 | Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
 | HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, OFFLINE VERIFIED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode is the offline simulated provider for five bundled synthetic documents; live Gemini by server configuration only and never exercised through the API. See ADR-019. |
-| External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. It does not re-check the documents, create review items, approve, pay or notify. The webhook is unauthenticated. See ADR-021 and ADR-022. |
+| External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. It does not re-check the documents, create review items, approve, pay or notify. The webhook is unauthenticated. A workflow update keeps the isolated n8n data directory. A confirmed oversized upload is rejected as non-retryable. See ADR-021, ADR-022, ADR-023 and ADR-024. |
 | Dashboard, production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
@@ -201,7 +201,7 @@ flowchart TB
     Stores --> Reviews[SqliteReviewStore]
     Stores --> Reads[SqliteReadRepository]
     Service --> Provider[Provider]
-    Stores --> DB[(SQLite file, schema v2)]
+    Stores --> DB[(SQLite file, schema v3)]
 ```
 
 Layering rules, each checked by a test (API-047):
@@ -242,7 +242,9 @@ The exported workflow is `integrations/n8n/workflows/awre-document-processing.js
 - The workflow fails closed: an unrecognized or missing component outcome is `PROCESSING_FAILED`, never `READY_FOR_HUMAN_REVIEW`.
 - Stored rows cannot claim an approval or a payment: `financial_approval` and `payment_action` are `CHECK = 0` in the database as well as `Literal[False]` in the types.
 - Stored data is validated when loaded. A malformed or inconsistent row is an error, never a replay.
-- Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002 or Day 003.
+- Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002, Day 003 or Day 004 Task 001.
+- The server's current provider mode is not historical execution evidence. Stored workflows keep the provenance captured when they ran. A record written before provenance support is returned as `NOT_RECORDED`.
+- Updating the isolated n8n workflow does not delete the local n8n data directory. A confirmed oversized upload is a non-retryable rejection, not a retryable backend outage.
 - The HTTP status never carries the business decision: a 200 can hold a business exception; an unknown outcome is a 500.
 - File names and review notes from a client are untrusted display text. They never become paths and are never interpreted.
 - A review decision is a recorded case event. It cannot approve or pay, and the database enforces both flags as 0.

@@ -24,8 +24,10 @@ from awre.persistence.errors import DatabaseBusyError, PersistenceError, StoredD
 from awre.persistence.migrations import STORED_WORKFLOW_OUTCOMES, read_schema_version
 from awre.persistence.reviews import decision_from_row, status_from_row
 from awre.persistence.serialization import (
+    attach_stored_provenance,
     check_workflow_row,
     invoice_record_from_row,
+    provenance_table_present,
     review_item_from_row,
     workflow_result_from_rows,
 )
@@ -143,6 +145,12 @@ class SqliteReadRepository:
         for row in rows:
             result = workflow_result_from_rows(row, events_by_id.get(row["workflow_execution_id"], []))
             check_workflow_row(row, result, result.review_item_id)
+            if provenance_table_present(self._session.execute):
+                provenance_rows = self._session.execute(
+                    "SELECT * FROM extraction_provenance WHERE workflow_execution_id = ? ORDER BY role",
+                    (row["workflow_execution_id"],),
+                ).fetchall()
+                result = attach_stored_provenance(result, provenance_rows)
             review = None
             if result.review_item_id is not None:
                 review = review_by_item.get(result.review_item_id)

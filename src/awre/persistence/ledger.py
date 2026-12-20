@@ -22,8 +22,11 @@ from awre.deduplication.models import TERMINAL_CLASSIFICATIONS
 from awre.persistence.errors import IntegrityViolationError, PersistenceError, StoredDataError
 from awre.persistence.faults import AFTER_REVIEW_ITEM, AFTER_WORKFLOW_RESULT, InjectedFault
 from awre.persistence.serialization import (
+    attach_stored_provenance,
     event_to_row,
     ledger_entry_from_row,
+    provenance_table_present,
+    provenance_to_row,
     review_item_from_row,
     review_item_to_row,
     workflow_execution_to_row,
@@ -50,6 +53,13 @@ _INSERT_REVIEW = (
     "INSERT INTO review_items (review_item_id, workflow_execution_id, routing_outcome, "
     "exception_category, duplicate_classification, existing_record_id, recommendation_only, "
     "financial_approval, payment_action, item_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+_INSERT_PROVENANCE = (
+    "INSERT INTO extraction_provenance (workflow_execution_id, role, record_status, document_id, "
+    "content_sha256, extraction_execution_id, provider_name, execution_mode, simulated, "
+    "configured_model, response_model, prompt_version, token_usage_status, prompt_tokens, "
+    "output_tokens, total_tokens, extraction_outcome, successful_live_execution) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
 
@@ -98,9 +108,22 @@ class SqliteWorkflowLedger(WorkflowLedger):
             (row["workflow_execution_id"],),
         ).fetchone()
         try:
-            return ledger_entry_from_row(row, events, None if review is None else review["review_item_id"])
+            entry = ledger_entry_from_row(row, events, None if review is None else review["review_item_id"])
+            return self._with_provenance(entry)
         except StoredDataError as error:
             raise LedgerError(f"stored workflow data rejected: {error}") from error
+
+    def _with_provenance(self, entry: LedgerEntry) -> LedgerEntry:
+        if not provenance_table_present(self._session.execute):
+            return entry
+        rows = self._session.execute(
+            "SELECT * FROM extraction_provenance WHERE workflow_execution_id = ? ORDER BY role",
+            (entry.result.workflow_execution_id,),
+        ).fetchall()
+        result = attach_stored_provenance(entry.result, rows)
+        if result is entry.result:
+            return entry
+        return entry.model_copy(update={"result": result})
 
     def review_item_count(self) -> int:
         with _ledger_errors():
@@ -153,6 +176,17 @@ class SqliteWorkflowLedger(WorkflowLedger):
                     if review_item is not None:
                         self._session.execute(_INSERT_REVIEW, review_item_to_row(review_item))
                     self._session.faults.hit(AFTER_REVIEW_ITEM)
+                    # Version 1 databases used by migration fixtures have no provenance table.
+                    # A current database always has it; the insert shares this transaction.
+                    if provenance_table_present(self._session.execute):
+                        self._session.execute(
+                            _INSERT_PROVENANCE,
+                            provenance_to_row(result.workflow_execution_id, "contract", result.contract_provenance),
+                        )
+                        self._session.execute(
+                            _INSERT_PROVENANCE,
+                            provenance_to_row(result.workflow_execution_id, "invoice", result.invoice_provenance),
+                        )
                     return CommitOutcome(entry=entry, created=True)
             except IntegrityViolationError as error:
                 # Another writer stored this key first (or a constraint rejected the data).

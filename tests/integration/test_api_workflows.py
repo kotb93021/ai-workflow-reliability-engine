@@ -105,8 +105,8 @@ def test_api_001_startup_creates_the_schema_at_the_latest_version(tmp_path: Path
     env = ApiEnv(tmp_path / "nested" / "dir")  # even the parent directory is created
     assert not env.db.exists()
     with env.client() as client:
-        assert client.get("/health").json()["schema_version"] == 2
-    assert [tuple(r) for r in query(env.db, "SELECT version FROM schema_migrations ORDER BY version")] == [(1,), (2,)]
+        assert client.get("/health").json()["schema_version"] == 3
+    assert [tuple(r) for r in query(env.db, "SELECT version FROM schema_migrations ORDER BY version")] == [(1,), (2,), (3,)]
 
 
 def test_api_001_a_newer_schema_fails_startup_explicitly(tmp_path: Path) -> None:
@@ -169,7 +169,7 @@ def test_api_002_health_reports_mode_and_schema_and_calls_no_provider(tmp_path: 
         "mode": "offline",
         "simulated": True,
         "provider": "offline-demo-simulated",
-        "schema_version": 2,
+        "schema_version": 3,
         "live_provider_called": False,
     }
     assert provider.calls == 0

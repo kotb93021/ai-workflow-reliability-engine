@@ -48,6 +48,8 @@ EXPECTED_TABLES = {
     # Schema version 2 (Day 003 Task 002, REQ-046)
     "review_states",
     "review_decisions",
+    # Schema version 3 (Day 004 Task 001, REQ-066)
+    "extraction_provenance",
 }
 EXPECTED_INDEXES = {
     "idx_review_states_state",
@@ -79,7 +81,7 @@ def rw(path: Path) -> sqlite3.Connection:
 def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     assert not path.exists()
-    assert Database(path).initialize() == 2
+    assert Database(path).initialize() == 3
 
     assert tables(path) == EXPECTED_TABLES
     indexes = {
@@ -91,6 +93,7 @@ def test_per_001_new_database_has_the_documented_tables_indexes_and_version(tmp_
     assert [tuple(row) for row in rows] == [
         (1, "initial persistence schema"),
         (2, "review state and decision history"),
+        (3, "extraction provenance"),
     ]
     # WAL mode is persistent in the file, so an independent connection sees it.
     assert query(path, "PRAGMA journal_mode")[0][0] == "wal"
@@ -110,18 +113,18 @@ def test_per_002_repeated_initialization_changes_nothing(tmp_path: Path) -> None
     schema_before = [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")]
     applied_before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")]
     for _ in range(3):
-        assert Database(path).initialize() == 2
+        assert Database(path).initialize() == 3
     assert [tuple(r) for r in query(path, "SELECT type, name, sql FROM sqlite_master ORDER BY name")] == schema_before
     assert [tuple(r) for r in query(path, "SELECT * FROM schema_migrations")] == applied_before
     assert count(path, "invoice_records") == 1
-    assert Database(path).schema_version() == 2
+    assert Database(path).schema_version() == 3
 
 
 def test_per_003_newer_schema_is_rejected_without_modification(tmp_path: Path) -> None:
     path = tmp_path / "awre.db"
     Database(path).initialize()
     conn = rw(path)
-    conn.execute("INSERT INTO schema_migrations VALUES (3, 'future', ?, '2030-01-01T00:00:00+00:00')", ("b" * 64,))
+    conn.execute("INSERT INTO schema_migrations VALUES (4, 'future', ?, '2030-01-01T00:00:00+00:00')", ("b" * 64,))
     conn.close()
     before = [tuple(r) for r in query(path, "SELECT * FROM schema_migrations ORDER BY version")]
 

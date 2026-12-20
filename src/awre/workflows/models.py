@@ -29,6 +29,7 @@ from awre.business import (
 from awre.deduplication import DeduplicationReport, DuplicateClassification, FieldConflict
 from awre.schemas.types import NonEmptyStr, Sha256Hex
 from awre.workflows.decisions import ExceptionCategory
+from awre.workflows.provenance import DocumentExecutionProvenance
 from awre.workflows.states import (
     REVIEW_ITEM_OUTCOMES,
     STORED_TERMINAL_OUTCOMES,
@@ -219,6 +220,9 @@ class WorkflowResult(BaseModel):
 
     business_report: BusinessValidationReport | None = None
     deduplication_report: DeduplicationReport | None = None
+
+    contract_provenance: DocumentExecutionProvenance = Field(default_factory=DocumentExecutionProvenance.not_recorded)
+    invoice_provenance: DocumentExecutionProvenance = Field(default_factory=DocumentExecutionProvenance.not_recorded)
 
     financial_approval: Literal[False] = False
     payment_action: Literal[False] = False

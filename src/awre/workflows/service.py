@@ -65,6 +65,7 @@ from awre.workflows.finalization import (
     TransactionRolledBackError,
 )
 from awre.workflows.ledger import LedgerEntry, LedgerError, WorkflowLedger
+from awre.workflows.provenance import DocumentExecutionProvenance, provenance_from_pipeline
 from awre.workflows.models import (
     DocumentRef,
     ReviewItem,
@@ -172,6 +173,8 @@ class _Run:
     pipeline_run_ids: dict[str, str] = field(default_factory=dict)
     extraction_execution_ids: dict[str, str] = field(default_factory=dict)
     verification_run_ids: dict[str, str] = field(default_factory=dict)
+    contract_provenance: DocumentExecutionProvenance = field(default_factory=DocumentExecutionProvenance.not_recorded)
+    invoice_provenance: DocumentExecutionProvenance = field(default_factory=DocumentExecutionProvenance.not_recorded)
     business_report: Any = None
     deduplication_report: Any = None
 
@@ -513,6 +516,11 @@ class WorkflowService:
             evidence = result.evidence
             ref = run.refs[role]
             run.pipeline_run_ids[role.value] = evidence.pipeline_run_id
+            recorded = provenance_from_pipeline(result)
+            if role is DocumentRole.CONTRACT:
+                run.contract_provenance = recorded
+            else:
+                run.invoice_provenance = recorded
             if evidence.extraction_execution_id is not None:
                 run.extraction_execution_ids[role.value] = evidence.extraction_execution_id
             if evidence.verification_run_id is not None:
@@ -870,6 +878,8 @@ class WorkflowService:
             review_item_created=review_id is not None,
             business_report=business,
             deduplication_report=dedup,
+            contract_provenance=run.contract_provenance,
+            invoice_provenance=run.invoice_provenance,
         )
         return result, review_item
 
@@ -971,6 +981,8 @@ class WorkflowService:
             review_item_created=False,
             business_report=original.business_report,
             deduplication_report=original.deduplication_report,
+            contract_provenance=original.contract_provenance,
+            invoice_provenance=original.invoice_provenance,
         )
 
     def _conflict(self, run: _Run, stored: LedgerEntry) -> WorkflowResult:

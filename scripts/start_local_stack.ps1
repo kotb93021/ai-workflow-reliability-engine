@@ -47,7 +47,7 @@ if (-not (Test-Path -LiteralPath $python)) {
     exit 2
 }
 if ($AwrePort -ne 8000) {
-    Write-Warning "The exported workflow calls the fixed URL http://127.0.0.1:8000/api/v1/workflows. With -AwrePort $AwrePort the stack starts, but the workflow cannot reach AWRE until its URL is changed."
+    Write-Host "The committed workflow export calls http://127.0.0.1:8000/api/v1/workflows. The launcher rewrites only the imported local copy to http://127.0.0.1:$AwrePort/api/v1/workflows. A webhook caller cannot choose the destination."
 }
 
 & $python $stack $Action --awre-port $AwrePort --n8n-port $N8nPort
