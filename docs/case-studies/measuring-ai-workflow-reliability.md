@@ -30,7 +30,7 @@ The offline benchmark used 3 warm-ups and 25 samples, a monotonic clock, and nea
 
 ## What CI guarantees
 
-The CI workflow is configured to install pinned dependencies and run lint, format, types, the default offline suite, coverage and static security checks on Windows and Linux. It does not need a Gemini key, `.env`, or the owner's runtime database. The actual GitHub Actions result belongs to the published run, not to the existence of the YAML file.
+The CI workflow installs pinned dependencies and runs lint, format, types, the default offline suite, coverage and static security checks on Windows and Linux. It does not need a Gemini key, `.env`, or the owner's runtime database. The published run for `1055f46` concluded `success`. Ubuntu reported `1050 passed, 6 skipped, 105 deselected`. Windows reported `1056 passed, 105 deselected`.
 
 ## Outside the verified scope
 

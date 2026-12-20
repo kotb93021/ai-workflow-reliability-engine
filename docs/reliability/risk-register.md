@@ -34,7 +34,7 @@ Severity: **high** can destroy local state or mislead a caller about a stored or
 | R-112 | medium | Live provider | No live Gemini request was made. Provenance for live mode was not observed in this task. | Live execution remains NOT RUN. |
 | R-113 | medium | Coverage gaps | Persistence branch coverage was 67.3% after the Task 002 suite. Some stored-data failure branches remain untested. | Coverage does not prove those branches are correct. |
 | R-114 | low | Bandit asserts | Four internal `assert` statements remain. | Accepted for this prototype. They were not suppressed. |
-| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published GitHub Actions result is recorded in the Task 002 verification note. |
+| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published run `50684860029` for `1055f46` completed with conclusion `success`. Later commits need their own run. |
 
 ## Not findings
 

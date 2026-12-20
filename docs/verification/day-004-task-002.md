@@ -39,8 +39,8 @@ Install command: `.\.venv\Scripts\python.exe -m pip install -e ".[api,dev,qualit
 | pip-audit | `.\.venv\Scripts\python.exe -m pip_audit --progress-spinner off` | `No known vulnerabilities found`, exit 0. `awre` 0.1.0 skipped because it is not on PyPI. | PASS |
 | Offline benchmark | `.\.venv\Scripts\python.exe scripts\benchmark_workflows.py --warmup 3 --samples 25 --output docs\verification\evidence\day-004-benchmark.json` | `error_count` 0, exit 0 | PASS |
 | n8n runtime suite | `.\.venv\Scripts\python.exe -m pytest -m n8n_runtime --tb=line` | Not executed. The suite binds port 8000, and the owner stack was left running. n8n Python changes in this task were formatting. The API read SQL rewrite is covered by the default suite. | NOT RUN |
-| Linux suite on this host | Default suite on Linux | Not executed locally. | NOT RUN |
-| GitHub Actions | Published workflow run | Not available until the commit is pushed. A YAML file is not a passing run. | NOT RUN |
+| Linux suite on this host | Default suite on Linux | Not executed on this Windows host. | NOT RUN |
+| GitHub Actions | `https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50684860029` | Run status `completed`, conclusion `success` for commit `1055f460168503ab3bb038a2045d6712d7445367`. | PASS |
 
 Initial Ruff: 67 findings, exit code 1. Classification: unused imports and import order (maintainability), `E402` module import placement, `B905` `zip` without `strict=`, missing final newlines, and one `B008` `Depends` default. Final lint and format checks passed. No blanket exclusions or global `noqa` directives were added.
 
@@ -115,4 +115,15 @@ The final benchmark run is recorded in `docs/reliability/performance-baseline.md
 - Linux execution was not observed on this host.
 - Live Gemini was not run.
 - Stored metrics still exclude unrecorded failures and replays.
-- The published GitHub Actions result is separate from this local note until the run is observed.
+
+## GitHub Actions
+
+Run: `https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50684860029`
+
+| Job | Observed |
+| --- | --- |
+| Static quality gates | success. Ruff lint `All checks passed!`. Format `161 files already formatted`. Mypy `Success: no issues found in 93 source files`. Bandit `-ll` `No issues identified.` pip-audit `No known vulnerabilities found`. |
+| Default suite (`windows-latest`) | success. `1056 passed, 105 deselected in 61.38s`. Coverage step skipped by workflow condition. |
+| Default suite (`ubuntu-latest`) | success. `1050 passed, 6 skipped, 105 deselected in 16.47s`. Coverage run: `1050 passed, 6 skipped, 105 deselected`, combined coverage 91.44%, fail-under 90 reached. |
+
+The six Ubuntu skips match the six tests in `tests/unit/test_stack_lifecycle.py`. Quiet pytest output did not print the skip reasons. The manual n8n runtime workflow was not dispatched.

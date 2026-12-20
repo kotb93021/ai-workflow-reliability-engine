@@ -82,4 +82,4 @@ High-risk gaps that remain: live Gemini adapter branches, several persistence se
 
 ## CI
 
-`.github/workflows/ci.yml` runs on push to `main`, pull requests, and manual dispatch. Permissions are `contents: read`. It does not use `pull_request_target` and does not read repository secrets. The n8n runtime suite is a separate manual workflow. A YAML file is not evidence that a run passed.
+`.github/workflows/ci.yml` runs on push to `main`, pull requests, and manual dispatch. Permissions are `contents: read`. It does not use `pull_request_target` and does not read repository secrets. The n8n runtime suite is a separate manual workflow. A YAML file is not evidence that a run passed. The published run for `1055f46` is `https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50684860029` and concluded `success`. Ubuntu skipped 6 tests.

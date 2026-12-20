@@ -544,10 +544,10 @@ Pipeline outcomes:
 | REQ-075 | Independent routing, review SQL and upload experiments | QG-006 to QG-008 | Implemented; mutation evidence recorded |
 | REQ-076 | Structured operational logging without secrets or document text | QG-009 | Implemented; default-suite verified |
 | REQ-077 | Offline benchmark and harness tests | QG-010, QG-011 | Implemented; measured on this Windows host |
-| REQ-078 | GitHub Actions CI without secrets or live Gemini | QG-012 | Implemented as workflow files; the published run is reported separately |
+| REQ-078 | GitHub Actions CI without secrets or live Gemini | QG-012 | Implemented; published run `50684860029` concluded success (Day 004 Task 002) |
 | REQ-079 | Fresh checkout install, tests, analysis, coverage, build, offline demo | verification note | Implemented; fresh working-tree checkout verified (Day 004 Task 002) |
 | REQ-080 | Honest PASS / FAIL / NOT RUN / INCOMPLETE gates | verification note | Implemented; gates recorded in the Day 004 Task 002 verification note |
-| REQ-081 | Windows-only stack checks remain; Linux skips with a stated limitation | QG-013 | Implemented; Linux CI result is reported from the actual run |
+| REQ-081 | Windows-only stack checks remain; Linux skips with a stated limitation | QG-013 | Implemented; Ubuntu CI reported 6 skipped tests (Day 004 Task 002) |
 
 ## Configuration test identifiers
 
