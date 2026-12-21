@@ -6,7 +6,7 @@ AWRE is a local Python project for reliable processing of **synthetic** contract
 
 Document Ingestion → LLM Extraction → Structured Output Validation → Independent Evidence Verification → Business Rules → Workflow Orchestration → Human Review → Audit Trail
 
-The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. Day 003 Task 003 adds a local n8n workflow that forwards documents to that API and routes the reply. Day 004 Task 001 hardens that local stack: workflow updates keep the n8n data directory, oversized uploads are rejected without a retry, and each stored execution keeps the extraction provenance that produced it. The workflow is unauthenticated, bound to loopback, and not production-ready. A dashboard, production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed, and Day 004 Task 003 ran two live synthetic n8n workflows. Neither result is evidence of general accuracy or production readiness.
+The repository currently implements the foundation through independent evidence verification (Day 001) and a demonstration business-validation layer for one contract and one invoice (Day 002 Task 001), plus in-memory duplicate detection and idempotency (Day 002 Task 002) and in-memory workflow orchestration with exception routing (Day 002 Task 003). Day 003 Task 001 adds an optional durable SQLite mode for the registry, the workflow ledger and the review items, with an atomic finalization transaction (single file, single machine, synthetic data; not production-ready). The in-memory mode remains the default and is unchanged. Day 003 Task 002 adds a small local FastAPI backend (offline and simulated by default, no authentication, bound to 127.0.0.1) with persistent execution history, invoice records, a human review queue with decision history and operational counts. Day 003 Task 003 adds a local n8n workflow that forwards documents to that API and routes the reply. Day 004 Task 001 hardens that local stack: workflow updates keep the n8n data directory, oversized uploads are rejected without a retry, and each stored execution keeps the extraction provenance that produced it. The workflow is unauthenticated, bound to loopback, and not production-ready. Day 005 Task 001 adds a local operations dashboard at `/dashboard`. Production authentication, an approval interface, extraction caching, automatic key expiry and a privacy-safe production store are **NOT IMPLEMENTED**. Passing business rules, a duplicate-free invoice, or a `READY_FOR_HUMAN_REVIEW` routing result is not financial approval, and no payment capability exists. A single live Gemini smoke test on one synthetic invoice has passed, and Day 004 Task 003 ran two live synthetic n8n workflows. Neither result is evidence of general accuracy or production readiness.
 
 Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (public). Development happens on the `main` branch.
 
@@ -34,7 +34,8 @@ Repository: <https://github.com/kotb93021/ai-workflow-reliability-engine> (publi
 | Human review state management (OPEN, ACKNOWLEDGED, CORRECTION_REQUESTED, CLOSED; optimistic version check; append-only decision history; schema v2 migration) | IMPLEMENTED, OFFLINE VERIFIED (a decision is a case event, not a financial approval; no reviewer identity) |
 | Local n8n workflow (`integrations/n8n`: webhook, binary forwarding, outcome routing, same-key retry guidance) | IMPLEMENTED WITH REAL n8n 2.50.16 (loopback only, unauthenticated; default extraction remains simulated; Day 004 Task 003 used an isolated live n8n instance; not production-ready) |
 | Non-destructive n8n updates, process-identity checks, oversized-upload rejection, persistent execution provenance (schema v3) | IMPLEMENTED (Day 004 Task 001 offline hardening; Day 004 Task 003 observed live provenance on the isolated experiment) |
-| Approval interface, notifications, dashboard, production authentication | NOT IMPLEMENTED |
+| Local operations dashboard (`/dashboard`: overview, submission, workflow inspector, review center, invoice registry, system) | IMPLEMENTED, LOCAL ONLY (same-origin client of the existing API; unauthenticated; not an approval interface) |
+| Approval interface, notifications, production authentication | NOT IMPLEMENTED |
 | Extraction caching, automatic idempotency-key expiry, privacy-safe production storage | NOT IMPLEMENTED (keys are kept indefinitely; evidence quotes are stored in plain text) |
 | Engineering quality gates (Ruff, Mypy, coverage, Bandit, pip-audit), offline benchmark, GitHub Actions CI | IMPLEMENTED (Day 004 Task 002; see `docs/reliability/quality-gates.md`. CI status is the published Actions run, not the YAML file) |
 | Bounded live Gemini validation through n8n, FastAPI, verification, business rules, SQLite and review | EXECUTED ONCE (Day 004 Task 003; two synthetic workflows, four generation attempts; not general accuracy; default execution remains offline) |
@@ -270,7 +271,31 @@ Runs nine scenarios (valid new invoice, genuine overbilling, wrong simulated AI 
 - No authentication or authorization, no TLS, no rate limiting, no CORS configuration: local use only.
 - Uploads: two files, per-file limit (`AWRE_MAX_FILE_BYTES`) and a total body limit of twice that plus 16 KiB, PDF page limit, content-based type detection, generated on-disk names, temporary directories removed after every request.
 - The persisted `source_filename` is the generated name; the client's filename is returned only in the submission response.
-- Not implemented: dashboard, notifications, payment or approval endpoints, extraction caching, key expiry, multi-user review ownership.
+- Not implemented: notifications, payment or approval endpoints, extraction caching, key expiry, multi-user review ownership.
+
+## Operations dashboard (Day 005 Task 001)
+
+Start the local API, then open `http://127.0.0.1:8000/dashboard`.
+
+The dashboard is served by the same FastAPI process. It uses the existing endpoints and does not add a second decision engine. HTTP 200 is not business success. Human review is not financial approval, and no payment action exists.
+
+Pages: Overview, Submit documents, Workflow history, Workflow inspector, Review center, Invoice registry, System.
+
+Default tests remain offline:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Browser tests need the pinned Playwright extra and Chromium:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[api,dev,browser]"
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m pytest tests\browser\test_dashboard_browser.py -m dashboard_browser
+```
+
+The dashboard cannot show a stored source-document preview, live stage progress, or n8n health. See `docs/decisions/ADR-028-dashboard-architecture.md` and `docs/verification/day-005-task-001.md`.
 
 ## n8n integration (Day 003 Task 003)
 
@@ -285,6 +310,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_local_stack.ps
 
 | Service | URL |
 | --- | --- |
+| AWRE dashboard | `http://127.0.0.1:8000/dashboard` |
 | AWRE Swagger UI | `http://127.0.0.1:8000/docs` |
 | n8n editor | `http://127.0.0.1:5678` |
 | Webhook | `POST http://127.0.0.1:5678/webhook/awre-submit` |
@@ -347,13 +373,14 @@ Without `--live` the script exits with code 2 and makes no generation request. P
 - Day 004 quality verification: `docs/verification/day-004-task-002.md`
 - Day 004 live validation: `docs/verification/day-004-task-003.md`
 - Day 004 quality gate: `docs/verification/day-004-quality-gate.md`
+- Day 005 dashboard verification: `docs/verification/day-005-task-001.md`
 - Quality gates: `docs/reliability/quality-gates.md`
 - Security assessment: `docs/reliability/security-assessment.md`
 - Performance baseline: `docs/reliability/performance-baseline.md`
 - Reliability risk register: `docs/reliability/risk-register.md`
 - n8n integration guide: `integrations/n8n/README.md`
 - Case studies: `docs/case-studies/valid-evidence-wrong-ai-claim.md`, `docs/case-studies/ai-error-versus-business-discrepancy.md`, `docs/case-studies/beyond-file-hash-duplicate-detection.md`, `docs/case-studies/from-ai-extraction-to-safe-workflow-routing.md`, `docs/case-studies/atomic-workflow-finalization.md`, `docs/case-studies/reliable-ai-workflow-api-contracts.md`, `docs/case-studies/reliable-external-automation-with-n8n.md`, `docs/case-studies/trustworthy-ai-execution-provenance.md`, `docs/case-studies/measuring-ai-workflow-reliability.md`, `docs/case-studies/live-ai-end-to-end-workflow-validation.md`
-- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`, `docs/learning/day-004.md`
+- Learning notes: `docs/learning/day-001.md`, `docs/learning/day-002.md`, `docs/learning/day-003.md`, `docs/learning/day-004.md`, `docs/learning/day-005.md`
 - Live execution policy: `docs/decisions/ADR-011-live-execution-policy.md`
 - Business validation policy: `docs/decisions/ADR-012-business-validation-policy.md`
 - Business identity and deduplication: `docs/decisions/ADR-013-business-identity-and-deduplication.md`
@@ -371,6 +398,7 @@ Without `--live` the script exits with code 2 and makes no generation request. P
 - Engineering quality gates: `docs/decisions/ADR-025-engineering-quality-gates.md`
 - Performance measurement policy: `docs/decisions/ADR-026-performance-measurement-policy.md`
 - Bounded live validation: `docs/decisions/ADR-027-bounded-live-validation.md`
+- Dashboard architecture: `docs/decisions/ADR-028-dashboard-architecture.md`
 
 ## Safety
 

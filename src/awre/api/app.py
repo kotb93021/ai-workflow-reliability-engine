@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from awre.api.dependencies import (
@@ -29,8 +30,11 @@ from awre.api.dependencies import (
 from awre.api.errors import install_error_handlers
 from awre.api.middleware import BodyLimitMiddleware
 from awre.api.routers import health, invoices, metrics, reviews, workflows
+from awre.api.security_headers import SecurityHeadersMiddleware
 from awre.api.settings import ApiSettings
 from awre.config import Settings, load_settings
+from awre.dashboard import STATIC_DIR
+from awre.dashboard import router as dashboard_router
 from awre.extraction.errors import ExtractionError
 from awre.extraction.factory import build_provider
 from awre.extraction.provider import ExtractionProvider
@@ -212,11 +216,18 @@ def create_app(
 
     app.openapi = openapi  # type: ignore[method-assign]
     app.add_middleware(BodyLimitMiddleware, limit_for=limit_for)
+    app.add_middleware(SecurityHeadersMiddleware)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(workflows.router)
     app.include_router(invoices.router)
     app.include_router(reviews.router)
     app.include_router(metrics.router)
+    app.include_router(dashboard_router)
+    app.mount(
+        "/dashboard/static",
+        StaticFiles(directory=str(STATIC_DIR)),
+        name="dashboard_static",
+    )
     app.state.runtime = None
     return app

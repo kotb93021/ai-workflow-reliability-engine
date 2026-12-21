@@ -283,7 +283,7 @@ def test_api_047_only_the_api_package_imports_a_web_framework() -> None:
     scanned = 0
     for path in SRC.rglob("*.py"):
         relative = path.relative_to(SRC).as_posix()
-        if relative.startswith("api/"):
+        if relative.startswith("api/") or relative.startswith("dashboard/"):
             continue
         scanned += 1
         offenders += [
@@ -485,7 +485,15 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/reviews/{review_item_id}/decision"),
     ("GET", "/api/v1/metrics"),
 }
-FRAMEWORK_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+FRAMEWORK_ROUTES = {
+    "/openapi.json",
+    "/docs",
+    "/docs/oauth2-redirect",
+    "/redoc",
+    "/dashboard",
+    "/dashboard/",
+    "/dashboard/static",
+}
 
 
 def test_api_052_the_application_exposes_exactly_the_documented_routes(
@@ -512,6 +520,12 @@ def test_api_052_the_application_exposes_exactly_the_documented_routes(
         if not type(route).__name__.startswith("_")
     }
     assert direct <= FRAMEWORK_ROUTES
+    dashboard_paths = {
+        route.path
+        for route in app.router.routes
+        if getattr(route, "path", "").startswith("/dashboard")
+    }
+    assert "/dashboard/static" in dashboard_paths
 
     forbidden = (
         "approve",

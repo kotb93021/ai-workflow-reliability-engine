@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AWRE — AI Operations Center</title>
+    <link rel="stylesheet" href="/dashboard/static/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <p class="eyebrow">Local operations prototype</p>
+          <h1>AWRE — AI Operations Center</h1>
+        </div>
+        <p class="safety" role="status">
+          Human review only. No financial approval or payment execution.
+        </p>
+      </header>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#/overview" data-nav="overview">Overview</a>
+        <a href="#/submit" data-nav="submit">Submit documents</a>
+        <a href="#/workflows" data-nav="workflows">Workflow history</a>
+        <a href="#/reviews" data-nav="reviews">Review center</a>
+        <a href="#/invoices" data-nav="invoices">Invoice registry</a>
+        <a href="#/system" data-nav="system">System</a>
+      </nav>
+
+      <div
+        id="notice"
+        class="notice"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+
+      <main id="main" tabindex="-1">
+        <div id="view" data-testid="view"></div>
+      </main>
+
+      <footer class="footer">
+        <p>
+          This dashboard is an unauthenticated loopback prototype. It reads the
+          existing AWRE API and does not approve invoices or execute payments.
+        </p>
+      </footer>
+    </div>
+
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <form method="dialog" class="dialog-form">
+        <h2 id="confirm-title">Confirm action</h2>
+        <p id="confirm-copy"></p>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" class="button button-quiet">
+            Cancel
+          </button>
+          <button type="submit" value="confirm" class="button">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/dashboard/static/js/app.js"></script>
+  </body>
+</html>

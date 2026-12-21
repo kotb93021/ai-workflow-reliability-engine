@@ -35,16 +35,24 @@ quality = [
     "bandit==1.9.4",
     "pip-audit==2.10.1",
 ]
+# Browser tests. Not required by the default suite. Install with: pip install -e ".[api,dev,browser]"
+browser = [
+    "playwright==1.51.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+awre = ["dashboard/static/*", "dashboard/static/**/*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = ["-q", "--strict-markers", "-m", "not n8n_runtime"]
+addopts = ["-q", "--strict-markers", "-m", "not n8n_runtime and not dashboard_browser"]
 markers = [
     "n8n_runtime: runs the real isolated n8n (needs scripts/install_local_n8n.ps1); excluded from the default run, select with -m n8n_runtime",
+    "dashboard_browser: runs the dashboard in a real browser (needs the browser extra and Playwright Chromium); excluded from the default run, select with -m dashboard_browser",
 ]
 
 [tool.ruff]

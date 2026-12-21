@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 004 Task 003.
+Status: Day 005 Task 001.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or general extraction accuracy.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). Day 005 Task 001 adds a local operations dashboard served by the existing FastAPI application (REQ-094 to REQ-107, DASH-001 onwards). None of this claims financial approval, payment handling, production authentication, production readiness, or general extraction accuracy.
 
 ## Requirement statements
 
@@ -99,6 +99,20 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-091.** live latency and provider-reported token usage may be recorded when observed. Missing usage shall not be invented. Cost shall not be estimated without verified pricing. Two live samples shall not be reported as a P95.
 - **REQ-092.** Day 004 verification shall separate system reliability from model extraction correctness. A safely rejected incorrect extraction is not a passing accuracy result.
 - **REQ-093.** normal execution defaults shall remain offline. Live harness documentation shall warn that a live run may consume paid API usage and shall not place credentials in commands.
+- **REQ-094.** (Day 005 Task 001) a local operations dashboard shall be served from the existing FastAPI application at `/dashboard` using same-origin static assets. It shall reuse the existing API and shall not invent frontend-only business rules.
+- **REQ-095.** the dashboard shall use semantic HTML, modern CSS and modular JavaScript with the native Fetch API. It shall not introduce React, a separate frontend server, external CDNs, tracking scripts or external fonts.
+- **REQ-096.** the overview shall render actual `/health` and `GET /api/v1/metrics` data, including stored workflow counts, invoice records, open reviews, outcome distribution and review-state distribution. It shall not fabricate savings, fraud, accuracy, latency or provider-call statistics.
+- **REQ-097.** document submission shall use `POST /api/v1/workflows` with contract, invoice and `Idempotency-Key`. HTTP 200 shall not be described as business success. A retryable or uncertain failure shall preserve the original key and selected files and shall not retry automatically.
+- **REQ-098.** workflow history shall use `GET /api/v1/workflows` with the API pagination and stored-outcome filters. A single page shall not be treated as the complete dataset. Replays and unrecorded failures shall not be shown as stored history rows.
+- **REQ-099.** the workflow inspector shall render `GET /api/v1/workflows/{execution_id}`: summary, stage timeline, business findings, source evidence, separate contract and invoice provenance, deduplication evidence and the related review. Cumulative event `elapsed_ms` shall not be shown as individual stage duration. Current server mode shall not replace historical provenance.
+- **REQ-100.** the review center shall use the existing review list, detail and decision endpoints. Decisions shall send the displayed `expected_version`. A stale 409 shall refresh state without automatic resubmission. Closing a review is not a payment approval. The actor remains an unauthenticated local request.
+- **REQ-101.** the invoice registry shall display exact decimal amounts from `GET /api/v1/invoices`. Registration means the invoice was seen, not approved. System information shall not claim n8n health unless that state was actually checked, and shall not expose credentials.
+- **REQ-102.** dashboard rendering shall treat API and document-derived values as untrusted. Untrusted values shall be inserted with safe DOM APIs such as `textContent`. The interface shall remain an unauthenticated loopback prototype and shall state that human review is not financial approval or payment execution.
+- **REQ-103.** dashboard assets shall be included in the built Python distribution. Default CI shall remain offline and shall not require a browser install. Browser tests that need a browser runtime shall be an explicit suite.
+- **REQ-104.** the dashboard shall provide keyboard navigation, visible focus, accessible labels and status text that does not rely on color alone. The layout shall remain usable on desktop, tablet and mobile widths.
+- **REQ-105.** visual verification shall use an isolated synthetic database. Owner review cases shall not be modified merely to create screenshots. Screenshots shall be captured from a real browser when that tooling is available.
+- **REQ-106.** Day 005 Task 001 shall not execute live Gemini requests, shall not read or modify `.env`, and shall keep the normal stack offline.
+- **REQ-107.** Day 005 Task 001 documentation shall record the dashboard URL, implemented pages, API contracts, browser-test commands, data limitations and the local-only security model.
 
 ## Layer separation
 
@@ -425,6 +439,36 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - **LIVE-009.** Replay and restart preserve stored live results with zero additional generation attempts.
 - **LIVE-010.** Pytest and CI remain offline.
 
+### Dashboard acceptance criteria (REQ-094 to REQ-107)
+
+- **DASH-001.** `/dashboard` and its static assets are served by the FastAPI application.
+- **DASH-002.** The overview renders actual metrics from the API.
+- **DASH-003.** An empty database produces an explicit empty state.
+- **DASH-004.** A backend error produces an explicit error state.
+- **DASH-005.** A pending request shows a loading state.
+- **DASH-006.** A valid matching submission can be sent through the dashboard to the real API.
+- **DASH-007.** A business exception is visualized as a business outcome, not as HTTP success.
+- **DASH-008.** A source-verification outcome is distinguished from a business exception.
+- **DASH-009.** A duplicate outcome is labeled as a duplicate, not as a failure color alone.
+- **DASH-010.** An idempotent replay links to the original stored execution.
+- **DASH-011.** A safe retry preserves the original idempotency key and does not generate a new key.
+- **DASH-012.** Workflow history uses API pagination and does not treat one page as the complete dataset.
+- **DASH-013.** Workflow detail navigation opens the selected stored execution.
+- **DASH-014.** Stage statuses are rendered from the stored stage results, including skipped and failed stages.
+- **DASH-015.** Business evidence is rendered from the stored rule findings.
+- **DASH-016.** Simulated provenance is labeled separately from live provenance.
+- **DASH-017.** Missing historical provenance is shown as `NOT_RECORDED`.
+- **DASH-018.** The review queue lists actual review items.
+- **DASH-019.** A valid review disposition is recorded through the API.
+- **DASH-020.** A stale review version is explained and is not automatically resubmitted.
+- **DASH-021.** Decision history is displayed from the review detail endpoint.
+- **DASH-022.** Monetary amounts are shown as the exact backend decimal strings.
+- **DASH-023.** Hostile filenames, quotes, notes and error messages are rendered as text.
+- **DASH-024.** The interface offers no approval or payment action.
+- **DASH-025.** Primary navigation is usable with the keyboard.
+- **DASH-026.** The layout remains usable at representative desktop, tablet and mobile widths.
+- **DASH-027.** Dashboard static assets are present in the built wheel.
+
 ## Verification status semantics
 
 Field statuses:
@@ -585,6 +629,20 @@ Pipeline outcomes:
 | REQ-091 | Live latency and reported token usage recorded when observed | verification note | Implemented; two live latencies and provider token fields recorded; no P95 and no cost estimate |
 | REQ-092 | Separate reliability from extraction correctness | quality gate | Implemented; Day 004 quality gate records both |
 | REQ-093 | Offline defaults; live docs warn about paid usage and contain no credentials | documentation | Implemented; normal stack restored offline |
+| REQ-094 | Dashboard served from FastAPI at `/dashboard` using existing API contracts | DASH-001 | Implemented; offline verified |
+| REQ-095 | Semantic HTML, CSS and modular JavaScript; no React, CDN or separate frontend server | DASH-001 | Implemented; offline verified |
+| REQ-096 | Overview uses actual health and metrics; no fabricated statistics | DASH-002, DASH-003 | Implemented; browser verified |
+| REQ-097 | Submission uses the multipart API; HTTP 200 is not business success; safe retry keeps the original key | DASH-006 to DASH-011 | Implemented; browser verified |
+| REQ-098 | Workflow history uses API pagination and stored outcomes only | DASH-012, DASH-013 | Implemented; browser verified |
+| REQ-099 | Inspector renders stored stages, evidence, provenance and review | DASH-014 to DASH-017 | Implemented; browser verified |
+| REQ-100 | Review center uses existing dispositions and expected_version | DASH-018 to DASH-021 | Implemented; browser verified |
+| REQ-101 | Invoice registry shows exact decimals; system page does not claim unchecked n8n health | DASH-022 | Implemented; browser verified |
+| REQ-102 | Untrusted values rendered safely; no approval or payment interface | DASH-023, DASH-024 | Implemented; browser verified |
+| REQ-103 | Wheel includes dashboard assets; default CI stays offline | DASH-027 | Implemented; default suite verified |
+| REQ-104 | Keyboard, focus, labels and responsive layout | DASH-025, DASH-026 | Implemented; browser verified |
+| REQ-105 | Isolated visual verification; screenshots from a real browser | verification note | Implemented; Chromium screenshots captured |
+| REQ-106 | No live Gemini, no `.env` access, offline default stack | verification note | Observed |
+| REQ-107 | Dashboard documentation of URL, pages, contracts, tests and limits | verification note | Implemented |
 
 ## Configuration test identifiers
 
@@ -883,7 +941,7 @@ Expected values are literals written in the tests. Persisted side effects are ve
 | API-044 | Review actions never change the stored `financial_approval` or `payment_action` values, the workflow result, or the invoice records |
 | API-045 | An unknown or unsupported component outcome is a server error, never a 200 success; every routing outcome has a documented mapping |
 | API-046 | Extra multipart fields and files, and an excessive number of parts, are refused |
-| API-047 | Domain, routing, workflow and persistence modules do not import FastAPI; only `awre.api` does |
+| API-047 | Domain, routing, workflow and persistence modules do not import FastAPI; `awre.api` and the dashboard presentation package may |
 | API-048 | The API in offline mode and its tests do not read any `.env` file |
 | API-049 | The offline catalog matches the bundled documents; unknown documents are refused, not fabricated |
 | API-050 | The launcher binds to `127.0.0.1` by default and refuses a non-loopback host without an explicit acknowledgement |
