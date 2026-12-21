@@ -67,4 +67,5 @@ Then open `http://127.0.0.1:8000/dashboard`.
 - Source documents are not retained, so the inspector cannot show a full document preview.
 - The system page does not check n8n health.
 - n8n runtime regression was not re-run. The integration contract did not change.
-- GitHub Actions for this task are recorded after publication.
+- GitHub Actions run `50870130444` for commit `8657083a2c95785a9d36a1458bf7ae3b3c560da8` completed with conclusion `success`. Jobs: static quality gates, default suite on Ubuntu, default suite on Windows.
+- After publication the owner's local stack was restarted in offline mode. `GET /health` returned mode `offline`, simulated true, schema 3. `GET /dashboard` returned HTTP 200.
