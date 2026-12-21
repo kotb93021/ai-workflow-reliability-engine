@@ -1,8 +1,8 @@
 # AWRE architecture overview
 
-Status: Day 005 Task 002.
+Status: Day 005 Task 003.
 
-This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
+This document describes the intended processing pipeline and separates planned components from components that exist in the repository today. Release diagrams for the two entry paths, workflow decisions, and atomic persistence are in [`docs/architecture/diagrams.md`](diagrams.md).
 
 ## Pipeline
 

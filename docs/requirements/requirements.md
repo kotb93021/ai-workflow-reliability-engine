@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 005 Task 002.
+Status: Day 005 Task 003.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). Day 005 Task 001 adds a local operations dashboard served by the existing FastAPI application (REQ-094 to REQ-107, DASH-001 onwards). Day 005 Task 002 adds reproducible local startup and an isolated product demonstration (REQ-108 to REQ-119, DEMO-001 onwards). None of this claims financial approval, payment handling, production authentication, production readiness, or general extraction accuracy.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). Day 005 Task 001 adds a local operations dashboard served by the existing FastAPI application (REQ-094 to REQ-107, DASH-001 onwards). Day 005 Task 002 adds reproducible local startup and an isolated product demonstration (REQ-108 to REQ-119, DEMO-001 onwards). Day 005 Task 003 prepares the first stable portfolio prototype release (REQ-120 to REQ-135, PORT-001 onwards). None of this claims financial approval, payment handling, production authentication, production readiness, or general extraction accuracy.
 
 ## Requirement statements
 
@@ -125,6 +125,22 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-117.** Day 005 Task 002 shall not execute live Gemini requests, shall not read or modify `.env`, and shall keep normal execution offline. The local demo shall be labeled as simulated extraction.
 - **REQ-118.** the product demonstration guide and a two-minute walkthrough shall document installation, startup, sample documents, expected outcomes, inspector and review steps, shutdown and troubleshooting.
 - **REQ-119.** Day 005 Task 002 shall add tests for demo isolation, reset boundaries, owner-data preservation, scenario correctness and the absence of approval or payment actions.
+- **REQ-120.** Day 005 Task 003 shall verify repository continuity, remote `main`, and the published CI result, and shall inventory actual application components, REST endpoints, test suites, case studies, architecture decisions, demonstration scripts, live-validation evidence and supported environments from the repository.
+- **REQ-121.** The main README shall be rewritten as a professional engineering landing page that states the project purpose, shows the actual CI badge and a genuine dashboard screenshot, and distinguishes the live overbilling experiment from the offline simulated demonstration.
+- **REQ-122.** The README shall present three no-API-key startup paths: dashboard and API only, full local stack with n8n, and the isolated seeded product demonstration. Commands shall match the actual implementation. n8n shall not be implied as required for dashboard-only operation. Each path shall state which operating systems were actually verified.
+- **REQ-123.** Final architecture diagrams shall show both actual entry paths, the implemented engine components, the implemented workflow decision outcomes, and atomic persistence and replay. Planned features shall not be shown as implemented.
+- **REQ-124.** The screenshot gallery shall use only existing sanitized browser screenshots, label them as synthetic demonstration evidence, and shall not present simulated provenance as live or fabricate an n8n editor screenshot.
+- **REQ-125.** `docs/portfolio/engineering-evidence.md` shall index requirements, architecture decisions, case studies, verification methods, source and business checks, duplicate detection, idempotency, rollback, concurrency, routing, n8n, browser tests, live Gemini validation, static analysis, coverage, CI, security and the offline performance baseline. Each item shall record what was verified, how, repository links, limitations, and whether the evidence is historical or current. Observations shall not be aggregated into a misleading accuracy or reliability score.
+- **REQ-126.** `docs/portfolio/awre-case-study.md` shall be a concise technical case study that explains design reasoning, independent evidence verification, business correctness versus AI correctness, human oversight, atomic persistence, the live $150 overbilling experiment and zero-additional-generation replay. It shall describe the work as an independent AI-assisted engineering portfolio project and shall not invent employment, customers or production ownership.
+- **REQ-127.** `docs/portfolio/presentation-script.md` shall contain a 30-second explanation, a two-minute demonstration script based on the isolated offline product demo, and a five-minute engineering walkthrough. Simulated demonstration evidence shall be distinguished from recorded live Gemini evidence. No video shall be claimed.
+- **REQ-128.** `docs/portfolio/engineering-mastery-map.md` shall organize the actual codebase into the specified study modules, with verified paths and symbol names, and shall not start a Day 006 assessment or mark any concept as personally mastered.
+- **REQ-129.** Release-candidate verification shall include clean installation without an API key, dashboard-only startup, the isolated product demonstration, browser navigation, stored evidence, review-history persistence, external n8n webhook integration, safe shutdown, owner-data preservation and a Python distribution build. The default suite, dashboard browser suite and n8n runtime suite shall be executed once on the release candidate. Quality gates shall record actual exit codes.
+- **REQ-130.** Final quality-gate records shall distinguish carried-forward historical evidence from newly executed release checks, shall use PASS, FAIL, PENDING, NOT RUN or INCOMPLETE, shall not rerun paid live experiments, and shall not mark production readiness as PASS.
+- **REQ-131.** Version `0.1.0` shall be prepared as the first stable portfolio prototype milestone, with a changelog and release notes that do not describe the release as production-ready. Licensing shall not be selected or changed without owner authorization. If licensing is undecided, documentation shall state that public repository visibility does not automatically grant reuse rights.
+- **REQ-132.** Security and repository hygiene checks shall confirm that `.env`, credentials, runtime databases, owner account data, personal backups, temporary mutation, unsanitized logs or screenshots, private email and generated build artifacts are not staged, and that documentation links, screenshot references and example commands resolve.
+- **REQ-133.** Publication shall use the existing repository-local noreply identity, a normal push to `main`, and no force-push. A `v0.1.0` tag and GitHub Release shall be created only after required checks pass, shall not overwrite an existing tag or release, and shall not be claimed to exist unless verified. The package shall not be published to PyPI.
+- **REQ-134.** After release verification, isolated services shall be stopped, the owner's offline stack restored, and the final handoff shall report only observed results.
+- **REQ-135.** Day 005 Task 003 shall not expand product scope, execute live Gemini requests, read or modify the owner's `.env`, expose credentials, introduce paid services, deploy publicly, implement financial approval or payment, or start Day 006.
 
 ## Layer separation
 
@@ -496,6 +512,24 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - **DEMO-011.** The demo and guides require no credentials and offer no approval or payment action.
 - **DEMO-012.** Day 005 Task 002 documentation records actual commands, results and remaining limitations.
 
+### Portfolio release acceptance criteria (REQ-120 to REQ-135)
+
+- **PORT-001.** Local `HEAD` and remote `main` continuity is recorded from observed Git state. The published CI conclusion is taken from the actual Actions run.
+- **PORT-002.** Inventory counts are calculated from the repository. Earlier reported counts are not assumed.
+- **PORT-003.** The default offline regression is executed and its actual result is recorded.
+- **PORT-004.** The README is a landing page with a value proposition, CI badge, genuine dashboard screenshot, business problem, verified live example, no-API-key quick start, capabilities, architecture, quality evidence, live-validation evidence, documentation index, and security boundaries.
+- **PORT-005.** The live example states contract `1250.00` USD, invoice `1400.00` USD, discrepancy `150.00` USD, correct AI extraction for that experiment, business-rule detection, and required human review. It is distinguished from the offline simulated demonstration.
+- **PORT-006.** Quick-start instructions cover dashboard/API only, full local stack, and isolated product demonstration, and they do not require a Gemini API key.
+- **PORT-007.** Architecture diagrams A, B and C are repository-renderable and show only implemented behavior.
+- **PORT-008.** The screenshot gallery uses existing real browser screenshots labeled as synthetic demonstration evidence.
+- **PORT-009.** The engineering evidence index, case study, presentation scripts and mastery map exist at the specified paths.
+- **PORT-010.** Release-candidate checks record actual commands, exit codes and results. Aborted commands are not counted as passing.
+- **PORT-011.** Final quality-gate documents exist and do not mark production readiness as PASS.
+- **PORT-012.** Version `0.1.0` metadata, changelog and release notes are consistent. License status is recorded without selecting a license.
+- **PORT-013.** Hygiene checks confirm ignored `.env`, untracked runtime data, resolved documentation links and a wheel without private runtime data.
+- **PORT-014.** Publication uses a normal push. Tag and GitHub Release status are recorded only from verified existence.
+- **PORT-015.** Owner data is preserved. Isolated services are stopped. Day 006 is not started.
+
 ## Verification status semantics
 
 Field statuses:
@@ -682,6 +716,22 @@ Pipeline outcomes:
 | REQ-117 | No live Gemini, no `.env` access, offline defaults, simulated demo labeled | verification note | Implemented |
 | REQ-118 | Product demonstration guide and two-minute walkthrough | documentation | Implemented |
 | REQ-119 | Tests for isolation, reset, owner preservation and scenario correctness | DEMO-005 to DEMO-011 | Implemented |
+| REQ-120 | Continuity, CI and repository inventory | PORT-001 to PORT-003 | Implemented |
+| REQ-121 | README rewritten as a professional landing page | PORT-004, PORT-005 | Implemented |
+| REQ-122 | Three no-API-key startup paths with verified commands | PORT-006 | Implemented |
+| REQ-123 | Architecture diagrams of implemented behavior only | PORT-007 | Implemented |
+| REQ-124 | Sanitized screenshot gallery from existing evidence | PORT-008 | Implemented |
+| REQ-125 | Engineering evidence index without aggregate scores | PORT-009 | Implemented |
+| REQ-126 | Professional technical case study | PORT-009 | Implemented |
+| REQ-127 | Presentation scripts without a claimed video | PORT-009 | Implemented |
+| REQ-128 | Engineering mastery map; Day 006 not started | PORT-009 | Implemented |
+| REQ-129 | Release-candidate verification and recorded exit codes | PORT-010 | Implemented |
+| REQ-130 | Final quality gates; production readiness not PASS | PORT-011 | Implemented |
+| REQ-131 | Version 0.1.0 notes; license not selected by the agent | PORT-012 | Implemented |
+| REQ-132 | Security and repository hygiene | PORT-013 | Implemented; confirmed at publication |
+| REQ-133 | Publication, tag and GitHub Release only if verified | PORT-014 | Pending publication |
+| REQ-134 | Cleanup, owner stack restore and final handoff | PORT-015 | Implemented for owner restore; handoff at publication |
+| REQ-135 | No scope expansion, live Gemini, `.env` access, public deploy or Day 006 | verification note | Observed |
 
 ## Configuration test identifiers
 
