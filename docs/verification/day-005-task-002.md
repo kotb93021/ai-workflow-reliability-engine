@@ -63,6 +63,7 @@ Dashboard browser suite after the change: `15 passed`, exit code 0, 64.53 s. Com
 | Ruff format | `python -m ruff format --check src tests scripts integrations` | `173 files already formatted`, exit code 0 |
 | Mypy | `python -m mypy --config-file pyproject.toml` | `Success: no issues found in 97 source files`, exit code 0 |
 | Coverage | `python -m pytest --cov=awre --cov-branch --cov-report=term-missing --cov-fail-under=90` | `1080 passed, 120 deselected`; total coverage `91.39%`; threshold 90; exit code 0 |
+| GitHub Actions | run `50880995466` for commit `62acf8e32e4a7b58944827cbfe1c510766c48e47` | `success`. Jobs: Static quality gates, Default suite (ubuntu-latest) including coverage, Default suite (windows-latest) |
 
 ## Screenshots
 
