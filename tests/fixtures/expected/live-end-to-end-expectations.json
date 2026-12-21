@@ -1,0 +1,73 @@
+{
+  "schema": "live-end-to-end-expectations-v1",
+  "notes": [
+    "These expectations were written from the source documents and the existing expected-value fixtures before any Day 004 Task 003 live Gemini request.",
+    "They are independent of model output. A live run may fail to match them. That failure is recorded; it is not rewritten into a pass."
+  ],
+  "budget": {
+    "maximum_generation_attempts": 4,
+    "expected_attempts_if_both_experiments_extract_two_documents": 4
+  },
+  "database_decision": "One isolated database is used for both experiments because the invoice identities differ: INV-2001 and INV-2002.",
+  "contract": {
+    "source_path": "samples/contracts/valid-contract-001.txt",
+    "expected_fixture": "tests/fixtures/expected/valid-contract-001.json",
+    "document_id": "SYN-CONTRACT-001",
+    "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+    "fields": {
+      "contract_id": "CTR-1001",
+      "vendor_name": "Northwind Demo Supplies LLC",
+      "buyer_name": "Contoso Example Buyer Ltd",
+      "effective_date": "2026-01-15",
+      "currency": "USD",
+      "total_value": "1250.00",
+      "payment_terms": "Net 30"
+    }
+  },
+  "experiment_a": {
+    "idempotency_key": "live-d4t3-a",
+    "invoice_source_path": "samples/invoices/matching-invoice-001.txt",
+    "expected_fixture": "tests/fixtures/expected/matching-invoice-001.json",
+    "document_id": "SYN-INVOICE-001",
+    "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+    "fields": {
+      "invoice_id": "INV-2001",
+      "vendor_name": "Northwind Demo Supplies LLC",
+      "invoice_date": "2026-02-01",
+      "currency": "USD",
+      "total_amount": "1250.00",
+      "contract_reference": "CTR-1001"
+    },
+    "when_extraction_and_verification_succeed": {
+      "workflow_outcome": "READY_FOR_HUMAN_REVIEW",
+      "automation_status": "HUMAN_REVIEW_REQUIRED",
+      "business_outcome": "BUSINESS_RULES_PASSED",
+      "rule_004_discrepancy": null
+    }
+  },
+  "experiment_b": {
+    "idempotency_key": "live-d4t3-b",
+    "invoice_source_path": "samples/invoices/amount-discrepancy-invoice-001.txt",
+    "expected_fixture": "tests/fixtures/expected/amount-discrepancy-invoice-001.json",
+    "business_fixture": "tests/fixtures/expected/business-scenarios.json#I",
+    "document_id": "SYN-INVOICE-002",
+    "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+    "fields": {
+      "invoice_id": "INV-2002",
+      "vendor_name": "Northwind Demo Supplies LLC",
+      "invoice_date": "2026-02-02",
+      "currency": "USD",
+      "total_amount": "1400.00",
+      "contract_reference": "CTR-1001"
+    },
+    "when_extraction_and_verification_succeed": {
+      "workflow_outcome": "BUSINESS_EXCEPTION",
+      "automation_status": "BUSINESS_EXCEPTION_REVIEW_REQUIRED",
+      "business_outcome": "BUSINESS_EXCEPTION",
+      "rule_004_reason_code": "AMOUNT_OVERBILLED",
+      "rule_004_expected_value": "1250.00",
+      "rule_004_observed_value": "1400.00",
+      "rule_004_discrepancy": "150.00"
+    }
+  }
+}

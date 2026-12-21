@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -33,6 +34,7 @@ from awre.config import Settings, load_settings
 from awre.extraction.errors import ExtractionError
 from awre.extraction.factory import build_provider
 from awre.extraction.provider import ExtractionProvider
+from awre.extraction.providers.budget import BudgetedExtractionProvider
 from awre.extraction.providers.offline_demo import OfflineDemoProvider
 from awre.persistence import PersistentStores
 from awre.persistence.database import Database
@@ -92,10 +94,39 @@ def _default_provider(
             f"gemini mode is not configured (missing: {', '.join(missing)})"
         )
     try:
-        return build_provider(loaded), loaded
+        provider = build_provider(loaded)
     except ExtractionError as error:
         raise ApiStartupError(
             f"the gemini provider is not configured ({error.category})"
+        ) from error
+    return _apply_generation_budget(provider), loaded
+
+
+def _apply_generation_budget(provider: ExtractionProvider) -> ExtractionProvider:
+    """Wrap the live provider when the isolated experiment supplies a budget.
+
+    Both variables must be set together. The default API process does not set them.
+    """
+
+    import os
+
+    budget_text = os.environ.get("AWRE_GENERATION_BUDGET")
+    counter_text = os.environ.get("AWRE_GENERATION_COUNTER_PATH")
+    if budget_text is None and counter_text is None:
+        return provider
+    if not budget_text or not counter_text:
+        raise ApiStartupError("generation budget configuration is incomplete")
+    try:
+        budget = int(budget_text)
+    except ValueError as error:
+        raise ApiStartupError("generation budget must be a positive integer") from error
+    try:
+        return BudgetedExtractionProvider(
+            provider, budget=budget, counter_path=Path(counter_text)
+        )
+    except ExtractionError as error:
+        raise ApiStartupError(
+            f"generation budget is not usable ({error.category})"
         ) from error
 
 

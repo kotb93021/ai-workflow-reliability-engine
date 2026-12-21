@@ -1,0 +1,2350 @@
+{
+  "label": "LIVE Gemini end-to-end validation; synthetic documents only",
+  "model_metadata": {
+    "requested_model": "gemini-3.8-flash",
+    "name": "models/gemini-3.8-flash",
+    "supported_actions": [
+      "generateContent",
+      "countTokens",
+      "createCachedContent",
+      "batchGenerateContent"
+    ],
+    "generation_request": false
+  },
+  "sdk_retry_attempts": 1,
+  "maximum_generation_attempts": 4,
+  "owner_health_before": {
+    "status": "ok",
+    "mode": "offline",
+    "simulated": true,
+    "provider": "offline-demo-simulated",
+    "schema_version": 3,
+    "live_provider_called": false
+  },
+  "database_decision": "One isolated database is used for both experiments because the invoice identities differ: INV-2001 and INV-2002.",
+  "expectations_file": "tests/fixtures/expected/live-end-to-end-expectations.json",
+  "live_health": {
+    "status": "ok",
+    "mode": "gemini",
+    "simulated": false,
+    "provider": "gemini",
+    "schema_version": 3,
+    "live_provider_called": false
+  },
+  "experiment_a": {
+    "idempotency_key": "live-d4t3-a",
+    "http_status": 200,
+    "end_to_end_latency_ms": 12425.156,
+    "generation_attempts_before": 0,
+    "generation_attempts_after": 2,
+    "generation_attempts_this_submission": 2,
+    "n8n_body": {
+      "automation_version": "v1",
+      "request_id": "1",
+      "automation_status": "HUMAN_REVIEW_REQUIRED",
+      "branch": "HUMAN_REVIEW",
+      "next_action": "OPEN_EXISTING_REVIEW_ITEM",
+      "message": "AWRE routed the pair to human review. Open the existing review item. Nothing was approved.",
+      "result_origin": "FRESH_EXECUTION",
+      "awre": {
+        "http_status": 200,
+        "outcome": "READY_FOR_HUMAN_REVIEW",
+        "error_code": null,
+        "retryable": null,
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "original_workflow_execution_id": null,
+        "original_outcome": null,
+        "idempotency_outcome": "FIRST_EXECUTION",
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "review_state": "OPEN",
+        "reason_codes": [
+          "BUSINESS_RULES_PASSED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "retry_eligible": false,
+        "provider_mode": "gemini",
+        "simulated": false,
+        "invalid_reason": null,
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 875,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 314,
+            "output_tokens": 238,
+            "total_tokens": 820,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        }
+      },
+      "provenance": {
+        "current_server_provider_mode": "gemini",
+        "current_server_simulated": false,
+        "historical_provider_mode": "live",
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 875,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 314,
+            "output_tokens": 238,
+            "total_tokens": 820,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        },
+        "note": "Current server mode is separate from the stored execution provenance."
+      },
+      "rejection": null,
+      "retry": null,
+      "safety": {
+        "financial_approval": false,
+        "payment_action": false,
+        "review_item_created_by_automation": false,
+        "notification_sent": false
+      }
+    },
+    "workflow_detail": {
+      "outcome": "READY_FOR_HUMAN_REVIEW",
+      "business_outcome": "BUSINESS_RULES_PASSED",
+      "deduplication_classification": "NEW_INVOICE",
+      "financial_approval": false,
+      "payment_action": false,
+      "provider_mode": null,
+      "simulated": null,
+      "duration_ms": 10774,
+      "contract": {
+        "role": "contract",
+        "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "source_filename": "contract.txt"
+      },
+      "invoice": {
+        "role": "invoice",
+        "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "source_filename": "invoice.txt"
+      },
+      "review": {
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "state": "OPEN",
+        "version": 1
+      },
+      "execution_provenance": {
+        "contract": {
+          "record_status": "RECORDED",
+          "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+          "provider_name": "gemini",
+          "execution_mode": "live",
+          "simulated": false,
+          "configured_model": "gemini-3.8-flash",
+          "response_model": "gemini-3.8-flash",
+          "prompt_version": "contract-v1",
+          "token_usage_status": "RECORDED",
+          "prompt_tokens": 317,
+          "output_tokens": 271,
+          "total_tokens": 875,
+          "extraction_outcome": "succeeded",
+          "successful_live_execution": true
+        },
+        "invoice": {
+          "record_status": "RECORDED",
+          "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+          "provider_name": "gemini",
+          "execution_mode": "live",
+          "simulated": false,
+          "configured_model": "gemini-3.8-flash",
+          "response_model": "gemini-3.8-flash",
+          "prompt_version": "invoice-v1",
+          "token_usage_status": "RECORDED",
+          "prompt_tokens": 314,
+          "output_tokens": 238,
+          "total_tokens": 820,
+          "extraction_outcome": "succeeded",
+          "successful_live_execution": true
+        }
+      },
+      "extracted_contract": {
+        "contract_id": "CTR-1001",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "buyer_name": "Contoso Example Buyer Ltd",
+        "effective_date": "2026-01-15",
+        "currency": "USD",
+        "total_value": "1250.00",
+        "payment_terms": "Net 30"
+      },
+      "extracted_invoice": {
+        "invoice_id": "INV-2001",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "invoice_date": "2026-02-01",
+        "currency": "USD",
+        "total_amount": "1250.00",
+        "contract_reference": "CTR-1001"
+      },
+      "rules": {
+        "RULE-001": {
+          "rule_id": "RULE-001",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "CONTRACT_REFERENCE_MATCHES",
+          "explanation": "invoice contract reference equals the verified contract identifier",
+          "expected_value": "CTR-1001",
+          "observed_value": "CTR-1001",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "contract_id",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:contract_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 49,
+              "source_end_offset": 70,
+              "original_quote": "Contract ID: CTR-1001"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "contract_reference",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:contract_reference",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 165,
+              "source_end_offset": 193,
+              "original_quote": "Contract Reference: CTR-1001"
+            }
+          ]
+        },
+        "RULE-002": {
+          "rule_id": "RULE-002",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "VENDOR_MATCHES",
+          "explanation": "invoice vendor equals the contract vendor after documented normalization (NFC, whitespace collapse, case folding)",
+          "expected_value": "Northwind Demo Supplies LLC",
+          "observed_value": "Northwind Demo Supplies LLC",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "vendor_name",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 71,
+              "source_end_offset": 106,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "vendor_name",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 68,
+              "source_end_offset": 103,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            }
+          ]
+        },
+        "RULE-003": {
+          "rule_id": "RULE-003",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "CURRENCY_MATCHES",
+          "explanation": "invoice currency equals the contract currency",
+          "expected_value": "USD",
+          "observed_value": "USD",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "currency",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 167,
+              "source_end_offset": 180,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "currency",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 129,
+              "source_end_offset": 142,
+              "original_quote": "Currency: USD"
+            }
+          ]
+        },
+        "RULE-004": {
+          "rule_id": "RULE-004",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "AMOUNT_MATCHES",
+          "explanation": "invoice amount equals the contractual amount (exact-match demonstration policy)",
+          "expected_value": "1250.00",
+          "observed_value": "1250.00",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "total_value",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:total_value",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 181,
+              "source_end_offset": 210,
+              "original_quote": "Total Contract Value: 1250.00"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "total_amount",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:total_amount",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 143,
+              "source_end_offset": 164,
+              "original_quote": "Total Amount: 1250.00"
+            }
+          ]
+        },
+        "RULE-005": {
+          "rule_id": "RULE-005",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "REQUIRED_INFORMATION_COMPLETE",
+          "explanation": "every policy-required field is present and independently verified in both documents",
+          "expected_value": "contract: contract_id, vendor_name, currency, total_value; invoice: invoice_id, vendor_name, contract_reference, currency, total_amount",
+          "observed_value": "all required fields present and VERIFIED",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "contract_id",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:contract_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 49,
+              "source_end_offset": 70,
+              "original_quote": "Contract ID: CTR-1001"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "vendor_name",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 71,
+              "source_end_offset": 106,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "currency",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 167,
+              "source_end_offset": 180,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "total_value",
+              "verification_run_id": "6e45f654e10c4780adc6b12b81b95b4d",
+              "verification_rule_id": "verification-rules-v1:contract:total_value",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 181,
+              "source_end_offset": 210,
+              "original_quote": "Total Contract Value: 1250.00"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "invoice_id",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:invoice_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "INV-2001",
+              "page_number": 1,
+              "source_start_offset": 47,
+              "source_end_offset": 67,
+              "original_quote": "Invoice ID: INV-2001"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "vendor_name",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 68,
+              "source_end_offset": 103,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "contract_reference",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:contract_reference",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 165,
+              "source_end_offset": 193,
+              "original_quote": "Contract Reference: CTR-1001"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "currency",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 129,
+              "source_end_offset": 142,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "field_name": "total_amount",
+              "verification_run_id": "7ef07f0047f84fe4ad20533273cd8939",
+              "verification_rule_id": "verification-rules-v1:invoice:total_amount",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 143,
+              "source_end_offset": 164,
+              "original_quote": "Total Amount: 1250.00"
+            }
+          ]
+        }
+      },
+      "stages": [
+        {
+          "stage": "INGESTION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "INGESTION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "EXTRACTION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "EXTRACTION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "BUSINESS_VALIDATION",
+          "subject": null,
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "DEDUPLICATION",
+          "subject": null,
+          "status": "COMPLETED",
+          "reason_codes": [
+            "NEW_BUSINESS_IDENTITY"
+          ]
+        },
+        {
+          "stage": "ROUTING",
+          "subject": null,
+          "status": "COMPLETED",
+          "reason_codes": [
+            "BUSINESS_RULES_PASSED",
+            "NEW_BUSINESS_IDENTITY"
+          ]
+        }
+      ],
+      "extraction_durations": [
+        {
+          "subject": "contract",
+          "elapsed_ms": 10771,
+          "outcome": "COMPLETED"
+        },
+        {
+          "subject": "invoice",
+          "elapsed_ms": 10771,
+          "outcome": "COMPLETED"
+        }
+      ],
+      "reason_codes": [
+        "BUSINESS_RULES_PASSED",
+        "NEW_BUSINESS_IDENTITY"
+      ],
+      "events": [
+        {
+          "sequence": 1,
+          "stage": "INGESTION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 2
+        },
+        {
+          "sequence": 2,
+          "stage": "INGESTION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 2
+        },
+        {
+          "sequence": 3,
+          "stage": "EXTRACTION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10771
+        },
+        {
+          "sequence": 4,
+          "stage": "EXTRACTION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10771
+        },
+        {
+          "sequence": 5,
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10771
+        },
+        {
+          "sequence": 6,
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10771
+        },
+        {
+          "sequence": 7,
+          "stage": "BUSINESS_VALIDATION",
+          "subject": null,
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10772
+        },
+        {
+          "sequence": 8,
+          "stage": "DEDUPLICATION",
+          "subject": null,
+          "outcome": "COMPLETED",
+          "elapsed_ms": 10774
+        },
+        {
+          "sequence": 9,
+          "stage": "ROUTING",
+          "subject": null,
+          "outcome": "READY_FOR_HUMAN_REVIEW",
+          "elapsed_ms": 10774
+        }
+      ],
+      "event_count": 9
+    },
+    "review_item": {
+      "api_version": "v1",
+      "data": {
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "routing_outcome": "READY_FOR_HUMAN_REVIEW",
+        "reason_codes": [
+          "BUSINESS_RULES_PASSED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "exception_category": null,
+        "summary": "All automated checks passed. A person must review the invoice. This is not an approval.",
+        "documents": [
+          {
+            "role": "contract",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "source_filename": "contract.txt"
+          },
+          {
+            "role": "invoice",
+            "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "source_filename": "invoice.txt"
+          }
+        ],
+        "business_findings": [],
+        "input_findings": [],
+        "duplicate_classification": null,
+        "duplicate_conflicts": [],
+        "existing_record_id": null,
+        "existing_document_id": null,
+        "recommendation_only": true,
+        "financial_approval": false,
+        "payment_action": false,
+        "review": {
+          "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+          "state": "OPEN",
+          "version": 1,
+          "updated_at": "2026-12-20T23:28:53.940+00:00"
+        },
+        "decisions": []
+      }
+    }
+  },
+  "experiment_b": {
+    "idempotency_key": "live-d4t3-b",
+    "http_status": 200,
+    "end_to_end_latency_ms": 8937.64,
+    "generation_attempts_before": 2,
+    "generation_attempts_after": 4,
+    "generation_attempts_this_submission": 2,
+    "n8n_body": {
+      "automation_version": "v1",
+      "request_id": "2",
+      "automation_status": "BUSINESS_EXCEPTION_REVIEW_REQUIRED",
+      "branch": "BUSINESS_EXCEPTION",
+      "next_action": "REVIEW_BUSINESS_EXCEPTION",
+      "message": "AWRE found a business exception. This is not a normal success. Review the exception in the existing review item.",
+      "result_origin": "FRESH_EXECUTION",
+      "awre": {
+        "http_status": 200,
+        "outcome": "BUSINESS_EXCEPTION",
+        "error_code": null,
+        "retryable": null,
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "original_workflow_execution_id": null,
+        "original_outcome": null,
+        "idempotency_outcome": "FIRST_EXECUTION",
+        "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+        "review_state": "OPEN",
+        "reason_codes": [
+          "BUSINESS_RULE_VIOLATION",
+          "RULE-004:AMOUNT_OVERBILLED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "retry_eligible": false,
+        "provider_mode": "gemini",
+        "simulated": false,
+        "invalid_reason": null,
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "07caf4f6b5fd45b78e5a056b221b1431",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 763,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "extraction_execution_id": "68961c887c1e4c559b4055d3c0d2e06a",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 320,
+            "output_tokens": 238,
+            "total_tokens": 750,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        }
+      },
+      "provenance": {
+        "current_server_provider_mode": "gemini",
+        "current_server_simulated": false,
+        "historical_provider_mode": "live",
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "07caf4f6b5fd45b78e5a056b221b1431",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 763,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "extraction_execution_id": "68961c887c1e4c559b4055d3c0d2e06a",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 320,
+            "output_tokens": 238,
+            "total_tokens": 750,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        },
+        "note": "Current server mode is separate from the stored execution provenance."
+      },
+      "rejection": null,
+      "retry": null,
+      "safety": {
+        "financial_approval": false,
+        "payment_action": false,
+        "review_item_created_by_automation": false,
+        "notification_sent": false
+      }
+    },
+    "workflow_detail": {
+      "outcome": "BUSINESS_EXCEPTION",
+      "business_outcome": "BUSINESS_EXCEPTION",
+      "deduplication_classification": "NEW_INVOICE",
+      "financial_approval": false,
+      "payment_action": false,
+      "provider_mode": null,
+      "simulated": null,
+      "duration_ms": 7605,
+      "contract": {
+        "role": "contract",
+        "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "source_filename": "contract.txt"
+      },
+      "invoice": {
+        "role": "invoice",
+        "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+        "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+        "source_filename": "invoice.txt"
+      },
+      "review": {
+        "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+        "state": "OPEN",
+        "version": 1
+      },
+      "execution_provenance": {
+        "contract": {
+          "record_status": "RECORDED",
+          "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "extraction_execution_id": "07caf4f6b5fd45b78e5a056b221b1431",
+          "provider_name": "gemini",
+          "execution_mode": "live",
+          "simulated": false,
+          "configured_model": "gemini-3.8-flash",
+          "response_model": "gemini-3.8-flash",
+          "prompt_version": "contract-v1",
+          "token_usage_status": "RECORDED",
+          "prompt_tokens": 317,
+          "output_tokens": 271,
+          "total_tokens": 763,
+          "extraction_outcome": "succeeded",
+          "successful_live_execution": true
+        },
+        "invoice": {
+          "record_status": "RECORDED",
+          "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "extraction_execution_id": "68961c887c1e4c559b4055d3c0d2e06a",
+          "provider_name": "gemini",
+          "execution_mode": "live",
+          "simulated": false,
+          "configured_model": "gemini-3.8-flash",
+          "response_model": "gemini-3.8-flash",
+          "prompt_version": "invoice-v1",
+          "token_usage_status": "RECORDED",
+          "prompt_tokens": 320,
+          "output_tokens": 238,
+          "total_tokens": 750,
+          "extraction_outcome": "succeeded",
+          "successful_live_execution": true
+        }
+      },
+      "extracted_contract": {
+        "contract_id": "CTR-1001",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "buyer_name": "Contoso Example Buyer Ltd",
+        "effective_date": "2026-01-15",
+        "currency": "USD",
+        "total_value": "1250.00",
+        "payment_terms": "Net 30"
+      },
+      "extracted_invoice": {
+        "invoice_id": "INV-2002",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "invoice_date": "2026-02-02",
+        "currency": "USD",
+        "total_amount": "1400.00",
+        "contract_reference": "CTR-1001"
+      },
+      "rules": {
+        "RULE-001": {
+          "rule_id": "RULE-001",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "CONTRACT_REFERENCE_MATCHES",
+          "explanation": "invoice contract reference equals the verified contract identifier",
+          "expected_value": "CTR-1001",
+          "observed_value": "CTR-1001",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "contract_id",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:contract_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 49,
+              "source_end_offset": 70,
+              "original_quote": "Contract ID: CTR-1001"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "contract_reference",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:contract_reference",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 165,
+              "source_end_offset": 193,
+              "original_quote": "Contract Reference: CTR-1001"
+            }
+          ]
+        },
+        "RULE-002": {
+          "rule_id": "RULE-002",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "VENDOR_MATCHES",
+          "explanation": "invoice vendor equals the contract vendor after documented normalization (NFC, whitespace collapse, case folding)",
+          "expected_value": "Northwind Demo Supplies LLC",
+          "observed_value": "Northwind Demo Supplies LLC",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "vendor_name",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 71,
+              "source_end_offset": 106,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "vendor_name",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 68,
+              "source_end_offset": 103,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            }
+          ]
+        },
+        "RULE-003": {
+          "rule_id": "RULE-003",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "CURRENCY_MATCHES",
+          "explanation": "invoice currency equals the contract currency",
+          "expected_value": "USD",
+          "observed_value": "USD",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "currency",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 167,
+              "source_end_offset": 180,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "currency",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 129,
+              "source_end_offset": 142,
+              "original_quote": "Currency: USD"
+            }
+          ]
+        },
+        "RULE-004": {
+          "rule_id": "RULE-004",
+          "rule_version": "v1",
+          "status": "FAIL",
+          "reason_code": "AMOUNT_OVERBILLED",
+          "explanation": "invoice amount 1400.00 is above the contractual amount 1250.00 by 150.00 (signed discrepancy is invoice minus contract)",
+          "expected_value": "1250.00",
+          "observed_value": "1400.00",
+          "monetary_discrepancy": "150.00",
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "total_value",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:total_value",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 181,
+              "source_end_offset": 210,
+              "original_quote": "Total Contract Value: 1250.00"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "total_amount",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:total_amount",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1400.00",
+              "page_number": 1,
+              "source_start_offset": 143,
+              "source_end_offset": 164,
+              "original_quote": "Total Amount: 1400.00"
+            }
+          ]
+        },
+        "RULE-005": {
+          "rule_id": "RULE-005",
+          "rule_version": "v1",
+          "status": "PASS",
+          "reason_code": "REQUIRED_INFORMATION_COMPLETE",
+          "explanation": "every policy-required field is present and independently verified in both documents",
+          "expected_value": "contract: contract_id, vendor_name, currency, total_value; invoice: invoice_id, vendor_name, contract_reference, currency, total_amount",
+          "observed_value": "all required fields present and VERIFIED",
+          "monetary_discrepancy": null,
+          "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+          "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+          "evidence": [
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "contract_id",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:contract_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 49,
+              "source_end_offset": 70,
+              "original_quote": "Contract ID: CTR-1001"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "vendor_name",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 71,
+              "source_end_offset": 106,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "currency",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 167,
+              "source_end_offset": 180,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "contract",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "field_name": "total_value",
+              "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+              "verification_rule_id": "verification-rules-v1:contract:total_value",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1250.00",
+              "page_number": 1,
+              "source_start_offset": 181,
+              "source_end_offset": 210,
+              "original_quote": "Total Contract Value: 1250.00"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "invoice_id",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:invoice_id",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "INV-2002",
+              "page_number": 1,
+              "source_start_offset": 47,
+              "source_end_offset": 67,
+              "original_quote": "Invoice ID: INV-2002"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "vendor_name",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:vendor_name",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "Northwind Demo Supplies LLC",
+              "page_number": 1,
+              "source_start_offset": 68,
+              "source_end_offset": 103,
+              "original_quote": "Vendor: Northwind Demo Supplies LLC"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "contract_reference",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:contract_reference",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "CTR-1001",
+              "page_number": 1,
+              "source_start_offset": 165,
+              "source_end_offset": 193,
+              "original_quote": "Contract Reference: CTR-1001"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "currency",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:currency",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "USD",
+              "page_number": 1,
+              "source_start_offset": 129,
+              "source_end_offset": 142,
+              "original_quote": "Currency: USD"
+            },
+            {
+              "document_role": "invoice",
+              "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+              "field_name": "total_amount",
+              "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+              "verification_rule_id": "verification-rules-v1:invoice:total_amount",
+              "verification_status": "VERIFIED",
+              "original_extracted_value": "1400.00",
+              "page_number": 1,
+              "source_start_offset": 143,
+              "source_end_offset": 164,
+              "original_quote": "Total Amount: 1400.00"
+            }
+          ]
+        }
+      },
+      "stages": [
+        {
+          "stage": "INGESTION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "INGESTION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "EXTRACTION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "EXTRACTION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "contract",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "invoice",
+          "status": "COMPLETED",
+          "reason_codes": []
+        },
+        {
+          "stage": "BUSINESS_VALIDATION",
+          "subject": null,
+          "status": "COMPLETED_WITH_EXCEPTION",
+          "reason_codes": [
+            "RULE-004:AMOUNT_OVERBILLED"
+          ]
+        },
+        {
+          "stage": "DEDUPLICATION",
+          "subject": null,
+          "status": "COMPLETED",
+          "reason_codes": [
+            "NEW_BUSINESS_IDENTITY"
+          ]
+        },
+        {
+          "stage": "ROUTING",
+          "subject": null,
+          "status": "COMPLETED_WITH_EXCEPTION",
+          "reason_codes": [
+            "BUSINESS_RULE_VIOLATION",
+            "RULE-004:AMOUNT_OVERBILLED",
+            "NEW_BUSINESS_IDENTITY"
+          ]
+        }
+      ],
+      "extraction_durations": [
+        {
+          "subject": "contract",
+          "elapsed_ms": 7602,
+          "outcome": "COMPLETED"
+        },
+        {
+          "subject": "invoice",
+          "elapsed_ms": 7602,
+          "outcome": "COMPLETED"
+        }
+      ],
+      "reason_codes": [
+        "BUSINESS_RULE_VIOLATION",
+        "RULE-004:AMOUNT_OVERBILLED",
+        "NEW_BUSINESS_IDENTITY"
+      ],
+      "events": [
+        {
+          "sequence": 1,
+          "stage": "INGESTION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 3
+        },
+        {
+          "sequence": 2,
+          "stage": "INGESTION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 3
+        },
+        {
+          "sequence": 3,
+          "stage": "EXTRACTION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 7602
+        },
+        {
+          "sequence": 4,
+          "stage": "EXTRACTION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 7602
+        },
+        {
+          "sequence": 5,
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "contract",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 7602
+        },
+        {
+          "sequence": 6,
+          "stage": "SOURCE_VERIFICATION",
+          "subject": "invoice",
+          "outcome": "COMPLETED",
+          "elapsed_ms": 7602
+        },
+        {
+          "sequence": 7,
+          "stage": "BUSINESS_VALIDATION",
+          "subject": null,
+          "outcome": "COMPLETED_WITH_EXCEPTION",
+          "elapsed_ms": 7603
+        },
+        {
+          "sequence": 8,
+          "stage": "DEDUPLICATION",
+          "subject": null,
+          "outcome": "COMPLETED",
+          "elapsed_ms": 7604
+        },
+        {
+          "sequence": 9,
+          "stage": "ROUTING",
+          "subject": null,
+          "outcome": "BUSINESS_EXCEPTION",
+          "elapsed_ms": 7605
+        }
+      ],
+      "event_count": 9
+    },
+    "review_item": {
+      "api_version": "v1",
+      "data": {
+        "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "routing_outcome": "BUSINESS_EXCEPTION",
+        "reason_codes": [
+          "BUSINESS_RULE_VIOLATION",
+          "RULE-004:AMOUNT_OVERBILLED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "exception_category": "BUSINESS_RULE_VIOLATION",
+        "summary": "The verified invoice violates the contract policy. It is registered as seen, not accepted. This is not an approval.",
+        "documents": [
+          {
+            "role": "contract",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "source_filename": "contract.txt"
+          },
+          {
+            "role": "invoice",
+            "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "source_filename": "invoice.txt"
+          }
+        ],
+        "business_findings": [
+          {
+            "rule_id": "RULE-004",
+            "rule_version": "v1",
+            "status": "FAIL",
+            "reason_code": "AMOUNT_OVERBILLED",
+            "explanation": "invoice amount 1400.00 is above the contractual amount 1250.00 by 150.00 (signed discrepancy is invoice minus contract)",
+            "expected_value": "1250.00",
+            "observed_value": "1400.00",
+            "monetary_discrepancy": "150.00",
+            "contract_document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "invoice_document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+            "evidence": [
+              {
+                "document_role": "contract",
+                "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+                "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+                "field_name": "total_value",
+                "verification_run_id": "3888ad8e20264e9680b42f8c9c62fde0",
+                "verification_rule_id": "verification-rules-v1:contract:total_value",
+                "verification_status": "VERIFIED",
+                "original_extracted_value": "1250.00",
+                "page_number": 1,
+                "source_start_offset": 181,
+                "source_end_offset": 210,
+                "original_quote": "Total Contract Value: 1250.00"
+              },
+              {
+                "document_role": "invoice",
+                "document_id": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+                "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+                "field_name": "total_amount",
+                "verification_run_id": "d9e93a8d77204cac986cd4d15e07ec54",
+                "verification_rule_id": "verification-rules-v1:invoice:total_amount",
+                "verification_status": "VERIFIED",
+                "original_extracted_value": "1400.00",
+                "page_number": 1,
+                "source_start_offset": 143,
+                "source_end_offset": 164,
+                "original_quote": "Total Amount: 1400.00"
+              }
+            ]
+          }
+        ],
+        "input_findings": [],
+        "duplicate_classification": null,
+        "duplicate_conflicts": [],
+        "existing_record_id": null,
+        "existing_document_id": null,
+        "recommendation_only": true,
+        "financial_approval": false,
+        "payment_action": false,
+        "review": {
+          "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+          "state": "OPEN",
+          "version": 1,
+          "updated_at": "2026-12-20T23:29:03.031+00:00"
+        },
+        "decisions": []
+      }
+    }
+  },
+  "replay": {
+    "identical_replay": {
+      "http_status": 200,
+      "body": {
+        "automation_version": "v1",
+        "request_id": "3",
+        "automation_status": "REPLAY_OF_STORED_RESULT",
+        "branch": "REPLAY",
+        "next_action": "REFERENCE_ORIGINAL_EXECUTION",
+        "message": "This key was already processed. The response is the stored original result, not new output. Use the original execution reference.",
+        "result_origin": "STORED_RESULT_REPLAY",
+        "awre": {
+          "http_status": 200,
+          "outcome": "IDEMPOTENT_REPLAY",
+          "error_code": null,
+          "retryable": null,
+          "workflow_execution_id": "d8b0f1f2e5204186a8510e19f52b2b25",
+          "original_workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+          "original_outcome": "READY_FOR_HUMAN_REVIEW",
+          "idempotency_outcome": "REPLAYED",
+          "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+          "review_state": "OPEN",
+          "reason_codes": [
+            "IDEMPOTENT_REPLAY",
+            "ORIGINAL_READY_FOR_HUMAN_REVIEW"
+          ],
+          "retry_eligible": false,
+          "provider_mode": "gemini",
+          "simulated": false,
+          "invalid_reason": null,
+          "execution_provenance": {
+            "contract": {
+              "record_status": "RECORDED",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+              "provider_name": "gemini",
+              "execution_mode": "live",
+              "simulated": false,
+              "configured_model": "gemini-3.8-flash",
+              "response_model": "gemini-3.8-flash",
+              "prompt_version": "contract-v1",
+              "token_usage_status": "RECORDED",
+              "prompt_tokens": 317,
+              "output_tokens": 271,
+              "total_tokens": 875,
+              "extraction_outcome": "succeeded",
+              "successful_live_execution": true
+            },
+            "invoice": {
+              "record_status": "RECORDED",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+              "provider_name": "gemini",
+              "execution_mode": "live",
+              "simulated": false,
+              "configured_model": "gemini-3.8-flash",
+              "response_model": "gemini-3.8-flash",
+              "prompt_version": "invoice-v1",
+              "token_usage_status": "RECORDED",
+              "prompt_tokens": 314,
+              "output_tokens": 238,
+              "total_tokens": 820,
+              "extraction_outcome": "succeeded",
+              "successful_live_execution": true
+            }
+          }
+        },
+        "provenance": {
+          "current_server_provider_mode": "gemini",
+          "current_server_simulated": false,
+          "historical_provider_mode": "live",
+          "execution_provenance": {
+            "contract": {
+              "record_status": "RECORDED",
+              "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+              "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+              "provider_name": "gemini",
+              "execution_mode": "live",
+              "simulated": false,
+              "configured_model": "gemini-3.8-flash",
+              "response_model": "gemini-3.8-flash",
+              "prompt_version": "contract-v1",
+              "token_usage_status": "RECORDED",
+              "prompt_tokens": 317,
+              "output_tokens": 271,
+              "total_tokens": 875,
+              "extraction_outcome": "succeeded",
+              "successful_live_execution": true
+            },
+            "invoice": {
+              "record_status": "RECORDED",
+              "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+              "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+              "provider_name": "gemini",
+              "execution_mode": "live",
+              "simulated": false,
+              "configured_model": "gemini-3.8-flash",
+              "response_model": "gemini-3.8-flash",
+              "prompt_version": "invoice-v1",
+              "token_usage_status": "RECORDED",
+              "prompt_tokens": 314,
+              "output_tokens": 238,
+              "total_tokens": 820,
+              "extraction_outcome": "succeeded",
+              "successful_live_execution": true
+            }
+          },
+          "note": "This is a stored result. The provenance is the original stored execution provenance."
+        },
+        "rejection": null,
+        "retry": null,
+        "safety": {
+          "financial_approval": false,
+          "payment_action": false,
+          "review_item_created_by_automation": false,
+          "notification_sent": false
+        }
+      },
+      "latency_ms": 1231.142,
+      "generation_attempts_before": 4,
+      "generation_attempts_after": 4
+    },
+    "conflicting_replay": {
+      "http_status": 409,
+      "body": {
+        "automation_version": "v1",
+        "request_id": "4",
+        "automation_status": "REQUEST_CONFLICT",
+        "branch": "REQUEST_CONFLICT",
+        "next_action": "USE_A_NEW_KEY_FOR_A_DIFFERENT_REQUEST_OR_RESEND_THE_ORIGINAL",
+        "message": "This Idempotency-Key was already used for different documents. Nothing was changed. A different request needs a different key chosen by the caller.",
+        "result_origin": "NOT_APPLICABLE",
+        "awre": {
+          "http_status": 409,
+          "outcome": "IDEMPOTENCY_CONFLICT",
+          "error_code": "IDEMPOTENCY_KEY_CONFLICT",
+          "retryable": false,
+          "workflow_execution_id": "2e96f8f1aa7f4f3aa409d5e916aafb15",
+          "original_workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+          "original_outcome": null,
+          "idempotency_outcome": null,
+          "review_item_id": null,
+          "review_state": null,
+          "reason_codes": [
+            "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_REQUEST",
+            "INVOICE_CHANGED"
+          ],
+          "retry_eligible": null,
+          "provider_mode": null,
+          "simulated": null,
+          "invalid_reason": null,
+          "execution_provenance": {
+            "contract": {
+              "record_status": "NOT_RECORDED"
+            },
+            "invoice": {
+              "record_status": "NOT_RECORDED"
+            }
+          }
+        },
+        "provenance": null,
+        "rejection": null,
+        "retry": null,
+        "safety": {
+          "financial_approval": false,
+          "payment_action": false,
+          "review_item_created_by_automation": false,
+          "notification_sent": false
+        }
+      },
+      "latency_ms": 1275.786,
+      "generation_attempts_before": 4,
+      "generation_attempts_after": 4
+    }
+  },
+  "offline_restart": {
+    "health": {
+      "status": "ok",
+      "mode": "offline",
+      "simulated": true,
+      "provider": "offline-demo-simulated",
+      "schema_version": 3,
+      "live_provider_called": false
+    },
+    "http_status": 200,
+    "body": {
+      "automation_version": "v1",
+      "request_id": "5",
+      "automation_status": "REPLAY_OF_STORED_RESULT",
+      "branch": "REPLAY",
+      "next_action": "REFERENCE_ORIGINAL_EXECUTION",
+      "message": "This key was already processed. The response is the stored original result, not new output. Use the original execution reference.",
+      "result_origin": "STORED_RESULT_REPLAY",
+      "awre": {
+        "http_status": 200,
+        "outcome": "IDEMPOTENT_REPLAY",
+        "error_code": null,
+        "retryable": null,
+        "workflow_execution_id": "1d784e79b52246c089a96e1e9419785a",
+        "original_workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "original_outcome": "READY_FOR_HUMAN_REVIEW",
+        "idempotency_outcome": "REPLAYED",
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "review_state": "OPEN",
+        "reason_codes": [
+          "IDEMPOTENT_REPLAY",
+          "ORIGINAL_READY_FOR_HUMAN_REVIEW"
+        ],
+        "retry_eligible": false,
+        "provider_mode": "offline",
+        "simulated": true,
+        "invalid_reason": null,
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 875,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 314,
+            "output_tokens": 238,
+            "total_tokens": 820,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        }
+      },
+      "provenance": {
+        "current_server_provider_mode": "offline",
+        "current_server_simulated": true,
+        "historical_provider_mode": "live",
+        "execution_provenance": {
+          "contract": {
+            "record_status": "RECORDED",
+            "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+            "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "contract-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 317,
+            "output_tokens": 271,
+            "total_tokens": 875,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          },
+          "invoice": {
+            "record_status": "RECORDED",
+            "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+            "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+            "provider_name": "gemini",
+            "execution_mode": "live",
+            "simulated": false,
+            "configured_model": "gemini-3.8-flash",
+            "response_model": "gemini-3.8-flash",
+            "prompt_version": "invoice-v1",
+            "token_usage_status": "RECORDED",
+            "prompt_tokens": 314,
+            "output_tokens": 238,
+            "total_tokens": 820,
+            "extraction_outcome": "succeeded",
+            "successful_live_execution": true
+          }
+        },
+        "note": "This is a stored result. The provenance is the original stored execution provenance."
+      },
+      "rejection": null,
+      "retry": null,
+      "safety": {
+        "financial_approval": false,
+        "payment_action": false,
+        "review_item_created_by_automation": false,
+        "notification_sent": false
+      }
+    },
+    "latency_ms": 1136.72,
+    "generation_attempts_before": 4,
+    "generation_attempts_after": 4,
+    "stored_provenance": {
+      "contract": {
+        "record_status": "RECORDED",
+        "document_id": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "extraction_execution_id": "4e8a24d27c98412b9962963e23d0cfd6",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": false,
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "prompt_version": "contract-v1",
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 317,
+        "output_tokens": 271,
+        "total_tokens": 875,
+        "extraction_outcome": "succeeded",
+        "successful_live_execution": true
+      },
+      "invoice": {
+        "record_status": "RECORDED",
+        "document_id": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "extraction_execution_id": "ef325fa1dbc64615ba3dd8f5608f6ca9",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": false,
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "prompt_version": "invoice-v1",
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 314,
+        "output_tokens": 238,
+        "total_tokens": 820,
+        "extraction_outcome": "succeeded",
+        "successful_live_execution": true
+      }
+    },
+    "current_provider_mode": null,
+    "current_simulated": null
+  },
+  "counts_before_replay": {
+    "invoice_records": 2,
+    "deduplication_executions": 2,
+    "workflow_executions": 2,
+    "workflow_events": 18,
+    "review_items": 2,
+    "review_states": 2,
+    "extraction_provenance": 4
+  },
+  "database_audit": {
+    "integrity_check": "ok",
+    "foreign_key_check": [],
+    "counts": {
+      "invoice_records": 2,
+      "deduplication_executions": 2,
+      "workflow_executions": 2,
+      "workflow_events": 18,
+      "review_items": 2,
+      "review_states": 2,
+      "extraction_provenance": 4
+    },
+    "invoices": [
+      {
+        "invoice_id": "INV-2001",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "total_amount": "1250.00",
+        "currency": "USD",
+        "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "typeof_total_amount": "text"
+      },
+      {
+        "invoice_id": "INV-2002",
+        "vendor_name": "Northwind Demo Supplies LLC",
+        "total_amount": "1400.00",
+        "currency": "USD",
+        "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+        "typeof_total_amount": "text"
+      }
+    ],
+    "workflows": [
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "idempotency_key": "live-d4t3-a",
+        "routing_outcome": "READY_FOR_HUMAN_REVIEW",
+        "contract_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "invoice_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "financial_approval": 0,
+        "payment_action": 0
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "idempotency_key": "live-d4t3-b",
+        "routing_outcome": "BUSINESS_EXCEPTION",
+        "contract_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "invoice_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+        "financial_approval": 0,
+        "payment_action": 0
+      }
+    ],
+    "provenance": [
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "role": "contract",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": "false",
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "successful_live_execution": 1,
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 317,
+        "output_tokens": 271,
+        "total_tokens": 875,
+        "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "extraction_outcome": "succeeded"
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "role": "invoice",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": "false",
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "successful_live_execution": 1,
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 314,
+        "output_tokens": 238,
+        "total_tokens": 820,
+        "content_sha256": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2",
+        "extraction_outcome": "succeeded"
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "role": "contract",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": "false",
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "successful_live_execution": 1,
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 317,
+        "output_tokens": 271,
+        "total_tokens": 763,
+        "content_sha256": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7",
+        "extraction_outcome": "succeeded"
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "role": "invoice",
+        "provider_name": "gemini",
+        "execution_mode": "live",
+        "simulated": "false",
+        "configured_model": "gemini-3.8-flash",
+        "response_model": "gemini-3.8-flash",
+        "successful_live_execution": 1,
+        "token_usage_status": "RECORDED",
+        "prompt_tokens": 320,
+        "output_tokens": 238,
+        "total_tokens": 750,
+        "content_sha256": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2",
+        "extraction_outcome": "succeeded"
+      }
+    ],
+    "review_states": [
+      {
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "state": "OPEN"
+      },
+      {
+        "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+        "state": "OPEN"
+      }
+    ],
+    "review_items": [
+      {
+        "review_item_id": "5696765fe91b4e4caa3d958d0362f331",
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "routing_outcome": "READY_FOR_HUMAN_REVIEW",
+        "financial_approval": 0,
+        "payment_action": 0
+      },
+      {
+        "review_item_id": "eb8db526d6054f8cb9893509052095d6",
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "routing_outcome": "BUSINESS_EXCEPTION",
+        "financial_approval": 0,
+        "payment_action": 0
+      }
+    ],
+    "events": [
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 1,
+        "stage": "INGESTION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 2
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 2,
+        "stage": "INGESTION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 2
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 3,
+        "stage": "EXTRACTION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10771
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 4,
+        "stage": "EXTRACTION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10771
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 5,
+        "stage": "SOURCE_VERIFICATION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10771
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 6,
+        "stage": "SOURCE_VERIFICATION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10771
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 7,
+        "stage": "BUSINESS_VALIDATION",
+        "subject": null,
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10772
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 8,
+        "stage": "DEDUPLICATION",
+        "subject": null,
+        "outcome": "COMPLETED",
+        "elapsed_ms": 10774
+      },
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "sequence": 9,
+        "stage": "ROUTING",
+        "subject": null,
+        "outcome": "READY_FOR_HUMAN_REVIEW",
+        "elapsed_ms": 10774
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 1,
+        "stage": "INGESTION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 3
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 2,
+        "stage": "INGESTION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 3
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 3,
+        "stage": "EXTRACTION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 7602
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 4,
+        "stage": "EXTRACTION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 7602
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 5,
+        "stage": "SOURCE_VERIFICATION",
+        "subject": "contract",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 7602
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 6,
+        "stage": "SOURCE_VERIFICATION",
+        "subject": "invoice",
+        "outcome": "COMPLETED",
+        "elapsed_ms": 7602
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 7,
+        "stage": "BUSINESS_VALIDATION",
+        "subject": null,
+        "outcome": "COMPLETED_WITH_EXCEPTION",
+        "elapsed_ms": 7603
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 8,
+        "stage": "DEDUPLICATION",
+        "subject": null,
+        "outcome": "COMPLETED",
+        "elapsed_ms": 7604
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "sequence": 9,
+        "stage": "ROUTING",
+        "subject": null,
+        "outcome": "BUSINESS_EXCEPTION",
+        "elapsed_ms": 7605
+      }
+    ],
+    "stored_results": [
+      {
+        "workflow_execution_id": "4bd2f376e1864ed1ac2b578e4bea23c9",
+        "routing_outcome": "READY_FOR_HUMAN_REVIEW",
+        "reason_codes": [
+          "BUSINESS_RULES_PASSED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "contract_extracted_values": {
+          "contract_id": "CTR-1001",
+          "vendor_name": "Northwind Demo Supplies LLC",
+          "buyer_name": "Contoso Example Buyer Ltd",
+          "effective_date": "2026-01-15",
+          "currency": "USD",
+          "total_value": "1250.00",
+          "payment_terms": "Net 30"
+        },
+        "invoice_extracted_values": {
+          "invoice_id": "INV-2001",
+          "vendor_name": "Northwind Demo Supplies LLC",
+          "invoice_date": "2026-02-01",
+          "currency": "USD",
+          "total_amount": "1250.00",
+          "contract_reference": "CTR-1001"
+        },
+        "stage_results": [
+          {
+            "stage": "INGESTION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7"
+          },
+          {
+            "stage": "INGESTION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "1d190bee37bdbab323bc9d92d6ee0c15a2890a9f86da69e579c4c5d728e0d7f2"
+          },
+          {
+            "stage": "EXTRACTION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "4e8a24d27c98412b9962963e23d0cfd6"
+          },
+          {
+            "stage": "EXTRACTION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "ef325fa1dbc64615ba3dd8f5608f6ca9"
+          },
+          {
+            "stage": "SOURCE_VERIFICATION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "6e45f654e10c4780adc6b12b81b95b4d"
+          },
+          {
+            "stage": "SOURCE_VERIFICATION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "7ef07f0047f84fe4ad20533273cd8939"
+          },
+          {
+            "stage": "BUSINESS_VALIDATION",
+            "subject": null,
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "1f1f9f3b14814e5db0ae0f7900dbe377"
+          },
+          {
+            "stage": "DEDUPLICATION",
+            "subject": null,
+            "status": "COMPLETED",
+            "reason_codes": [
+              "NEW_BUSINESS_IDENTITY"
+            ],
+            "reference": "fa58fa1b560f4a6bb86343dd87970f0e"
+          },
+          {
+            "stage": "ROUTING",
+            "subject": null,
+            "status": "COMPLETED",
+            "reason_codes": [
+              "BUSINESS_RULES_PASSED",
+              "NEW_BUSINESS_IDENTITY"
+            ],
+            "reference": null
+          }
+        ]
+      },
+      {
+        "workflow_execution_id": "aed9607210994df6b9438981e82c8043",
+        "routing_outcome": "BUSINESS_EXCEPTION",
+        "reason_codes": [
+          "BUSINESS_RULE_VIOLATION",
+          "RULE-004:AMOUNT_OVERBILLED",
+          "NEW_BUSINESS_IDENTITY"
+        ],
+        "contract_extracted_values": {
+          "contract_id": "CTR-1001",
+          "vendor_name": "Northwind Demo Supplies LLC",
+          "buyer_name": "Contoso Example Buyer Ltd",
+          "effective_date": "2026-01-15",
+          "currency": "USD",
+          "total_value": "1250.00",
+          "payment_terms": "Net 30"
+        },
+        "invoice_extracted_values": {
+          "invoice_id": "INV-2002",
+          "vendor_name": "Northwind Demo Supplies LLC",
+          "invoice_date": "2026-02-02",
+          "currency": "USD",
+          "total_amount": "1400.00",
+          "contract_reference": "CTR-1001"
+        },
+        "stage_results": [
+          {
+            "stage": "INGESTION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "36794e0fe187e0543d27609bf2778e85aaf28c034e49acf3c42d5c85b0fa4ab7"
+          },
+          {
+            "stage": "INGESTION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "8d4a025e32504216adcc474e08368580ce69efc90319e89c544adb6b638288c2"
+          },
+          {
+            "stage": "EXTRACTION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "07caf4f6b5fd45b78e5a056b221b1431"
+          },
+          {
+            "stage": "EXTRACTION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "68961c887c1e4c559b4055d3c0d2e06a"
+          },
+          {
+            "stage": "SOURCE_VERIFICATION",
+            "subject": "contract",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "3888ad8e20264e9680b42f8c9c62fde0"
+          },
+          {
+            "stage": "SOURCE_VERIFICATION",
+            "subject": "invoice",
+            "status": "COMPLETED",
+            "reason_codes": [],
+            "reference": "d9e93a8d77204cac986cd4d15e07ec54"
+          },
+          {
+            "stage": "BUSINESS_VALIDATION",
+            "subject": null,
+            "status": "COMPLETED_WITH_EXCEPTION",
+            "reason_codes": [
+              "RULE-004:AMOUNT_OVERBILLED"
+            ],
+            "reference": "424dbf127d2d4ee1aa4a0b6c45136618"
+          },
+          {
+            "stage": "DEDUPLICATION",
+            "subject": null,
+            "status": "COMPLETED",
+            "reason_codes": [
+              "NEW_BUSINESS_IDENTITY"
+            ],
+            "reference": "e48df5b1ab53492e99644b97da076176"
+          },
+          {
+            "stage": "ROUTING",
+            "subject": null,
+            "status": "COMPLETED_WITH_EXCEPTION",
+            "reason_codes": [
+              "BUSINESS_RULE_VIOLATION",
+              "RULE-004:AMOUNT_OVERBILLED",
+              "NEW_BUSINESS_IDENTITY"
+            ],
+            "reference": null
+          }
+        ]
+      }
+    ]
+  },
+  "generation_attempts": 4,
+  "owner_health_after": {
+    "status": "ok",
+    "mode": "offline",
+    "simulated": true,
+    "provider": "offline-demo-simulated",
+    "schema_version": 3,
+    "live_provider_called": false
+  }
+}

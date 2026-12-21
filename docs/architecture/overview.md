@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 004 Task 002.
+Status: Day 004 Task 003.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -25,7 +25,7 @@ flowchart LR
 | Stage | Intended responsibility | Day 004 Task 001 status |
 | --- | --- | --- |
 | Document Ingestion | Accept supported synthetic documents, preserve identity, extract readable text | **IMPLEMENTED, OFFLINE VERIFIED** for local UTF-8 TXT and text-based PDF files. |
-| LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED, OFFLINE VERIFIED.** Default execution is mock. Live Gemini is **PENDING**. |
+| LLM Extraction | Map source text to structured fields through a provider-independent interface | **IMPLEMENTED.** Default execution is mock. Day 004 Task 003 observed live Gemini extraction on two synthetic n8n workflows. That sample is not general accuracy. |
 | Structured Output Validation | Validate extracted payloads against typed schemas | **IMPLEMENTED, OFFLINE VERIFIED.** |
 | Independent Evidence Verification | Check claimed fields against source evidence | **IMPLEMENTED, OFFLINE VERIFIED** for documented labeled synthetic layouts. |
 | Foundation orchestration | Connect ingestion through verification and return a foundation outcome | **IMPLEMENTED, OFFLINE VERIFIED.** |
@@ -35,8 +35,8 @@ flowchart LR
 | Persistence | Keep registry, workflow results, events and review items across restarts | **IMPLEMENTED, OFFLINE VERIFIED, OPTIONAL.** `awre.persistence` (standard-library `sqlite3`, schema v3 with checksummed migrations 1 to 3, one file on one machine). Version 3 adds extraction provenance. Historical rows without provenance stay `NOT_RECORDED`. Synthetic data only; **not** a privacy-safe production store, not distributed, no backup, no key expiry. See ADR-017. |
 | Human Review | Require a person to resolve uncertain or failed results | **IMPLEMENTED AS CASE MANAGEMENT, OFFLINE VERIFIED.** The workflow creates review items (a recommendation, never an approval). Through the local API a person can list the queue and record `ACKNOWLEDGE`, `REQUEST_CORRECTION` or `CLOSE_CASE` decisions with optimistic version checking and an append-only history (`awre.reviews`, schema v2; ADR-020). A decision is **not** a financial approval. A review UI, assignment, notification and reviewer identity are **NOT IMPLEMENTED.** |
 | Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
-| HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, OFFLINE VERIFIED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode is the offline simulated provider for five bundled synthetic documents; live Gemini by server configuration only and never exercised through the API. See ADR-019. |
-| External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, OFFLINE VERIFIED WITH REAL n8n, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. It does not re-check the documents, create review items, approve, pay or notify. The webhook is unauthenticated. A workflow update keeps the isolated n8n data directory. A confirmed oversized upload is rejected as non-retryable. See ADR-021, ADR-022, ADR-023 and ADR-024. |
+| HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode remains the offline simulated provider. Day 004 Task 003 exercised live Gemini through an isolated API process. See ADR-019 and ADR-027. |
+| External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. Day 004 Task 003 submitted two live synthetic pairs through an isolated n8n webhook. The webhook remains unauthenticated. See ADR-021, ADR-022, ADR-023, ADR-024 and ADR-027. |
 | Dashboard, production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes
@@ -242,7 +242,7 @@ The exported workflow is `integrations/n8n/workflows/awre-document-processing.js
 - The workflow fails closed: an unrecognized or missing component outcome is `PROCESSING_FAILED`, never `READY_FOR_HUMAN_REVIEW`.
 - Stored rows cannot claim an approval or a payment: `financial_approval` and `payment_action` are `CHECK = 0` in the database as well as `Literal[False]` in the types.
 - Stored data is validated when loaded. A malformed or inconsistent row is an error, never a replay.
-- Live Gemini execution is opt-in. It was run once in Day 001 and not at all in Day 002, Day 003 or Day 004 Task 001.
+- Live Gemini execution is opt-in. Day 001 ran one smoke test. Day 004 Task 003 ran one bounded n8n end-to-end experiment. Normal defaults remain offline.
 - The server's current provider mode is not historical execution evidence. Stored workflows keep the provenance captured when they ran. A record written before provenance support is returned as `NOT_RECORDED`.
 - Updating the isolated n8n workflow does not delete the local n8n data directory. A confirmed oversized upload is a non-retryable rejection, not a retryable backend outage.
 - The HTTP status never carries the business decision: a 200 can hold a business exception; an unknown outcome is a 500.

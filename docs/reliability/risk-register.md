@@ -1,6 +1,6 @@
 # Reliability risk register
 
-Date: 2026-12-20. Scope: Day 004 Task 001 inspection of the local AWRE and n8n stack, updated after the Day 004 Task 002 security assessment. Findings below come from the code and from observations recorded in `docs/verification/day-004-task-001.md`. A confirmed defect is something the earlier implementation did, or that this task observed. A potential risk is a remaining weakness that was not shown to fail in this task.
+Date: 2026-12-21. Scope: Day 004 Task 001 inspection of the local AWRE and n8n stack, updated after the Day 004 Task 002 security assessment and the Day 004 Task 003 live validation. Findings below come from the code and from observations recorded in `docs/verification/day-004-task-001.md`. A confirmed defect is something the earlier implementation did, or that this task observed. A potential risk is a remaining weakness that was not shown to fail in this task.
 
 Severity: **high** can destroy local state or mislead a caller about a stored or retryable outcome. **medium** can leave the stack inconsistent or hide a failure. **low** is a bounded local limitation.
 
@@ -31,10 +31,11 @@ Severity: **high** can destroy local state or mislead a caller about a stored or
 | R-109 | high | Exposure | The webhook and the AWRE API have no authentication and no TLS. The n8n editor owner sign-in is a separate control and does not authenticate those endpoints. | Unchanged. At the start of Day 004 Task 002 both listeners were on `127.0.0.1`. |
 | R-110 | medium | Package support | n8n 2.50.16 prints that the npm package is deprecated since v3 and that 2.x receives security fixes only. Official docs say n8n 3 is not published to npm. | Recorded. This task did not upgrade n8n. |
 | R-111 | low | Status command | `status` does not take the launcher lock. | Start and stop take the lock. Status only reads. |
-| R-112 | medium | Live provider | No live Gemini request was made. Provenance for live mode was not observed in this task. | Live execution remains NOT RUN. |
+| R-112 | medium | Live provider | Day 004 Task 003 observed live Gemini provenance on two synthetic workflows. | Two samples do not establish general extraction accuracy. A live verification-failure path was not observed. |
 | R-113 | medium | Coverage gaps | Persistence branch coverage was 67.3% after the Task 002 suite. Some stored-data failure branches remain untested. | Coverage does not prove those branches are correct. |
 | R-114 | low | Bandit asserts | Four internal `assert` statements remain. | Accepted for this prototype. They were not suppressed. |
-| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published run `50684860029` for `1055f46` completed with conclusion `success`. Later commits need their own run. |
+| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published run `50686804361` for `d0f606f` completed with conclusion `success`. The Task 003 commit needs its own run. |
+| R-116 | medium | Live budget | An unbounded live harness could spend paid API usage or retry generation. | The Task 003 harness requires `--live`, counts attempts, and stops at four. Normal defaults remain offline. |
 
 ## Not findings
 

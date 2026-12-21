@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 004 Task 002.
+Status: Day 004 Task 003.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or live Gemini verification of the workflow.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). None of this claims financial approval, a dashboard, payment handling, production authentication, production readiness, or general extraction accuracy.
 
 ## Requirement statements
 
@@ -87,6 +87,18 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-079.** a fresh checkout shall be able to install pinned dependencies, run the default suite, run static analysis, generate coverage, build the distribution if supported, and run a documented offline demonstration. The built distribution shall be inspected for secrets, databases and unexpected files. This task does not publish to PyPI or deploy.
 - **REQ-080.** Day 004 Task 002 verification shall report each required gate as PASS, FAIL, NOT RUN or INCOMPLETE. An aborted command is not a PASS. Four earlier aborted commands from Day 004 Task 001 remain non-results.
 - **REQ-081.** Windows-only process and port checks shall remain in the default suite. On Linux they may be skipped only with an explicit platform limitation. Failing tests shall not be deleted to make CI pass.
+- **REQ-082.** (Day 004 Task 003) live end-to-end validation shall use an isolated loopback API, SQLite database and n8n instance. The owner's normal offline stack, database, account and workflows shall not be used for the live experiment. The Gemini key shall be loaded only by the existing application configuration loader and shall not be printed, copied, committed or passed to n8n.
+- **REQ-083.** live generation shall require an explicit `--live` opt-in, `AWRE_API_MODE=gemini`, `AWRE_PROVIDER=gemini`, `AWRE_ENABLE_LIVE_LLM=true` and an explicit model. There shall be no mock fallback and no automatic generation retry. The Gemini adapter shall keep SDK retry attempts at 1.
+- **REQ-084.** the live experiment shall enforce a maximum of four outbound generation attempts across the whole run. The provider boundary shall record the attempt count without logging credentials, requests or raw responses. If the limit cannot be enforced, live requests shall not start.
+- **REQ-085.** independent expectations for the matching and overbilling fixtures shall be recorded from the source documents and existing expected-value fixtures before the live run. Expected routing shall not be forced if Gemini output fails verification.
+- **REQ-086.** Experiment A shall submit the synthetic matching contract and invoice through the real n8n webhook. When extraction and verification succeed, the expected workflow outcome is `READY_FOR_HUMAN_REVIEW` and the automation status is `HUMAN_REVIEW_REQUIRED`. Financial approval and payment action shall remain false.
+- **REQ-087.** Experiment B, subject to the remaining generation budget, shall submit the synthetic overbilling invoice through the real n8n webhook. When extraction is correct, source verification shall succeed, RULE-004 shall report overbilling, the workflow outcome shall be `BUSINESS_EXCEPTION`, and the automation status shall be `BUSINESS_EXCEPTION_REVIEW_REQUIRED`.
+- **REQ-088.** after a stored terminal live result, replay with the original key and identical documents shall return `IDEMPOTENT_REPLAY` with zero additional generation attempts. A different document under the same key shall return HTTP 409. Restarting the isolated API against the same database shall preserve the stored result and original live provenance.
+- **REQ-089.** historical live provenance shall not be replaced by the current server mode when the isolated API is later switched to offline mode. An independent read-only SQLite audit shall check persisted identities, exact decimal money, integrity and foreign keys.
+- **REQ-090.** `scripts/live_end_to_end_demo.py` shall refuse live generation without `--live`, enforce the generation budget, use isolated runtime state, write sanitized evidence, clean up on success and failure, and preserve owner state. Pytest and GitHub Actions shall not run live generation.
+- **REQ-091.** live latency and provider-reported token usage may be recorded when observed. Missing usage shall not be invented. Cost shall not be estimated without verified pricing. Two live samples shall not be reported as a P95.
+- **REQ-092.** Day 004 verification shall separate system reliability from model extraction correctness. A safely rejected incorrect extraction is not a passing accuracy result.
+- **REQ-093.** normal execution defaults shall remain offline. Live harness documentation shall warn that a live run may consume paid API usage and shall not place credentials in commands.
 
 ## Layer separation
 
@@ -400,6 +412,19 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - **QG-013.** Windows-only stack tests are skipped on non-Windows with an explicit platform reason.
 - **QG-014.** `.env`, runtime databases and credentials stay untracked.
 
+### Live validation acceptance criteria (REQ-082 to REQ-093)
+
+- **LIVE-001.** The live harness refuses to run without `--live` and does not fall back to mock extraction.
+- **LIVE-002.** The provider boundary counts generation attempts and refuses a fifth attempt.
+- **LIVE-003.** Missing live configuration stops the harness before any generation request.
+- **LIVE-004.** Sanitized evidence omits secrets, raw provider responses and private paths.
+- **LIVE-005.** Cleanup runs after success or failure and does not delete owner runtime state.
+- **LIVE-006.** Independent expectations for the live fixtures exist before the live run.
+- **LIVE-007.** A successful live matching workflow is submitted through n8n and records live provenance.
+- **LIVE-008.** A successful live overbilling workflow records a business exception rather than an extraction error when extraction is correct.
+- **LIVE-009.** Replay and restart preserve stored live results with zero additional generation attempts.
+- **LIVE-010.** Pytest and CI remain offline.
+
 ## Verification status semantics
 
 Field statuses:
@@ -548,6 +573,18 @@ Pipeline outcomes:
 | REQ-079 | Fresh checkout install, tests, analysis, coverage, build, offline demo | verification note | Implemented; fresh working-tree checkout verified (Day 004 Task 002) |
 | REQ-080 | Honest PASS / FAIL / NOT RUN / INCOMPLETE gates | verification note | Implemented; gates recorded in the Day 004 Task 002 verification note |
 | REQ-081 | Windows-only stack checks remain; Linux skips with a stated limitation | QG-013 | Implemented; Ubuntu CI reported 6 skipped tests (Day 004 Task 002) |
+| REQ-082 | Isolated live runtime; owner stack unused; key loaded only by the configuration loader | LIVE-005 | Implemented; Day 004 Task 003 live run used isolated ports and left the owner stack offline |
+| REQ-083 | Explicit live opt-in, Gemini mode, no mock fallback, SDK retries at 1 | LIVE-001 | Implemented; harness refused to run without `--live`; adapter keeps retry attempts at 1 |
+| REQ-084 | Maximum four generation attempts, counted at the provider boundary | LIVE-002 | Implemented; live run recorded 4 attempts; a fifth attempt is refused offline |
+| REQ-085 | Independent expectations recorded before the live run | LIVE-006 | Implemented; expectations file written from source documents before generation |
+| REQ-086 | Matching live workflow through n8n | LIVE-007 | Implemented; observed `READY_FOR_HUMAN_REVIEW` and `HUMAN_REVIEW_REQUIRED` |
+| REQ-087 | Overbilling live workflow through n8n | LIVE-008 | Implemented; observed `BUSINESS_EXCEPTION` and RULE-004 discrepancy `150.00` |
+| REQ-088 | Replay, conflict and restart preserve stored live results | LIVE-009 | Implemented; replay `IDEMPOTENT_REPLAY`, conflict HTTP 409, zero additional generation |
+| REQ-089 | Offline restart keeps historical live provenance; independent SQLite audit | LIVE-009 | Implemented; offline replay kept live provenance; integrity and foreign-key checks passed |
+| REQ-090 | Live harness safety controls and offline tests | LIVE-001 to LIVE-005, LIVE-010 | Implemented; pytest and CI do not run the live harness |
+| REQ-091 | Live latency and reported token usage recorded when observed | verification note | Implemented; two live latencies and provider token fields recorded; no P95 and no cost estimate |
+| REQ-092 | Separate reliability from extraction correctness | quality gate | Implemented; Day 004 quality gate records both |
+| REQ-093 | Offline defaults; live docs warn about paid usage and contain no credentials | documentation | Implemented; normal stack restored offline |
 
 ## Configuration test identifiers
 
