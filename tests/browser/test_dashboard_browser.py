@@ -408,6 +408,27 @@ def test_dash_023_untrusted_content_is_rendered_as_text(
     assert page.evaluate("window.__awreXss === undefined")
 
 
+def test_demo_010_dashboard_names_samples_and_execution_paths(
+    page, dashboard_server: dict[str, str | Path]
+) -> None:
+    base = str(dashboard_server["base"])
+    page.goto(f"{base}/dashboard#/submit")
+    samples = page.get_by_test_id("sample-documents")
+    samples.wait_for()
+    text = samples.inner_text()
+    assert "matching-invoice-001.txt" in text
+    assert "amount-discrepancy-invoice-001.txt" in text
+    assert "api-demo-misread-total-001.txt" in text
+    assert "Dashboard submissions call FastAPI directly" in text
+    assert "They do not pass through n8n" in text
+    page.goto(f"{base}/dashboard#/system")
+    page.get_by_text("Dashboard -> FastAPI -> AWRE -> SQLite").wait_for()
+    body = page.locator("body").inner_text()
+    assert "External caller -> n8n -> FastAPI -> AWRE -> SQLite" in body
+    assert page.get_by_role("button", name="Approve").count() == 0
+    assert page.get_by_role("button", name="Pay").count() == 0
+
+
 def test_dash_024_no_approval_or_payment_interface(
     page, dashboard_server: dict[str, str | Path]
 ) -> None:

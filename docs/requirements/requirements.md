@@ -1,8 +1,8 @@
 # AWRE requirements
 
-Status: Day 005 Task 001.
+Status: Day 005 Task 002.
 
-These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). Day 005 Task 001 adds a local operations dashboard served by the existing FastAPI application (REQ-094 to REQ-107, DASH-001 onwards). None of this claims financial approval, payment handling, production authentication, production readiness, or general extraction accuracy.
+These requirements govern implementation. A requirement listed here is not evidence that the corresponding runtime capability already exists; the traceability table states the coverage actually implemented. Day 002 Task 003 adds workflow orchestration and exception routing (REQ-022 to REQ-025, WF-001 to WF-040). Day 003 Task 001 adds durable SQLite persistence and atomic workflow finalization (REQ-026 to REQ-037, PER-001 to PER-041). Day 003 Task 002 adds a local FastAPI backend and review-state management (REQ-038 to REQ-049, API-001 onwards and REV-001 onwards). Day 003 Task 003 adds an isolated local n8n integration (REQ-050 to REQ-059, N8N-001 to N8N-028). Day 004 Task 001 adds system hardening: non-destructive n8n updates, stack lifecycle safety, oversized-request classification, and persistent execution provenance (REQ-060 to REQ-069, REL-001 to REL-028). Day 004 Task 002 adds engineering quality gates, static analysis, coverage, security assessment, structured operational logging, an offline performance benchmark, and CI (REQ-070 to REQ-081, QG-001 onwards). Day 004 Task 003 adds bounded live Gemini validation through the real n8n webhook, FastAPI, persistence and review path (REQ-082 to REQ-093, LIVE-001 onwards). Day 005 Task 001 adds a local operations dashboard served by the existing FastAPI application (REQ-094 to REQ-107, DASH-001 onwards). Day 005 Task 002 adds reproducible local startup and an isolated product demonstration (REQ-108 to REQ-119, DEMO-001 onwards). None of this claims financial approval, payment handling, production authentication, production readiness, or general extraction accuracy.
 
 ## Requirement statements
 
@@ -113,6 +113,18 @@ These requirements govern implementation. A requirement listed here is not evide
 - **REQ-105.** visual verification shall use an isolated synthetic database. Owner review cases shall not be modified merely to create screenshots. Screenshots shall be captured from a real browser when that tooling is available.
 - **REQ-106.** Day 005 Task 001 shall not execute live Gemini requests, shall not read or modify `.env`, and shall keep the normal stack offline.
 - **REQ-107.** Day 005 Task 001 documentation shall record the dashboard URL, implemented pages, API contracts, browser-test commands, data limitations and the local-only security model.
+- **REQ-108.** (Day 005 Task 002) the local stack launcher shall start AWRE, the dashboard and, when requested, n8n on loopback. It shall print the dashboard URL, report an already running recorded stack without restarting it, and refuse an occupied port without stopping an unrelated process.
+- **REQ-109.** a dashboard-only startup shall be available without requiring n8n. First-time installation and later startup commands shall be documented separately. Required and optional dependencies shall be distinguished.
+- **REQ-110.** an isolated product demonstration shall start the real application against a separate ignored database. It shall not read owner documents, review cases or the owner database, shall not require an API key, and shall bind only to loopback.
+- **REQ-111.** a demo reset shall affect only the specifically owned demonstration environment. It shall never delete the owner database, owner n8n data or owner review cases.
+- **REQ-112.** demonstration scenarios shall be generated through existing application interfaces from synthetic documents. The demo shall not insert fabricated metrics or manufacture workflow outcomes.
+- **REQ-113.** the guided scenarios shall include a matching pair, genuine overbilling, incorrect simulated extraction, a duplicate, a same-key replay, a human review disposition, and a retryable failure with same-key recovery.
+- **REQ-114.** the dashboard shall explain the supported synthetic samples and the two execution paths. Dashboard submissions call FastAPI directly. External webhook submissions pass through n8n and then FastAPI.
+- **REQ-115.** end-to-end verification shall use real local services and a real browser. A webhook-created workflow shall appear in the dashboard. Persisted side effects shall be checked through a read-only SQLite connection, including integrity and foreign-key checks.
+- **REQ-116.** demonstration screenshots shall come from a real browser or editor. Historical screenshots shall not be overwritten without recording the replacement. Evidence shall be sanitized.
+- **REQ-117.** Day 005 Task 002 shall not execute live Gemini requests, shall not read or modify `.env`, and shall keep normal execution offline. The local demo shall be labeled as simulated extraction.
+- **REQ-118.** the product demonstration guide and a two-minute walkthrough shall document installation, startup, sample documents, expected outcomes, inspector and review steps, shutdown and troubleshooting.
+- **REQ-119.** Day 005 Task 002 shall add tests for demo isolation, reset boundaries, owner-data preservation, scenario correctness and the absence of approval or payment actions.
 
 ## Layer separation
 
@@ -469,6 +481,21 @@ Policy `workflow-policy-v1`. The first matching rule wins.
 - **DASH-026.** The layout remains usable at representative desktop, tablet and mobile widths.
 - **DASH-027.** Dashboard static assets are present in the built wheel.
 
+### Product demonstration acceptance criteria (REQ-108 to REQ-119)
+
+- **DEMO-001.** The launcher prints the dashboard URL and starts AWRE on loopback.
+- **DEMO-002.** A repeated start of a recorded healthy stack does not restart or replace it.
+- **DEMO-003.** An occupied port is an explicit error and does not stop an unrelated process.
+- **DEMO-004.** Dashboard-only startup does not require n8n.
+- **DEMO-005.** The product demo uses a separate database and does not mutate the owner database.
+- **DEMO-006.** Demo reset deletes only the owned demonstration environment.
+- **DEMO-007.** Matching, overbilling, misread, duplicate, replay, review and retry scenarios produce the documented outcomes through the real application.
+- **DEMO-008.** A webhook submission on the isolated demo stack becomes visible in the dashboard.
+- **DEMO-009.** Independent SQLite reads confirm persisted counts, integrity and foreign keys.
+- **DEMO-010.** The dashboard names the synthetic samples and does not claim that dashboard submissions pass through n8n.
+- **DEMO-011.** The demo and guides require no credentials and offer no approval or payment action.
+- **DEMO-012.** Day 005 Task 002 documentation records actual commands, results and remaining limitations.
+
 ## Verification status semantics
 
 Field statuses:
@@ -643,6 +670,18 @@ Pipeline outcomes:
 | REQ-105 | Isolated visual verification; screenshots from a real browser | verification note | Implemented; Chromium screenshots captured |
 | REQ-106 | No live Gemini, no `.env` access, offline default stack | verification note | Observed |
 | REQ-107 | Dashboard documentation of URL, pages, contracts, tests and limits | verification note | Implemented |
+| REQ-108 | Launcher starts loopback AWRE and dashboard; repeated start and occupied ports are explicit | DEMO-001 to DEMO-003 | Implemented |
+| REQ-109 | Dashboard-only startup without n8n; documented install versus start | DEMO-004 | Implemented |
+| REQ-110 | Isolated product demo with a separate database and no owner-data access | DEMO-005 | Implemented |
+| REQ-111 | Demo reset is limited to the owned demonstration environment | DEMO-006 | Implemented |
+| REQ-112 | Demo data is created through real application interfaces | DEMO-007 | Implemented |
+| REQ-113 | Guided scenarios cover match, overbilling, misread, duplicate, replay, review and retry | DEMO-007 | Implemented |
+| REQ-114 | Dashboard explains samples and the two execution paths | DEMO-010 | Implemented |
+| REQ-115 | Real browser and webhook verification with independent SQLite checks | DEMO-008, DEMO-009 | Implemented |
+| REQ-116 | Real sanitized screenshots; historical evidence preserved | verification note | Implemented |
+| REQ-117 | No live Gemini, no `.env` access, offline defaults, simulated demo labeled | verification note | Implemented |
+| REQ-118 | Product demonstration guide and two-minute walkthrough | documentation | Implemented |
+| REQ-119 | Tests for isolation, reset, owner preservation and scenario correctness | DEMO-005 to DEMO-011 | Implemented |
 
 ## Configuration test identifiers
 

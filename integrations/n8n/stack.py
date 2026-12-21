@@ -17,6 +17,7 @@ terminated. A workflow update never deletes the n8n data directory.
 Usage (normally through ``scripts/start_local_stack.ps1``)::
 
     python integrations/n8n/stack.py start [--awre-port 8000] [--n8n-port 5678]
+    python integrations/n8n/stack.py start --awre-only
     python integrations/n8n/stack.py status
     python integrations/n8n/stack.py stop
 """
@@ -177,15 +178,9 @@ def installed_versions(config: StackConfig) -> dict[str, str]:
     return versions
 
 
-def check_prerequisites(config: StackConfig) -> dict[str, str]:
-    versions = installed_versions(config)
-    for path in (config.node_exe, config.n8n_bin):
-        if not path.is_file():
-            raise StackError(
-                f"missing {path.relative_to(REPO_ROOT)}; run scripts\\install_local_n8n.ps1"
-            )
-    if not WORKFLOW_FILE.is_file():
-        raise StackError(f"missing {WORKFLOW_FILE.relative_to(REPO_ROOT)}")
+def check_api_prerequisites() -> None:
+    """Required for AWRE and the dashboard. n8n is not required."""
+
     probe = subprocess.run(
         [sys.executable, "-c", "import fastapi, uvicorn, multipart"],
         capture_output=True,
@@ -195,6 +190,18 @@ def check_prerequisites(config: StackConfig) -> dict[str, str]:
         raise StackError(
             'the API dependencies are missing; run: pip install -e ".[api,dev]"'
         )
+
+
+def check_prerequisites(config: StackConfig) -> dict[str, str]:
+    check_api_prerequisites()
+    versions = installed_versions(config)
+    for path in (config.node_exe, config.n8n_bin):
+        if not path.is_file():
+            raise StackError(
+                f"missing {path.relative_to(REPO_ROOT)}; run scripts\\install_local_n8n.ps1"
+            )
+    if not WORKFLOW_FILE.is_file():
+        raise StackError(f"missing {WORKFLOW_FILE.relative_to(REPO_ROOT)}")
     return versions
 
 
@@ -212,6 +219,23 @@ def require_free_port(port: int, what: str) -> None:
         raise StackError(
             f"port {port} ({what}) is already in use. Stop whatever uses it or choose another port; "
             "this launcher never terminates processes it did not start."
+        )
+
+
+def require_loopback_listener(port: int, what: str) -> None:
+    """Refuse a listener that is not bound to loopback. Windows netstat only."""
+
+    if sys.platform != "win32":
+        return
+    addresses = listening_on_port(port)
+    if not addresses:
+        raise StackError(f"{what} is not listening on port {port}")
+    foreign = [
+        address for address in addresses if not address.startswith(f"{LOOPBACK}:")
+    ]
+    if foreign:
+        raise StackError(
+            f"{what} is listening on {', '.join(foreign)}; this launcher requires {LOOPBACK} only"
         )
 
 
@@ -804,6 +828,10 @@ def start_awre(config: StackConfig) -> subprocess.Popen[bytes]:
     _record_started(config, "awre", process.pid)
     try:
         wait_until(lambda: _http_ok(f"{config.awre_url}/health"), "AWRE", 40)
+        wait_until(
+            lambda: _http_ok(f"{config.awre_url}/dashboard"), "the dashboard", 20
+        )
+        require_loopback_listener(config.awre_port, "AWRE")
     except StackError:
         stop_awre(config)
         raise
@@ -859,6 +887,7 @@ def start_n8n(
     try:
         wait_until(lambda: _http_ok(f"{config.n8n_url}/healthz"), "n8n", 120)
         wait_until(lambda: _webhook_registered(config), "the n8n webhook", 60)
+        require_loopback_listener(config.n8n_port, "n8n")
         if import_first:
             confirm_workflow_marker(config)
     except StackError:
@@ -894,16 +923,84 @@ def stop_all(config: StackConfig) -> None:
     stop_awre(config)
 
 
+def recorded_healthy(config: StackConfig, name: str) -> bool:
+    """True only when this launcher recorded the process and it still matches and responds."""
+
+    record = _read_records(config).get(name)
+    if record is None:
+        return False
+    try:
+        pid = int(record["pid"])
+    except (KeyError, ValueError):
+        return False
+    observed = observe_process(pid)
+    if observed is None or not _identity_matches(name, record, observed):
+        return False
+    if name == "awre":
+        return _http_ok(f"{config.awre_url}/health") and _http_ok(
+            f"{config.awre_url}/dashboard"
+        )
+    if name == "n8n":
+        return _http_ok(f"{config.n8n_url}/healthz") and _webhook_registered(config)
+    return False
+
+
+def ensure_awre(config: StackConfig) -> bool:
+    """Start AWRE unless this launcher's recorded process is already healthy.
+
+    Returns True when the recorded process was already running.
+    """
+
+    if recorded_healthy(config, "awre"):
+        require_loopback_listener(config.awre_port, "AWRE")
+        return True
+    start_awre(config)
+    return False
+
+
+def ensure_n8n(config: StackConfig) -> bool:
+    """Start n8n unless this launcher's recorded process is already healthy."""
+
+    if recorded_healthy(config, "n8n"):
+        require_loopback_listener(config.n8n_port, "n8n")
+        return True
+    start_n8n(config)
+    return False
+
+
+def start_services(config: StackConfig, *, awre_only: bool = False) -> dict[str, bool]:
+    """Start the requested services. A repeated start of a healthy recorded stack is a no-op."""
+
+    validate_ports(config)
+    started_awre_now = not ensure_awre(config)
+    n8n_already = False
+    if not awre_only:
+        try:
+            n8n_already = ensure_n8n(config)
+        except StackError:
+            if started_awre_now:
+                stop_awre(config)
+            raise
+    return {
+        "awre_already_running": not started_awre_now,
+        "n8n_already_running": n8n_already,
+        "awre_only": awre_only,
+    }
+
+
 def status(config: StackConfig) -> dict[str, Any]:
     pids = _read_pids(config)
     return {
         "awre": {
             "url": config.awre_url,
+            "dashboard": f"{config.awre_url}/dashboard",
             "recorded_pid": pids.get("awre"),
             "responding": _http_ok(f"{config.awre_url}/health"),
+            "dashboard_responding": _http_ok(f"{config.awre_url}/dashboard"),
         },
         "n8n": {
             "url": config.n8n_url,
+            "webhook": config.webhook_url,
             "recorded_pid": pids.get("n8n"),
             "responding": _http_ok(f"{config.n8n_url}/healthz"),
         },
@@ -931,30 +1028,60 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--database", help="AWRE SQLite file (default: runtime/n8n/stack/awre-stack.db)"
     )
+    parser.add_argument(
+        "--awre-only",
+        action="store_true",
+        help="start AWRE and the dashboard without requiring or starting n8n",
+    )
+    parser.add_argument(
+        "--state-root",
+        help="isolated launcher state directory (default: runtime/n8n/stack)",
+    )
     args = parser.parse_args(argv)
     config = _config_from(args)
+    if args.state_root:
+        config = StackConfig(
+            awre_port=args.awre_port,
+            n8n_port=args.n8n_port,
+            awre_database=Path(args.database) if args.database else None,
+            state_root=Path(args.state_root),
+        )
     try:
         if args.command == "start":
             validate_ports(config)
-            versions = check_prerequisites(config)
-            print(
-                f"Node.js {versions['node']}, npm {versions['npm']}, n8n {versions['n8n']} (isolated under runtime/n8n)"
-            )
+            if args.awre_only:
+                check_api_prerequisites()
+                print("AWRE and dashboard start without n8n. n8n is optional.")
+            else:
+                versions = check_prerequisites(config)
+                print(
+                    f"Node.js {versions['node']}, npm {versions['npm']}, n8n {versions['n8n']} (isolated under runtime/n8n)"
+                )
             with _StackLock(config):
-                start_awre(config)
+                outcome = start_services(config, awre_only=args.awre_only)
+            if outcome["awre_already_running"]:
+                print(
+                    f"AWRE already running (offline, SIMULATED extraction): {config.awre_url}/docs"
+                )
+            else:
                 print(
                     f"AWRE ready (offline, SIMULATED extraction): {config.awre_url}/docs"
                 )
-                try:
-                    start_n8n(config)
-                except StackError:
-                    stop_awre(config)
-                    raise
+            print(f"Dashboard: {config.awre_url}/dashboard")
+            if args.awre_only:
+                print(
+                    "n8n was not started. Dashboard submissions call FastAPI directly."
+                )
+            elif outcome["n8n_already_running"]:
+                print(
+                    f"n8n already running: editor {config.n8n_url}  |  webhook (POST) {config.webhook_url}"
+                )
+            else:
+                print(
+                    f"n8n ready: editor {config.n8n_url}  |  webhook (POST) {config.webhook_url}"
+                )
             print(
-                f"n8n ready: editor {config.n8n_url}  |  webhook (POST) {config.webhook_url}"
-            )
-            print(
-                "Both services are bound to 127.0.0.1 only. Stop them with: python integrations/n8n/stack.py stop"
+                "Services are bound to 127.0.0.1 only. Stop them with: python integrations/n8n/stack.py stop"
             )
         elif args.command == "stop":
             with _StackLock(config):

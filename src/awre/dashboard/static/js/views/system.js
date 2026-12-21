@@ -29,12 +29,20 @@ export async function renderSystem(root) {
           ["Live provider called by health", String(data.live_provider_called)],
           ["API documentation", link("/docs", "Open local API documentation")],
           [
+            "Dashboard execution path",
+            "Dashboard -> FastAPI -> AWRE -> SQLite. This page does not send submissions through n8n.",
+          ],
+          [
+            "External execution path",
+            "External caller -> n8n -> FastAPI -> AWRE -> SQLite.",
+          ],
+          [
             "n8n editor",
-            link("http://127.0.0.1:5678", "Open local n8n editor"),
+            link("http://127.0.0.1:5678", "Open the default owner n8n editor"),
           ],
           [
             "n8n health",
-            "Not checked. This page does not probe n8n or any other outbound destination.",
+            "Not checked. This page does not probe n8n or any other outbound destination. An isolated demo prints its own n8n URL.",
           ],
           [
             "Security model",

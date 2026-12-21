@@ -1,6 +1,6 @@
 # AWRE architecture overview
 
-Status: Day 005 Task 001.
+Status: Day 005 Task 002.
 
 This document describes the intended processing pipeline and separates planned components from components that exist in the repository today.
 
@@ -37,7 +37,8 @@ flowchart LR
 | Audit Trail | Persist execution evidence | **Partial.** Ordered execution events are persisted per stored workflow result when the SQLite stores are used. Failures and replays are not stored; there is no audit query interface, no tamper evidence and no retention policy. |
 | HTTP API | Expose submission, history, invoices, review queue and counts locally | **IMPLEMENTED, LOCAL ONLY.** `awre.api` (FastAPI, `python -m awre.api`, 127.0.0.1, no authentication). Default mode remains the offline simulated provider. Day 004 Task 003 exercised live Gemini through an isolated API process. See ADR-019 and ADR-027. |
 | External automation | Receive documents outside AWRE and act on the API result without becoming a second decision engine | **IMPLEMENTED, LOCAL ONLY.** The workflow in `integrations/n8n` forwards both documents and the caller's `Idempotency-Key` to the fixed loopback API and routes the reply. Day 004 Task 003 submitted two live synthetic pairs through an isolated n8n webhook. The webhook remains unauthenticated. See ADR-021, ADR-022, ADR-023, ADR-024 and ADR-027. |
-| Dashboard | Present the existing local API as an operations interface | **IMPLEMENTED, LOCAL ONLY.** `/dashboard` is a same-origin HTML/CSS/JavaScript client of the existing API (ADR-028). It does not add business rules, authentication, approval or payment. |
+| Dashboard | Present the existing local API as an operations interface | **IMPLEMENTED, LOCAL ONLY.** `/dashboard` is a same-origin HTML/CSS/JavaScript client of the existing API (ADR-028). It does not add business rules, authentication, approval or payment. Dashboard submissions call FastAPI directly. |
+| Product demonstration | Make the local product installable, startable and inspectable | **IMPLEMENTED, LOCAL ONLY.** Day 005 Task 002 adds repeated-start launcher behavior, a dashboard-only start, and an isolated simulated demo on separate loopback ports. The demo database is not the owner database. |
 | Production authentication, extraction caching, key expiry, payment | Not yet scoped | **NOT IMPLEMENTED.** |
 
 ## Foundation outcomes

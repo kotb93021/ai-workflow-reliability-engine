@@ -17,7 +17,7 @@ export async function renderOverview(root) {
   root.replaceChildren(
     heading(
       "Overview",
-      "Counts below come from stored rows only. Replays, conflicts, failures, latency, accuracy and provider calls are not persisted.",
+      "Counts below come from stored rows only. Replays, conflicts, failures, latency, accuracy and provider calls are not persisted. Dashboard submissions call FastAPI directly.",
     ),
     loading(),
   );
@@ -90,7 +90,7 @@ export async function renderOverview(root) {
     root.replaceChildren(
       heading(
         "Overview",
-        "Counts below come from stored rows only. Replays, conflicts, failures, latency, accuracy and provider calls are not persisted.",
+        "Counts below come from stored rows only. Replays, conflicts, failures, latency, accuracy and provider calls are not persisted. Dashboard submissions call FastAPI directly.",
       ),
       metricsGrid,
       el("div", { className: "grid two" }, [

@@ -322,6 +322,30 @@ function render(root) {
       "Document submission",
       "Select a contract and an invoice, then submit explicitly. Client checks are a convenience. The server remains authoritative.",
     ),
+    el("section", { className: "panel", attrs: { "data-testid": "sample-documents" } }, [
+      el("h3", { text: "Supported synthetic samples" }),
+      el("p", {
+        text: "Dashboard submissions call FastAPI directly. They do not pass through n8n. Choose files from the repository samples folder.",
+      }),
+      el("ul", { className: "sample-list" }, [
+        el("li", {
+          text: "Contract: samples/contracts/valid-contract-001.txt (CTR-1001, 1250.00).",
+        }),
+        el("li", {
+          text: "Matching invoice: samples/invoices/matching-invoice-001.txt. Expected outcome READY_FOR_HUMAN_REVIEW.",
+        }),
+        el("li", {
+          text: "Overbilling invoice: samples/invoices/amount-discrepancy-invoice-001.txt. Expected BUSINESS_EXCEPTION with discrepancy 150.00.",
+        }),
+        el("li", {
+          text: "Misread invoice: samples/invoices/api-demo-misread-total-001.txt. Expected SOURCE_VERIFICATION_REQUIRED.",
+        }),
+      ]),
+      el("p", {
+        className: "hint",
+        text: "These samples use labeled simulated extraction. A stored outcome is not financial approval. External webhook submissions use n8n, then FastAPI.",
+      }),
+    ]),
     el("section", { className: "panel", attrs: { "data-view": "submit" } }, [
       session.filesLostOnReload
         ? el("p", {

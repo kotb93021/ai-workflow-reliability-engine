@@ -88,10 +88,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_local_stack.ps
 
 | Service | URL |
 | --- | --- |
+| AWRE dashboard | `http://127.0.0.1:8000/dashboard` |
 | AWRE health | `http://127.0.0.1:8000/health` |
 | AWRE Swagger UI | `http://127.0.0.1:8000/docs` |
 | n8n editor | `http://127.0.0.1:5678` |
 | Webhook (POST) | `http://127.0.0.1:5678/webhook/awre-submit` |
+
+Dashboard-only start, without n8n:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_local_stack.ps1 -AwreOnly
+```
+
+A repeated start of a recorded healthy stack reports that the services are already running. Dashboard submissions call FastAPI directly. External callers use the webhook, which then calls FastAPI.
 
 Both processes bind to `127.0.0.1`. An occupied port is an error. The launcher stops only the process ids it recorded in `runtime\n8n\stack\pids.json`. It does not kill processes by name. Child processes receive a minimal environment: no Gemini key, and the owner's `.env` is not read. AWRE is pointed at a non-existent env-file path.
 
