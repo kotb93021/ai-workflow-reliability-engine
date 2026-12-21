@@ -76,4 +76,14 @@ After the live harness, isolated ports 18080, 18678 and 18679 were free. `runtim
 - Cost was not estimated.
 - A P95 was not calculated from two live samples.
 - The webhook and API remain unauthenticated and loopback-only.
-- Publication and the GitHub Actions result for the Task 003 commit are recorded after the push.
+## GitHub Actions
+
+Run: `https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50699162302`
+
+| Job | Observed |
+| --- | --- |
+| Static quality gates | success. Ruff `All checks passed!`. Format `164 files already formatted`. Mypy `Success: no issues found in 94 source files`. Bandit `No issues identified.` pip-audit `No known vulnerabilities found`. |
+| Default suite (`windows-latest`) | success. `1066 passed, 105 deselected in 84.06s`. Coverage step skipped by workflow condition. |
+| Default suite (`ubuntu-latest`) | success. `1060 passed, 6 skipped, 105 deselected in 22.66s`. Coverage: `1060 passed, 6 skipped, 105 deselected`, combined coverage 91.33%. |
+
+The n8n runtime workflow was not dispatched. Local `HEAD` and `origin/main` were `2342d24a9948157f1fe9b79f1c5d41cf139e00a2` after the Task 003 push.

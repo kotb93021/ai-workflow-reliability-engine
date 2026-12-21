@@ -17,7 +17,7 @@ Date: 2026-12-21. Status values are PASS, FAIL, PENDING, NOT RUN, or INCOMPLETE.
 | Security assessment | PASS | Bandit `-ll` reported no issues. Default Bandit reported 7 low findings, not suppressed. This is a scoped scan, not a security proof. |
 | Dependency audit | PASS | pip-audit: `No known vulnerabilities found`. Local package `awre` was skipped. |
 | Performance baseline | NOT RUN | The Day 004 Task 002 offline benchmark was not rerun. Live latencies were recorded separately and are not a P95. |
-| Windows and Ubuntu CI | PENDING | The Task 003 commit has not yet been published. A YAML file is not a passing run. |
+| Windows and Ubuntu CI | PASS | Published run `50699162302` for `2342d24` concluded `success`. Windows: `1066 passed, 105 deselected`. Ubuntu: `1060 passed, 6 skipped, 105 deselected`, coverage 91.33%. |
 | Live API integration | PASS | Isolated API health was Gemini mode. Both live submissions reached FastAPI through n8n and stored results. |
 | Live n8n integration | PASS | Both live submissions used the isolated n8n webhook. Experiment A automation status `HUMAN_REVIEW_REQUIRED`. Experiment B `BUSINESS_EXCEPTION_REVIEW_REQUIRED`. |
 | Independent live source verification | PASS | Business-rule evidence recorded the compared extracted fields as `VERIFIED` against the source quotes. This is the observed result for these two synthetic pairs only. |
@@ -26,7 +26,7 @@ Date: 2026-12-21. Status values are PASS, FAIL, PENDING, NOT RUN, or INCOMPLETE.
 | Zero additional generation on replay | PASS | Generation attempts remained 4 through identical replay, conflict and offline restart. |
 | Financial safety invariants | PASS | Live responses, review items and stored rows kept financial approval and payment action false or 0. |
 | Repository security | PASS | `.env` ignored and untracked. Live evidence contained no key-shaped secret. Isolated runtime artifacts were removed. |
-| Publication | PENDING | The Task 003 commit has not yet been pushed. |
+| Publication | PASS | Local `HEAD` and `origin/main` are `2342d24a9948157f1fe9b79f1c5d41cf139e00a2`. |
 | Model extraction correctness on this sample | PASS | Both live pairs extracted the independently expected field values. This is not a general accuracy claim. |
 | System reliability if extraction had failed | NOT RUN | Extraction succeeded on this sample, so a live verification-rejection path was not observed. |
 

@@ -34,7 +34,7 @@ Severity: **high** can destroy local state or mislead a caller about a stored or
 | R-112 | medium | Live provider | Day 004 Task 003 observed live Gemini provenance on two synthetic workflows. | Two samples do not establish general extraction accuracy. A live verification-failure path was not observed. |
 | R-113 | medium | Coverage gaps | Persistence branch coverage was 67.3% after the Task 002 suite. Some stored-data failure branches remain untested. | Coverage does not prove those branches are correct. |
 | R-114 | low | Bandit asserts | Four internal `assert` statements remain. | Accepted for this prototype. They were not suppressed. |
-| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published run `50686804361` for `d0f606f` completed with conclusion `success`. The Task 003 commit needs its own run. |
+| R-115 | medium | CI evidence | A workflow file is not a passing run. | The published run `50699162302` for `2342d24` completed with conclusion `success`. Later commits need their own run. |
 | R-116 | medium | Live budget | An unbounded live harness could spend paid API usage or retry generation. | The Task 003 harness requires `--live`, counts attempts, and stops at four. Normal defaults remain offline. |
 
 ## Not findings
