@@ -94,8 +94,10 @@ Owner database SHA-256 remained `841a855a3ea37305f30a5436cef0658d9c241c70a0def20
 | Full n8n runtime suite | `105 passed, 1095 deselected`, exit 0, 863.61 s |
 | Owner stack restore | Restarted with `scripts\start_local_stack.ps1`. Health offline/simulated/schema 3; dashboard and n8n HTTP 200 |
 | Owner database after restore | SHA-256 unchanged `841a855a3ea37305f30a5436cef0658d9c241c70a0def20d8d6d6e7c75fb7c52`; registry 1, workflows 4, reviews 1, decisions 0, provenance 4 |
-| Commit / push / CI for final commit | PENDING until publication |
-| `v0.1.0` tag and GitHub Release | PENDING until publication |
+| Local release commit | `82bf8c9874eb51ecd62c81f80407618e5756ab44` created with noreply author `kotb93021 <291901485+kotb93021@users.noreply.github.com>` |
+| Push to `origin/main` | PENDING. Approval cards for `git push` timed out; remote remains at `ed21c31` until an authorized push succeeds |
+| CI for final commit | PENDING until push |
+| `v0.1.0` tag and GitHub Release | PENDING until the verified release commit is on remote `main` |
 
 ## Remaining limitations
 

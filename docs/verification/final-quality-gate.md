@@ -29,9 +29,9 @@ Statuses use PASS, FAIL, PENDING, NOT RUN, or INCOMPLETE. Historical evidence is
 | Static analysis | PASS | Ruff, Mypy exit 0 |
 | Coverage | PASS | `91.39%` on RC |
 | Security assessment | PASS | Bandit `-ll`, pip-audit, hygiene checks; local-prototype limitations remain |
-| Cross-platform CI | PASS (pre-release) / PENDING (final commit) | `ed21c31` run success; final published commit pending |
+| Cross-platform CI | PASS (pre-release) / PENDING (final commit) | `ed21c31` run success; local release commit `82bf8c9` not yet pushed |
 | Documentation | PASS | Landing README, diagrams, portfolio pack, verification notes |
-| Release publication | PENDING | Commit, tag, GitHub Release pending verification |
+| Release publication | PENDING | Local commit `82bf8c9` ready. Push approval timed out. Tag and GitHub Release not created |
 | Production readiness | INCOMPLETE | Not claimed |
 
 ## Newly executed release checks
