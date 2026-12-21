@@ -130,7 +130,7 @@ Day 005 Task 003 release-candidate results, once executed, are recorded in [`doc
 - **How it was verified.** Workflow files and published Actions runs.
 - **Links.** [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/n8n-runtime.yml`](../../.github/workflows/n8n-runtime.yml), [run 50881638706](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50881638706)
 - **Limitations.** CI does not run live Gemini, the dashboard browser suite, or the n8n runtime suite on every push.
-- **Currency.** Run `50881638706` for commit `ed21c31` concluded `success`. The final release commit CI result is recorded after publication.
+- **Currency.** Run [`50921043675`](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50921043675) for commit `3f50a70` (`v0.1.0`) concluded `success`.
 
 ## Security assessment
 

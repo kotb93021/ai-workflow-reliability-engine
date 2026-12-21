@@ -162,7 +162,7 @@ Evidence is recorded per check. These figures are not an accuracy or reliability
 | --- | --- | --- |
 | Default offline suite | `1080 passed, 120 deselected` on the release candidate | [`docs/verification/day-005-task-003.md`](docs/verification/day-005-task-003.md) |
 | Combined coverage | `91.39%`; gate `fail_under = 90` | [`docs/verification/day-005-task-003.md`](docs/verification/day-005-task-003.md) |
-| Published CI on `ed21c31` | Run [`50881638706`](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50881638706), conclusion `success` | GitHub Actions |
+| Published CI on `3f50a70` (`v0.1.0`) | Run [`50921043675`](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50921043675), conclusion `success` | GitHub Actions |
 | Dashboard browser suite | `15 passed` on the release candidate | [`docs/verification/day-005-task-003.md`](docs/verification/day-005-task-003.md) |
 | n8n runtime suite | `105 passed, 1095 deselected` on the release candidate | [`docs/verification/day-005-task-003.md`](docs/verification/day-005-task-003.md) |
 | Schema | Version `3` | `awre.persistence.migrations` |

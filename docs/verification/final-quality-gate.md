@@ -29,9 +29,9 @@ Statuses use PASS, FAIL, PENDING, NOT RUN, or INCOMPLETE. Historical evidence is
 | Static analysis | PASS | Ruff, Mypy exit 0 |
 | Coverage | PASS | `91.39%` on RC |
 | Security assessment | PASS | Bandit `-ll`, pip-audit, hygiene checks; local-prototype limitations remain |
-| Cross-platform CI | PASS (pre-release) / PENDING (final commit) | `ed21c31` run success; local release commit `82bf8c9` not yet pushed |
+| Cross-platform CI | PASS | Tip `3f50a70` run [`50921043675`](https://github.com/kotb93021/ai-workflow-reliability-engine/actions/runs/50921043675), conclusion `success` |
 | Documentation | PASS | Landing README, diagrams, portfolio pack, verification notes |
-| Release publication | PENDING | Local commit `82bf8c9` ready. Push approval timed out. Tag and GitHub Release not created |
+| Release publication | PASS | Tag `v0.1.0` on `3f50a70`. GitHub Release verified at https://github.com/kotb93021/ai-workflow-reliability-engine/releases/tag/v0.1.0. Not production-ready; not on PyPI |
 | Production readiness | INCOMPLETE | Not claimed |
 
 ## Newly executed release checks

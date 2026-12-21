@@ -729,8 +729,8 @@ Pipeline outcomes:
 | REQ-130 | Final quality gates; production readiness not PASS | PORT-011 | Implemented |
 | REQ-131 | Version 0.1.0 notes; license not selected by the agent | PORT-012 | Implemented |
 | REQ-132 | Security and repository hygiene | PORT-013 | Implemented; confirmed at publication |
-| REQ-133 | Publication, tag and GitHub Release only if verified | PORT-014 | Pending publication |
-| REQ-134 | Cleanup, owner stack restore and final handoff | PORT-015 | Implemented for owner restore; handoff at publication |
+| REQ-133 | Publication, tag and GitHub Release only if verified | PORT-014 | Implemented; tag `v0.1.0` and GitHub Release verified |
+| REQ-134 | Cleanup, owner stack restore and final handoff | PORT-015 | Implemented |
 | REQ-135 | No scope expansion, live Gemini, `.env` access, public deploy or Day 006 | verification note | Observed |
 
 ## Configuration test identifiers
